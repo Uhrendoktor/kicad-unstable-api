@@ -503,15 +503,28 @@ class editor_client final
 
     /**
      * @brief Read one symbol directly from the current schematic without IPC.
-     * @param item Full document and active sheet address.
+     * @param item Full document and active sheet address. A selected root-sheet
+     * occurrence may carry an empty path; it is resolved only when the live
+     * active path is exactly "/root".
      * @return Owned values or nullopt for a stale, missing or unsupported symbol.
      * @details Requires a matching 0.1.2 host. Read on the editor GUI thread.
+     * Empty paths on nested sheets and PCB are rejected; an explicit nonempty
+     * path is passed unchanged for the host to validate against the active sheet.
      * @see KUA_EditorApi::ui_schematic_read_symbol
      */
     [[nodiscard]] std::optional<schematic_symbol> symbol(const item_ref& item) const
     {
-        if (!m_api || !m_api->ui_schematic_read_symbol || !detail::valid(item) || item.scope.sheet_path.empty())
+        if (!m_api || !m_api->ui_schematic_read_symbol || m_kind != KUA_EDITOR_SCHEMATIC || !detail::valid(item))
             return std::nullopt;
+
+        std::string sheet_path = item.scope.sheet_path;
+        if (sheet_path.empty()) {
+            const auto active_sheet = text(m_api->ui_schematic_get_current_sheet_path);
+            if (!active_sheet || *active_sheet != "/root")
+                return std::nullopt;
+            sheet_path = *active_sheet;
+        }
+
         std::optional<schematic_symbol> result;
         const auto copy = [](const KUA_SchematicSymbolView* view, void* context) noexcept -> int32_t {
             if (!view || !view->root_file || !view->library || !view->name || !view->reference ||
@@ -531,8 +544,8 @@ class editor_client final
                 return 0;
             }
         };
-        if (m_api->ui_schematic_read_symbol(m_frame.value(), item.scope.document_uuid.c_str(),
-                                            item.scope.sheet_path.c_str(), item.uuid.c_str(), copy, &result) != 1)
+        if (m_api->ui_schematic_read_symbol(m_frame.value(), item.scope.document_uuid.c_str(), sheet_path.c_str(),
+                                            item.uuid.c_str(), copy, &result) != 1)
             return std::nullopt;
         return result;
     }
