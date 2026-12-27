@@ -145,7 +145,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
 
         for phrase in (
             "PANEL_SYMBOL_CHOOSER",
-            "constructs SYMBOL_PREVIEW_WIDGET directly",
+            "constructs `SYMBOL_PREVIEW_WIDGET` directly",
             "DisplaySymbol()",
             "selected library ID, unit and body style",
             "panel_symbol_chooser.cpp#L508-L534",
