@@ -51,6 +51,15 @@ class CppSdkDocumentationTests(unittest.TestCase):
         with self.assertRaisesRegex(ApiDocumentationError, "expected one non-empty @return"):
             validate_cpp_sdk_source(source, ROOT)
 
+    def test_private_helpers_are_outside_the_public_contract(self) -> None:
+        source = self.source.replace("  private:", "  private:\n    bool ready() const { return true; }")
+        self.assertEqual(validate_cpp_sdk_source(source, ROOT)["public_callables"], 6)
+
+    def test_public_declaration_without_a_body_is_checked(self) -> None:
+        source = self.source.replace("  private:", "    void send(std::pair<int, int> value);\n  private:")
+        with self.assertRaisesRegex(ApiDocumentationError, "Unexpected public C\\+\\+ SDK callable declaration: send"):
+            validate_cpp_sdk_source(source, ROOT)
+
     def test_undocumented_public_callable_cannot_be_added_silently(self) -> None:
         source = self.source.replace(
             "  private:",
