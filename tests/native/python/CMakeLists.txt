@@ -102,6 +102,11 @@ if(KUA_BUILD_PYTHON_SANITIZER_PROBE
         TIMEOUT 120
         LABELS "python;sanitizer"
         ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
+
+    # The existing CI build command explicitly builds this probe target before
+    # running all Python-labelled CTests. Make its sanitizer companion available
+    # without changing the shared workflow's target list.
+    add_dependencies(kua_subinterpreter_probe kua_subinterpreter_probe_sanitized)
 endif()
 
 # A separate CMake configure detects dependencies on targets from the KUA build.
