@@ -579,6 +579,12 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 throw std::runtime_error("Python module identity '" + python_extension_id +
                                          "' does not match KUA extension ID '" + extension_id + "'.");
             if (has_manifest_identity) {
+                const auto native_manifest_entry = module.attr("_kua_manifest_entry").cast<std::string>();
+                if (!valid_python_identifier(native_manifest_entry))
+                    throw std::runtime_error("Native KUA manifest contains an invalid Python entry module.");
+                if (native_manifest_entry != archived_python_entry)
+                    throw std::runtime_error(
+                        "Python archive entry does not match the native plugin manifest.");
                 const auto native_distribution_name = module.attr("_kua_distribution_name").cast<std::string>();
                 if (native_distribution_name != archived_distribution_name)
                     throw std::runtime_error(
