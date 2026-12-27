@@ -3,6 +3,7 @@
 // It does not emulate the KUA HostApi or any KiCad editor implementation.
 #ifndef KUA_TEST_KIFACE_CONTRACT_HPP
 #define KUA_TEST_KIFACE_CONTRACT_HPP
+#define KFCTL_STANDALONE (1 << 0)
 #include <cstdint>
 #include <optional>
 #include <string>
