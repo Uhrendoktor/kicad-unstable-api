@@ -286,14 +286,22 @@ bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback)
     // unrelated editor can continue posting while this host call is pending.
     // The host queues run_pending; it never invokes it inline before post()
     // reports its enqueue result.
-    std::lock_guard lock(session->pending_mutex);
-    if (!session->accepting_work)
-        return false;
-    session->pending.push_back(std::move(callback));
-    if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
-        dispatch_result::queued)
-        return true;
-    session->pending.pop_back();
+    std::function<void()> rejected;
+    {
+        std::lock_guard lock(session->pending_mutex);
+        if (!session->accepting_work)
+            return false;
+        session->pending.push_back(std::move(callback));
+        if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
+            dispatch_result::queued)
+            return true;
+
+        // A callable may own the final Python reference to a user object. Its
+        // finalizer can re-enter post_to_gui(), so detach it under the lock but
+        // let it destruct only after the session mutex has been released.
+        rejected = std::move(session->pending.back());
+        session->pending.pop_back();
+    }
     return false;
 }
 
