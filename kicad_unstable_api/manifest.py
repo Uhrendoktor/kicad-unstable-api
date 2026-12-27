@@ -42,6 +42,7 @@ A manifest follows the familiar pyproject.toml structure::
     extension-id = "org.example.my-plugin"
     kua-version = "0.1.0"
     extension-modules = ["native/my_plugin"]
+    python-entry = "plugin"  # Required for mixed C++/Python extensions.
 
 Use read_plugin_manifest to validate it, or write_plugin_metadata_header to
 generate the C header from the same extension ID. Module paths are relative to
@@ -95,6 +96,7 @@ class PluginManifest:
         plugin_version: Release version from project.version.
         extension_modules: Resolved paths listed in extension-modules.
         kua_version: Optional KUA proxy version; required by register_plugin.
+        python_entry: Optional ASCII Python module identifier for mixed-language plugins.
     """
 
     path: Path
@@ -103,6 +105,7 @@ class PluginManifest:
     plugin_version: str
     extension_modules: tuple[Path, ...]
     kua_version: str | None = None
+    python_entry: str | None = None
 
 
 def read_plugin_manifest(
@@ -176,6 +179,14 @@ def read_plugin_manifest(
             "extension-id must contain 1-128 letters, digits, dots, underscores or hyphens."
         )
 
+    python_entry = kua_tool.get("python-entry")
+    if python_entry is not None and (
+        not isinstance(python_entry, str) or not python_entry.isascii() or not python_entry.isidentifier()
+    ):
+        raise PluginManifestError(
+            "[tool.kicad-unstable-api].python-entry must be an ASCII module identifier."
+        )
+
     raw_modules = kua_tool.get("extension-modules")
     if not isinstance(raw_modules, list) or not raw_modules:
         raise PluginManifestError("extension-modules must be a non-empty array of relative paths.")
@@ -225,6 +236,7 @@ def read_plugin_manifest(
         plugin_version=plugin_version,
         extension_modules=tuple(modules),
         kua_version=kua_version,
+        python_entry=python_entry,
     )
 
 
@@ -250,11 +262,13 @@ def write_plugin_metadata_header(
     output_path: os.PathLike[str] | str,
     *,
     expected_module: os.PathLike[str] | str | None = None,
+    expected_python_entry: str | None = None,
 ) -> Path:
     """Generate the C identity header from the canonical TOML manifest.
 
     The generated header carries the canonical extension ID, distribution
-    name and distribution version. The output is replaced atomically.
+    name and distribution version, plus the optional Python entry point. The
+    output is replaced atomically.
 
     Example::
 
@@ -268,6 +282,9 @@ def write_plugin_metadata_header(
         output_path: Destination for the generated C header.
         expected_module: Optional extensionless path of the staged build target.
             Reject a manifest that would register a different binary.
+        expected_python_entry: Optional entry expected by a mixed-language
+            native target. When supplied, the manifest must declare the same
+            Python entry point.
 
     Returns:
         The resolved output path.
@@ -282,6 +299,16 @@ def write_plugin_metadata_header(
             raise PluginManifestError(
                 f"Staged target {binary.name!r} is missing from extension-modules in {manifest.path}"
             )
+    if expected_python_entry is not None:
+        if not expected_python_entry.isascii() or not expected_python_entry.isidentifier():
+            raise PluginManifestError(
+                f"Expected Python entry must be an ASCII module identifier: {expected_python_entry!r}"
+            )
+        if manifest.python_entry != expected_python_entry:
+            raise PluginManifestError(
+                "Canonical KUA manifest python-entry "
+                f"{manifest.python_entry!r} does not match native ENTRY {expected_python_entry!r}."
+            )
     output = Path(output_path).expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     contents = (
@@ -290,7 +317,8 @@ def write_plugin_metadata_header(
         "/* Generated from the canonical KUA plugin TOML manifest. Do not edit. */\n"
         f"#define KUA_PLUGIN_EXTENSION_ID {_c_string_literal(manifest.extension_id)}\n"
         f"#define KUA_PLUGIN_DISTRIBUTION_NAME {_c_string_literal(manifest.name)}\n"
-        f"#define KUA_PLUGIN_DISTRIBUTION_VERSION {_c_string_literal(manifest.plugin_version)}\n\n"
+        f"#define KUA_PLUGIN_DISTRIBUTION_VERSION {_c_string_literal(manifest.plugin_version)}\n"
+        f"#define KUA_PLUGIN_PYTHON_ENTRY {_c_string_literal(manifest.python_entry or '')}\n\n"
         "#endif /* KUA_PLUGIN_METADATA_GENERATED_H */\n"
     )
     temporary = output.with_name(output.name + ".tmp")
@@ -306,10 +334,14 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--expected-module", type=Path)
+    parser.add_argument("--expected-python-entry")
     arguments = parser.parse_args()
     try:
         output = write_plugin_metadata_header(
-            arguments.manifest, arguments.output, expected_module=arguments.expected_module
+            arguments.manifest,
+            arguments.output,
+            expected_module=arguments.expected_module,
+            expected_python_entry=arguments.expected_python_entry,
         )
     except PluginManifestError as exc:
         parser.error(str(exc))

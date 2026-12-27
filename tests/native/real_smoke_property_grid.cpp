@@ -31,6 +31,7 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
     int32_t property_typed_result = 0;
     int32_t property_attributes_result = 0;
     int32_t property_categories_result = 0;
+    int32_t property_read_only_result = 0;
     int32_t property_grid_events_result = 0;
     int32_t property_grid_changing_result = 0;
     int32_t property_grid_event_bind_valid = 0;
@@ -241,6 +242,22 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         property_grid_native_grid_found = native_property_grid ? 1 : 0;
         property_grid_event_target_found = native_property_grid_event_target ? 1 : 0;
         property_grid_event_property_found = event_property ? 1 : 0;
+
+        wxPGProperty* read_only_property =
+            native_property_grid ? native_property_grid->GetProperty(string_name) : nullptr;
+        if (native_property_grid && read_only_property) {
+            const int32_t make_read_only =
+                state.host->properties->ui_property_grid_set_read_only(property_grid, string_name, 1);
+            const bool read_only_flag_set = read_only_property->HasFlag(wxPG_PROP_READONLY);
+            const int32_t make_editable =
+                state.host->properties->ui_property_grid_set_read_only(property_grid, string_name, 0);
+            const bool read_only_flag_cleared = !read_only_property->HasFlag(wxPG_PROP_READONLY);
+            property_read_only_result =
+                make_read_only == 1 && read_only_flag_set && make_editable == 1 && read_only_flag_cleared ? 1 : -1;
+        } else {
+            property_read_only_result = -1;
+        }
+
         if (native_property_grid && native_property_grid_event_target && event_property && changed_event_binding) {
             // Mirror wxPropertyGrid::SendEvent() exactly: grid first, then target,
             // property snapshot, column/value, and native HandleWindowEvent delivery.
@@ -356,8 +373,9 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         const int32_t remove_int = state.host->properties->ui_property_grid_delete(property_grid, int_name);
         const int32_t remove_float = state.host->properties->ui_property_grid_delete(property_grid, float_name);
         property_result = property_typed_result > 0 && property_attributes_result > 0 &&
-                                  property_categories_result > 0 && property_grid_events_result > 0 &&
-                                  remove_string > 0 && remove_bool > 0 && remove_int > 0 && remove_float > 0
+                                  property_categories_result > 0 && property_read_only_result > 0 &&
+                                  property_grid_events_result > 0 && remove_string > 0 && remove_bool > 0 &&
+                                  remove_int > 0 && remove_float > 0
                               ? 1
                               : -1;
     }

@@ -7,3 +7,4 @@ manifest-version = 1
 extension-id = "org.kicad-unstable-api.external-python-build-test"
 kua-version = "0.1.0"
 extension-modules = ["native/extensions/kua_external_python_build_test"]
+python-entry = "plugin"

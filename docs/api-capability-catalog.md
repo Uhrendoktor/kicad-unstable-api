@@ -380,7 +380,10 @@ wxPropertyGrid methods:
 
 The current C ABI adds typed bool/int/float value getters and setters, property label and
 help-string read/write operations, and generic typed string/bool/int/float attribute set/get/clear
-operations. Attribute getters return 0 when the attribute is absent or stored as another type;
+operations. The row-scoped `ui_property_grid_set_read_only()` operation toggles one
+existing property between user-editable and read-only without changing child-row states; it
+returns 1 on success and -1 for invalid handles, names, missing properties or rejected calls.
+Attribute getters return 0 when the attribute is absent or stored as another type;
 invalid handles, property names and output arguments return -1. Integer values follow the native
 `wxIntProperty` `long` range. The C ABI also exposes category creation and typed child-row append
 for string/bool/int/float

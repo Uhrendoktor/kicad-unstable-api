@@ -16,6 +16,7 @@
  * extension-id = "org.example.my-plugin"
  * kua-version = "0.1.0"
  * extension-modules = ["native/my_plugin"]
+ * python-entry = "plugin" # Required for a mixed C++/Python extension.
  * @endcode
  *
  * project.name and project.version are required non-empty strings.
@@ -24,7 +25,10 @@
  * extension-modules is a non-empty list of paths relative to the manifest.
  * Paths must remain inside the plugin root; when a suffix is omitted, the
  * current platform's native module suffix is selected. kua-version is optional
- * metadata used by the Python registration transaction.
+ * metadata used by the Python registration transaction. python-entry is
+ * optional for native-only plugins and is required for mixed C++/Python plugins;
+ * it names an ASCII importable module and is validated against the CMake ENTRY and
+ * packaged Python archive before the entry module is imported.
  *
  * @section kua_manifest_cmake Build the native module
  *
@@ -40,9 +44,10 @@
  * @endcode
  *
  * kua_add_extension() generates kua_plugin_metadata.h from the manifest.
- * The header contains the extension ID, PEP 621 distribution name and version;
- * the Python binding module exposes those same constants so the runtime can
- * reject an archive from a different plugin build before importing its entry.
+ * The header contains the extension ID, PEP 621 distribution name and version,
+ * and (for mixed-language plugins) the canonical Python entry. The Python
+ * binding module exposes these constants so the runtime rejects an archive
+ * whose identity or Python entry differs before importing its entry module.
  * The native module is built with this identity header on its include path.
  * C11 is the default ABI language; C++17 is enabled for C++ sources.
  *

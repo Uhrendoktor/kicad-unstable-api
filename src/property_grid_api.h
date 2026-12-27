@@ -54,6 +54,7 @@ int32_t ui_property_grid_append_float(uint64_t grid_handle, const char* label,
                                       const char* name, double value);
 
 int32_t ui_property_grid_set_string(uint64_t grid_handle, const char* name, const char* value);
+int32_t ui_property_grid_set_read_only(uint64_t grid_handle, const char* name, int32_t read_only);
 
 int32_t ui_property_grid_get_string(uint64_t grid_handle, const char* name,
                                     char* buffer, uint32_t capacity);

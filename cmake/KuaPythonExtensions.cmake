@@ -52,7 +52,7 @@ function(kua_add_python_extension target)
     if(PY_WX)
         list(APPEND options WX)
     endif()
-    kua_add_extension(${target} ${options} CHECK_MODULE
+    kua_add_extension(${target} ${options} CHECK_MODULE EXPECTED_PYTHON_ENTRY "${entry}"
         MANIFEST "${root}/kua-plugin.toml" OUTPUT_DIRECTORY "${output}"
         SOURCES "${helper}/python_module.cpp" ${PY_SOURCES} ${PY_BINDINGS})
     target_compile_definitions(${target} PRIVATE KUA_PYTHON_MODULE=${target} KUA_PYTHON_ENTRY="${entry}")
@@ -125,8 +125,8 @@ function(kua_add_python_extension target)
     foreach(extra IN LISTS PY_PLUGIN_EXTRAS)
         list(APPEND dependencies --plugin-extra "${extra}")
     endforeach()
-    # Bind the Python archive to the same canonical manifest and native target
-    # used by kua_add_extension() to generate KUA_PLUGIN_EXTENSION_ID.
+    # Bind the Python archive and generated native header to the canonical
+    # manifest entry point, in addition to the extension ID and native target.
     list(APPEND dependencies --manifest "${plugin_manifest}" --native-module "${target}")
     list(APPEND dependencies --entry "${entry}")
     set(archive "${output}/${target}.python.zip")

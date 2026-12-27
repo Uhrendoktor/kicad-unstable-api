@@ -219,6 +219,24 @@ int32_t ui_property_grid_set_string(uint64_t grid_handle, const char* name, cons
     return 1;
 }
 
+int32_t ui_property_grid_set_read_only(uint64_t grid_handle, const char* name, int32_t read_only)
+{
+    if (!name || !*name)
+        return -1;
+
+    auto* grid = find_grid(grid_handle);
+    if (!grid)
+        return -1;
+
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+
+    // A row-level operation must not silently change the editability of its children.
+    grid->SetPropertyReadOnly(property, read_only != 0, wxPG_DONT_RECURSE);
+    return 1;
+}
+
 int32_t ui_property_grid_get_string(uint64_t grid_handle, const char* name, char* buffer, uint32_t capacity)
 {
     if (!name || !buffer || capacity == 0)

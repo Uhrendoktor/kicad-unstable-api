@@ -1,6 +1,7 @@
 #include "plugin_runtime.hpp"
 #include <kicad_unstable_api/python_sdk.hpp>
 
+#include <pybind11/eval.h>
 #include <pybind11/stl.h>
 
 #include <algorithm>
@@ -486,6 +487,49 @@ os.replace(temporary_path, archive_path)
         require(distribution_rejected, "runtime did not reject a Python archive from a different distribution version");
         require(runtime.plugin_count() == 0, "mismatched distribution archive was registered or activated");
 
+        // A forged archive entry must be rejected against the entry compiled
+        // from the canonical native manifest, before importing the Python entry.
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".entry-mismatch"
+entries = []
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["python_entry"] = "forged_entry"
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        entries.append((member, content))
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+
+        bool entry_rejected = false;
+        try {
+            runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        } catch (const std::runtime_error& error) {
+            entry_rejected =
+                std::string(error.what()).find("Python archive entry does not match the native plugin manifest") !=
+                std::string::npos;
+        }
+        require(entry_rejected, "runtime did not reject an archive with a forged Python entry");
+        require(runtime.plugin_count() == 0, "forged Python entry archive was registered or activated");
+
         // Existing v2 archives lack manifest identity fields but retain the
         // target/API/entry contract. They remain loadable during the transition.
         std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
@@ -678,6 +722,15 @@ void verify_example_plugins()
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
     editor_api.ui_document_is_modified = &fake_document_is_modified;
+    editor_api.ui_schematic_read_symbol = [](uint64_t frame, const char* doc, const char* path, const char* id,
+                                             KUA_SchematicSymbolVisitor copy, void* data) {
+        if (frame != 101 || std::string(doc) != "schematic-root-001" || std::string(path) != "/root/1" ||
+            std::string(id) != "selection-symbol-001")
+            return -1;
+        const KUA_SymbolFieldView fields[] = {{"Rail", "3V3"}, {"Mode", "Auto"}};
+        const KUA_SchematicSymbolView view{"/project/top.kicad_sch", "power", "Supply", "X2", fields, 2};
+        return copy(&view, data);
+    };
     editor_api.ui_selection_get_count = &fake_selection_get_count;
     editor_api.ui_selection_get_item_identity = &fake_selection_get_item_identity;
 
@@ -845,6 +898,22 @@ void verify_example_plugins()
     // not import the runtime's private out-of-line implementation symbols.
     const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_&) {
         return pybind11::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
+    });
+
+    runtime.with_interpreter(kActionPluginId, [](pybind11::module_&) {
+        py::exec(R"(
+import kua
+editor = kua.current_editor
+symbol = editor.symbol(editor.selection()[0])
+assert (symbol.library, symbol.name, symbol.reference) == ("power", "Supply", "X2")
+assert dict(symbol.fields) == {"Rail": "3V3", "Mode": "Auto"}
+try:
+    editor.symbol(editor.selection()[1])
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("A text item resolved as a symbol")
+)");
     });
 
     // Force one worker post to fail while a second worker is already trying

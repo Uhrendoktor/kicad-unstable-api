@@ -2496,6 +2496,7 @@ KUA_HostApi make_host_api_internal()
         api.ui_property_grid_bind_event = &ui_property_grid_bind_event;
         api.ui_property_grid_unbind_event = &ui_property_grid_unbind_event;
         api.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
+        api.ui_property_grid_set_read_only = &kua::proxy_internal::ui_property_grid_set_read_only;
         return api;
     }();
 

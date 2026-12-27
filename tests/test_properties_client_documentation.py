@@ -22,6 +22,10 @@ class PropertiesClientDocumentationTests(unittest.TestCase):
     def test_label_and_help_methods_have_doxygen_parameter_and_abi_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         methods = {
+            "property_operation_result set_read_only(": (
+                "ui_property_grid_set_read_only",
+                ("grid", "name", "read_only"),
+            ),
             "property_operation_result set_label(": ("ui_property_grid_set_label", ("grid", "name", "label")),
             "property_operation_result get_label(": ("ui_property_grid_get_label", ("grid", "name", "buffer", "capacity")),
             "property_operation_result set_help(": ("ui_property_grid_set_help", ("grid", "name", "help")),
@@ -101,6 +105,7 @@ class PropertiesClientDocumentationTests(unittest.TestCase):
     def test_attribute_status_and_output_contracts_are_explicit(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         for declaration in (
+            "property_operation_result set_read_only(",
             "property_operation_result set_attribute_string(",
             "property_operation_result set_attribute_bool(",
             "property_operation_result set_attribute_int(",
