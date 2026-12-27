@@ -134,10 +134,10 @@ class borrowed_wx_window final
  * @ingroup kua_cpp_sdk
  */
 [[nodiscard]] inline std::optional<window_handle> window_handle_from_native(const KUA_HostApi* host,
-                                                                           wxWindow* native_window) noexcept
+                                                                            wxWindow* native_window) noexcept
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows ||
-        !host->windows->ui_window_get_handle || !native_window)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows || !host->windows->ui_window_get_handle ||
+        !native_window)
         return std::nullopt;
 
     const auto token = host->windows->ui_window_get_handle(native_window);

@@ -611,8 +611,8 @@ class window_client final
      * @see KUA_WindowsApi::ui_sizer_create
      */
     [[nodiscard]] std::optional<sizer_handle> create_sizer(std::uint32_t kind, std::int32_t orientation,
-                                                           std::int32_t rows, std::int32_t cols,
-                                                           std::int32_t vgap, std::int32_t hgap) const noexcept
+                                                           std::int32_t rows, std::int32_t cols, std::int32_t vgap,
+                                                           std::int32_t hgap) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_create)
             return std::nullopt;
@@ -634,9 +634,8 @@ class window_client final
      * invalid sizer topology or native failure. The operation has a strict 1/-1 contract.
      * @see KUA_WindowsApi::ui_sizer_add
      */
-    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, window_handle child,
-                                                       std::int32_t proportion, std::int32_t flags,
-                                                       std::int32_t border) const noexcept
+    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, window_handle child, std::int32_t proportion,
+                                                       std::int32_t flags, std::int32_t border) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
             return window_operation_result::error;
@@ -657,9 +656,8 @@ class window_client final
      * topology or native failure. The operation has a strict 1/-1 contract.
      * @see KUA_WindowsApi::ui_sizer_add
      */
-    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, sizer_handle child,
-                                                       std::int32_t proportion, std::int32_t flags,
-                                                       std::int32_t border) const noexcept
+    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, sizer_handle child, std::int32_t proportion,
+                                                       std::int32_t flags, std::int32_t border) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
             return window_operation_result::error;
@@ -684,7 +682,7 @@ class window_client final
             return window_operation_result::error;
 
         return m_windows->ui_window_set_sizer(window.value(), sizer.value()) == 1 ? window_operation_result::applied
-                                                                                 : window_operation_result::error;
+                                                                                  : window_operation_result::error;
     }
 
     /**
@@ -750,7 +748,8 @@ class window_client final
      * @details The page remains alive and retains its KUA window handle after a successful detach.
      * @see KUA_WindowsApi::ui_notebook_remove_page
      */
-    [[nodiscard]] window_operation_result notebook_remove_page(window_handle notebook, std::uint32_t index) const noexcept
+    [[nodiscard]] window_operation_result notebook_remove_page(window_handle notebook,
+                                                               std::uint32_t index) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_remove_page || !notebook)
             return window_operation_result::error;
@@ -766,7 +765,8 @@ class window_client final
      * @details Successful deletion invalidates KUA handles for the destroyed page window tree.
      * @see KUA_WindowsApi::ui_notebook_delete_page
      */
-    [[nodiscard]] window_operation_result notebook_delete_page(window_handle notebook, std::uint32_t index) const noexcept
+    [[nodiscard]] window_operation_result notebook_delete_page(window_handle notebook,
+                                                               std::uint32_t index) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_delete_page || !notebook)
             return window_operation_result::error;
@@ -800,7 +800,8 @@ class window_client final
      * thread error. This native operation uses 1/-1 and does not use 0.
      * @see KUA_WindowsApi::ui_notebook_set_selection
      */
-    [[nodiscard]] window_operation_result notebook_set_selection(window_handle notebook, std::int32_t index) const noexcept
+    [[nodiscard]] window_operation_result notebook_set_selection(window_handle notebook,
+                                                                 std::int32_t index) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_set_selection || !notebook)
             return window_operation_result::error;
@@ -820,8 +821,8 @@ class window_client final
      * @details This callback has no length-query form; the caller retains ownership of the output buffer.
      * @see KUA_WindowsApi::ui_notebook_get_page_text
      */
-    [[nodiscard]] window_operation_result notebook_page_text(window_handle notebook, std::uint32_t index,
-                                                             char* buffer, std::uint32_t capacity) const noexcept
+    [[nodiscard]] window_operation_result notebook_page_text(window_handle notebook, std::uint32_t index, char* buffer,
+                                                             std::uint32_t capacity) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_get_page_text || !notebook || !buffer || capacity == 0)
             return window_operation_result::error;
@@ -879,8 +880,7 @@ class window_client final
         if (!m_windows || !m_windows->ui_notebook_set_page_text || !notebook || !text)
             return window_operation_result::error;
 
-        return detail::map_window_operation_result(
-            m_windows->ui_notebook_set_page_text(notebook.value(), index, text));
+        return detail::map_window_operation_result(m_windows->ui_notebook_set_page_text(notebook.value(), index, text));
     }
 
     /**
@@ -920,7 +920,7 @@ class window_client final
             return window_operation_result::error;
 
         return m_windows->ui_window_unobserve(observer.value()) == 1 ? window_operation_result::applied
-                                                                      : window_operation_result::error;
+                                                                     : window_operation_result::error;
     }
 
   private:

@@ -332,8 +332,8 @@ std::uint32_t g_sizer_create_kind{};
 std::int32_t g_sizer_orientation{}, g_sizer_rows{}, g_sizer_cols{}, g_sizer_vgap{}, g_sizer_hgap{};
 std::uint32_t g_sizer_create_calls{};
 std::uint64_t g_sizer_create_result{UINT64_C(0x7201)};
-std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows,
-                                std::int32_t cols, std::int32_t vgap, std::int32_t hgap)
+std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows, std::int32_t cols,
+                                std::int32_t vgap, std::int32_t hgap)
 {
     ++g_sizer_create_calls;
     g_sizer_create_kind = kind;
@@ -349,8 +349,8 @@ std::uint64_t g_sizer_parent{}, g_sizer_child{};
 std::int32_t g_sizer_proportion{}, g_sizer_flags{}, g_sizer_border{};
 std::uint32_t g_sizer_add_calls{};
 std::int32_t g_sizer_add_result{1};
-std::int32_t fake_sizer_add(std::uint64_t sizer, std::uint64_t child, std::int32_t proportion,
-                            std::int32_t flags, std::int32_t border)
+std::int32_t fake_sizer_add(std::uint64_t sizer, std::uint64_t child, std::int32_t proportion, std::int32_t flags,
+                            std::int32_t border)
 {
     ++g_sizer_add_calls;
     g_sizer_parent = sizer;
@@ -551,8 +551,7 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
 
     g_top_level_calls = 0;
     auto top = client.top_level_windows(window_handle(0x7501));
-    if (!top || top->size() != 1 || top->front().value() != g_top_level_tokens[0] ||
-        g_top_level_calls != 2)
+    if (!top || top->size() != 1 || top->front().value() != g_top_level_tokens[0] || g_top_level_calls != 2)
         return 104;
     g_top_level_calls = 0;
     g_top_level_copy_count = 2;
@@ -585,16 +584,15 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
     g_sizer_create_result = UINT64_C(0x7201);
     auto sizer = client.create_sizer(KUA_UI_SIZER_FLEX_GRID, 0, 2, 3, 4, 5);
     if (!sizer || sizer->value() != g_sizer_create_result || g_sizer_create_kind != KUA_UI_SIZER_FLEX_GRID ||
-        g_sizer_orientation != 0 || g_sizer_rows != 2 || g_sizer_cols != 3 || g_sizer_vgap != 4 ||
-        g_sizer_hgap != 5)
+        g_sizer_orientation != 0 || g_sizer_rows != 2 || g_sizer_cols != 3 || g_sizer_vgap != 4 || g_sizer_hgap != 5)
         return 110;
     if (client.add_to_sizer(sizer_handle{}, child, 1, 2, 3) != window_operation_result::error ||
         client.add_to_sizer(*sizer, window_handle{}, 1, 2, 3) != window_operation_result::error ||
         client.add_to_sizer(*sizer, sizer_handle{}, 1, 2, 3) != window_operation_result::error)
         return 111;
     if (client.add_to_sizer(*sizer, child, 2, 0x40, 6) != window_operation_result::applied ||
-        g_sizer_parent != sizer->value() || g_sizer_child != child.value() ||
-        g_sizer_proportion != 2 || g_sizer_flags != 0x40 || g_sizer_border != 6)
+        g_sizer_parent != sizer->value() || g_sizer_child != child.value() || g_sizer_proportion != 2 ||
+        g_sizer_flags != 0x40 || g_sizer_border != 6)
         return 112;
     if (client.add_to_sizer(*sizer, sizer_handle(0x7202), 3, 0x80, 7) != window_operation_result::applied ||
         g_sizer_child != UINT64_C(0x7202))
@@ -610,8 +608,8 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
     if (client.set_sizer(window_handle{}, *sizer) != window_operation_result::error ||
         client.set_sizer(child, sizer_handle{}) != window_operation_result::error)
         return 115;
-    if (client.set_sizer(child, *sizer) != window_operation_result::applied ||
-        g_set_sizer_window != child.value() || g_set_sizer_sizer != sizer->value())
+    if (client.set_sizer(child, *sizer) != window_operation_result::applied || g_set_sizer_window != child.value() ||
+        g_set_sizer_sizer != sizer->value())
         return 116;
     g_set_sizer_result = 0;
     if (client.set_sizer(child, *sizer) != window_operation_result::error)
@@ -775,8 +773,7 @@ int main()
     // An empty capability table is harmless: absent functions map to failure without a call.
     if (client.create(window_handle(1), 2, -1, "child", 0).has_value() ||
         client.show(window_handle(1), true) != window_operation_result::error ||
-        client.children(window_handle(1)).has_value() ||
-        client.top_level_windows(window_handle(1)).has_value() ||
+        client.children(window_handle(1)).has_value() || client.top_level_windows(window_handle(1)).has_value() ||
         client.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value() ||
         client.layout(window_handle(1)) != window_operation_result::error ||
         client.notebook_page_count(window_handle(1)).has_value())
@@ -1157,8 +1154,7 @@ int main()
             window_operation_result::error ||
         wrong_version.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
         wrong_version.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
-        wrong_version.children(*child).has_value() ||
-        wrong_version.top_level_windows(*child).has_value() ||
+        wrong_version.children(*child).has_value() || wrong_version.top_level_windows(*child).has_value() ||
         wrong_version.class_name(*child, control_buffer, sizeof(control_buffer)) != window_operation_result::error ||
         wrong_version.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value() ||
         wrong_version.add_to_sizer(kua::sizer_handle(1), *child, 0, 0, 0) != window_operation_result::error ||
@@ -1172,8 +1168,7 @@ int main()
         wrong_version.notebook_set_selection(*child, 0) != window_operation_result::error ||
         wrong_version.notebook_page_text(*child, 0, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::error ||
-        wrong_version.notebook_page(*child, 0).has_value() ||
-        wrong_version.notebook_selection(*child) != -1 ||
+        wrong_version.notebook_page(*child, 0).has_value() || wrong_version.notebook_selection(*child) != -1 ||
         wrong_version.notebook_set_page_text(*child, 0, "Page") != window_operation_result::error ||
         wrong_version.observe_windows(*child, &fake_window_event_callback, nullptr).has_value() ||
         wrong_version.unobserve_window(kua::window_observer_token(1)) != window_operation_result::error)
