@@ -118,6 +118,29 @@ The Python SDK binding header and `kua.pyi` stub are generated from [python_sdk.
 
 A mixed-language plugin provides a canonical `kua-plugin.toml` and may provide its own `pyproject.toml` with an adjacent `uv.lock` through `kua_add_python_extension(... PLUGIN_PROJECT path/to/pyproject.toml)`. The native manifest's `[tool.kicad-unstable-api].python-entry`, CMake `ENTRY`, and (when present) `[tool.kua].python-entry` must all identify the same ASCII importable module; CMake validates the manifest while generating the native identity header, and the archive packager rejects mismatches before dependency resolution. The `[tool.kua]` table requires `api-version = 1` and `python-entry = "module_name"`; ordinary PEP 621 `[project]` dependencies and optional groups remain authoritative. Add `PLUGIN_EXTRAS` to select optional groups. KUA packages dependencies into the plugin's interpreter-local ZIP import root, using hash-verified universal pure-Python wheels only. Each archive embeds `__kua__/plugin.json`; the runtime validates its archive format, KUA Python SDK API version, canonical manifest extension ID/native target/distribution name/version and Python entry, the complete PEP 508 marker environment and CPython ABI/architecture identity before importing the Python entry. The generated native binding exposes the manifest-derived Python entry as well as identity metadata, so a tampered or mismatched archive is rejected before plugin initialization. Previously installed format-2 archives remain loadable using their API, entry and target-environment checks; newly CMake-built archives use format 3 with full canonical manifest linkage. Platform-specific or compiled native wheels are rejected because subinterpreters do not isolate process-global native-library state. Set `UV_OFFLINE=1` to resolve from the local uv cache. A failed archive build leaves the last working ZIP unchanged. The buildable example under [examples/python/blocks/](examples/python/blocks/) demonstrates the metadata contract.
 
+### Mixed-plugin lifecycle and UI ownership
+
+A mixed plugin uses one native library with both the KUA extension entry point and the plugin's CPython import entry point. The C++ side owns KiCad integration and native UI; the Python side owns higher-level plugin policy and business logic. A minimal build looks like:
+
+```cmake
+kua_add_python_extension(kua_block_selection
+    ENTRY blocks/blocks.py
+    BINDINGS blocks/selection.cpp
+    PLUGIN_PROJECT blocks/pyproject.toml)
+```
+
+The packaged `kua-plugin.toml`, `pyproject.toml` and adjacent `uv.lock` are one identity contract. The build rejects mismatched extension IDs, native targets, distribution names/versions or Python entry modules. KUA loads the native library first, validates the KUA ABI and canonical manifest identity, creates one CPython subinterpreter for that plugin, validates the private Python archive, imports the plugin's native binding from the same library, and only then imports the Python entry module and calls its optional `initialize(native)` hook.
+
+The editor lifecycle is ordered as follows:
+
+1. **Editor creation:** KUA publishes `kua.current_editor` and the session-scoped SDK before calling `on_editor_created()`. Selection and canvas callbacks are activated in that plugin's subinterpreter.
+2. **Editor reset/replacement:** KUA revokes native subscriptions and pending GUI callbacks first, clears `kua.current_editor`, then calls `on_editor_reset()`. If `on_editor_created()` fails after partially creating UI, KUA revokes the partial session and invokes `on_editor_reset()` as rollback before reporting the original failure.
+3. **Plugin unload:** KUA revokes the active editor session, calls the Python plugin's optional `shutdown()` hook, removes its imported modules and SDK state, collects interpreter-owned Python objects, and destroys the plugin subinterpreter. The native module is released with the plugin record; the shared CPython host is finalized after the last plugin unloads.
+
+Create and retain native windows, controls, menus and AUI panes in C++ through the KUA capability clients. Python callbacks should exchange copied values and opaque SDK handles, not retain KiCad or wxWidgets object pointers. **wxPython is not required:** the Python package uses the generated `kua` SDK and plugin-owned native bindings; native UI and event ownership remain in C++. Pure-Python dependencies are isolated per plugin. Compiled/native wheels remain unsupported because subinterpreters do not isolate process-global native-library state.
+
+The [Blocks mixed-plugin example](examples/python/blocks/) demonstrates this split: [blocks.py](examples/python/blocks/blocks.py) implements the Python editor hooks, while [selection.cpp](examples/python/blocks/selection.cpp) creates and updates the native pane through the C++ SDK. The corresponding lifecycle and callback rollback cases are exercised by [subinterpreter_probe.cpp](tests/native/python/subinterpreter_probe.cpp).
+
 ### Build and test with a real KiCad build
 
 The real-editor path is separate from the portable build. It requires the matching KiCad source/build, the wxWidgets build configuration exported from that build, and a disposable KiCad installation or build tree. The opt-in KUA_SMOKE_WITH_WX CMake path deliberately rejects unrelated wxWidgets configurations.

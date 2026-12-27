@@ -4,7 +4,6 @@ import importlib.util
 import tempfile
 import unittest
 from unittest import mock
-from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -163,6 +162,17 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertEqual(include_dir, generated)
         self.assertEqual(library, library_dir / "libkiapi.so")
         self.assertEqual(common_library, common_dir / "libkicommon.so")
+
+    def test_schematic_symbol_snapshot_uses_explicit_editor_kind_guard(self) -> None:
+        source = (ROOT / "src" / "editor_api.cpp").read_text(encoding="utf-8")
+        start = source.index("int32_t ui_schematic_read_symbol(")
+        body = source[start:]
+        guard = body.index("#if", 0)
+        end = body.index("#endif", guard)
+        editor_guard = body[guard:end]
+
+        self.assertIn("#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB", editor_guard)
+        self.assertNotIn("KUA_BUILD_EDITOR_PCB", editor_guard)
 
     def test_rejects_unknown_editor_kind(self) -> None:
         entry = {

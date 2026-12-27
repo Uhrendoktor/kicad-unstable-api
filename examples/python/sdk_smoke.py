@@ -353,6 +353,55 @@ def events():
     return _events
 
 
+_selection_subscriptions = {}
+_selection_subscription_events = []
+
+
+def register_selection_subscription(tag, self_remove=False, raises=False):
+    """Register a test listener that records its copied snapshot by interpreter."""
+    holder = {}
+
+    def callback(items):
+        copied = ";".join(
+            "|".join((item.uuid, item.item_class, item.document_uuid, item.sheet_path))
+            for item in items
+        )
+        _selection_subscription_events.append(f"{tag}:{copied}")
+        if raises:
+            raise RuntimeError("expected selection subscription callback exception")
+        if self_remove:
+            holder["subscription"].reset()
+
+    subscription = kua.current_editor.subscribe_selection(callback)
+    holder["subscription"] = subscription
+    _selection_subscriptions[tag] = subscription
+    return subscription.active()
+
+
+def unregister_selection_subscription(tag):
+    return _selection_subscriptions[tag].reset()
+
+
+def selection_subscription_active(tag):
+    return _selection_subscriptions[tag].active()
+
+
+def selection_subscription_events():
+    return list(_selection_subscription_events)
+
+
+def clear_selection_subscription_events():
+    _selection_subscription_events.clear()
+
+
+def subscribe_selection_from_wrong_thread():
+    try:
+        kua.current_editor.subscribe_selection(lambda _items: None)
+    except RuntimeError as error:
+        return str(error)
+    raise AssertionError("selection subscription registration was accepted off the GUI thread")
+
+
 def sdk_window_operations():
     client = kua.host.window()
     created = client.create(
