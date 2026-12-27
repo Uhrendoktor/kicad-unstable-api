@@ -76,7 +76,7 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         end = extension.index("\n/**", start)
         registration = extension[start:end]
         hook = registration.index("frame->Bind(wxEVT_CLOSE_WINDOW")
-        marker = registration.index('"selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\n"')
+        marker = registration.index(r'"selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\n"')
         ready = registration.index('log_lifecycle_event(marker_written ? "close-veto-ready"')
         self.assertLess(hook, marker)
         self.assertLess(marker, ready)
@@ -164,8 +164,10 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             "selection-close-veto-armed",
             "graceful-window-close-veto-observed",
             "graceful-window-close-retried",
+            "selection-observer-ready|editor=1|frame=1001|observer_token=2001",
             event("initialized", 1, 0, 0),
             event("subscribed", 1, frame, token),
+            event("close-veto-ready", 1, frame, token),
             event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
             event("selection-mutated-after-close-veto", 1, frame, token, count=0, close_vetoed=1),
             event("shutdown", 1, frame, token, callbacks=0, unsubscribed=1, close_vetoed=1),
