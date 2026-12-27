@@ -9,6 +9,8 @@
  * initializes native code first. The Python entry module may define
  * initialize(native), on_editor_created(), on_selection_changed(),
  * on_editor_reset() and shutdown(). Access kua.current_editor in GUI hooks.
+ * Plugins defining on_selection_changed() or on_canvas_input() stay on
+ * their drawing frame when Eeschema opens a window-only Symbol Editor.
  * Reset revokes callbacks and clears the active context. Python shutdown runs
  * before native shutdown. Pure Python packages come from the private archive.
  * Native wheels are not included. Native dependencies share the process.
