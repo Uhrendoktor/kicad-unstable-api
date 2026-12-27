@@ -335,9 +335,10 @@ class menu_client final
      * @return applied when a menu is detached, not_applied when the native
      * menu bar has no menu at that index, or error for invalid handles or
      * host rejection.
-     * @details The menu handle previously obtained from menu_bar_menu_at()
-     * remains the handle to use for the now-detached menu. This operation
-     * does not create or return a second handle.
+     * @details Ownership of the attached menu returns to the caller.
+     * The menu handle previously obtained from menu_bar_menu_at() remains
+     * the handle to use for the now-detached menu; no second handle is
+     * created or returned.
      * @see KUA_MenusApi::ui_menu_bar_remove
      */
     [[nodiscard]] menu_operation_result remove_menu_at(menu_bar_handle menu_bar, std::uint32_t index) const noexcept
