@@ -42,7 +42,7 @@ The installer replaces KIFACE modules and must remain reversible.
 - Use Doxygen groups for capability families, `@see` for related types, and
   real class/member declarations for inheritance/member navigation. Do not
   invent C++ interfaces or relationships that do not exist in the source.
-- The API validator parses the public C header and checks the 188 capability
+- The API validator parses the public C header and checks the 192 capability
   operations, parameter names/order, return documentation, example paths and
   the C ABI type/enum/callback/macro inventory. Do not weaken it to make a site
   build pass.

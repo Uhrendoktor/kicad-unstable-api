@@ -16,47 +16,97 @@
 
 namespace kua
 {
-/** @brief A copied document identity. Keep it together with its originating editor. */
+/**
+ * @brief A copied document identity. Keep it together with its originating editor.
+ * @details document_uuid identifies the root schematic or board. For Eeschema,
+ * sheet_path is the full KIID path of one loaded sheet instance; an empty path
+ * is used for PCB Editor. The same root document can be open in more than one
+ * editor frame, so keep the editor_client/frame scope with this value.
+ * @see item_ref
+ */
 struct document_scope
 {
     std::string document_uuid; ///< Root schematic or board UUID.
     std::string sheet_path;    ///< Full schematic instance path, empty on a board.
 };
 
-/** @brief Value address of an item. Two instances of one screen can share an item UUID. */
+/**
+ * @brief Value address of an item. Two instances of one screen can share an item UUID.
+ * @details The pair of root document UUID and full sheet-instance path is part
+ * of the address. An item UUID alone is not unique across reused schematic
+ * screens. This is a copied value, not a native pointer or persistent database
+ * key; the host resolves it against the live document on each operation.
+ * @see document_scope
+ * @see item_identity
+ */
 struct item_ref
 {
     document_scope scope; ///< Root and exact instance in which to resolve the item.
     std::string uuid;     ///< Item KIID, never a pointer or a selection index.
 };
 
-/** @brief Copied native identity, valid independently of the source buffers. */
+/**
+ * @brief Copied native identity, valid independently of the source buffers.
+ * @details class_name is the host's native item class name, not a KiCad
+ * library identifier. The identity can be retained as a value, but the item
+ * may be deleted or its document closed before a later query uses it.
+ * @see item_ref
+ * @see editor_client::selected
+ */
 struct item_identity
 {
     item_ref item;          ///< Address for further queries or selection changes.
     std::string class_name; ///< Native class name, not a library ID.
 };
 
-/** @brief Axis-aligned extents in world internal units (IU). Zero area is valid. */
+/**
+ * @brief Axis-aligned extents in world internal units (IU). Zero area is valid.
+ * @details Coordinates use KiCad world-space internal units, not screen pixels
+ * or millimetres. left/top and right/bottom describe the native axis-aligned
+ * bounds; an item can have a valid zero-area rectangle.
+ * @see item_bounds
+ */
 struct world_rect
 {
     double left{}, top{}, right{}, bottom{};
 };
 
-/** @brief A successful bounds query can miss the item or find an item without geometry. */
+/**
+ * @brief Result of resolving an item and optionally obtaining its geometry.
+ * @details found is false when a well-formed item UUID is absent from the
+ * requested document scope. found is true with an empty rect when the item
+ * exists but has no initialized native bounding box. A nullopt returned by
+ * editor_client::bounds is a query error, not either of those successful cases.
+ * @see world_rect
+ */
 struct item_bounds
 {
     bool found{};                   ///< False for an absent UUID.
     std::optional<world_rect> rect; ///< Empty if absent or the native box is uninitialized.
 };
 
-/** @brief Native PCB collection sizes, independent of selection. */
+/**
+ * @brief Native PCB collection sizes, independent of selection.
+ * @details Counts are copied from the active PCB Editor board. They are not
+ * selection counts and do not imply that individual collection members have
+ * valid geometry or are visible in the current viewport.
+ * @see editor_client::board_items
+ */
 struct board_counts
 {
     std::uint64_t footprints{}, track_items{}, drawings{}, zones{};
 };
 
-/** @brief Native mutation or focus outcome. No implicit success from a nonzero error code. */
+/**
+ * @brief Outcome of a typed editor mutation or focus request.
+ * @details applied (1) means the host performed the request. not_applied (0)
+ * means a valid request did not change/focus an item, commonly because it was
+ * absent or had no usable geometry. error (-1) means invalid input/scope,
+ * missing capability, wrong thread or host failure. Do not convert this enum
+ * to a Boolean: not_applied and error are distinct outcomes.
+ * @see editor_client::set_selected
+ * @see editor_client::focus
+ */
 enum class editor_result
 {
     error = -1,      ///< Invalid scope/input, unavailable capability or host failure.
@@ -64,7 +114,14 @@ enum class editor_result
     applied = 1      ///< Host completed the requested operation.
 };
 
-/** @brief Copied action metadata. An empty name with no descriptor denotes a missing index. */
+/**
+ * @brief Copied native action metadata; it does not dispatch the action.
+ * @details descriptor is a value snapshot. name and group are copied UTF-8
+ * strings, and group is empty when the action is ungrouped. An empty name and
+ * absent descriptor denotes an out-of-range index, distinct from nullopt
+ * returned when the host query fails.
+ * @see editor_client::action
+ */
 struct action_snapshot
 {
     std::optional<KUA_UiActionDescriptor> descriptor; ///< Read-only metadata, no dispatch rights.
@@ -203,9 +260,23 @@ template <class Read> std::optional<item_bounds> read_bounds(Read read, bool all
 
 /**
  * @brief Borrow an Editor table and frame, without retaining a lifecycle context or model pointers.
- * @details Call on the GUI thread before shutdown. The host checks liveness and scope on each call.
- * Missing callbacks and invalid results fail closed. Optional queries return nullopt on errors.
- * Copying strings or collections may allocate. Do not let exceptions cross C callbacks.
+ * @details Construct one client for the primary editor frame that owns the
+ * operation. The host descriptor is borrowed for the loaded process lifetime;
+ * this object stores the table pointer and opaque frame token, not a native
+ * editor pointer or ownership reference. Call methods on the editor GUI
+ * thread, while the frame is live and before host shutdown. The constructor
+ * accepts the callback table only when the host ABI is v1 and the supplied
+ * frame token is nonzero. available() reflects those construction-time
+ * checks; it does not prove that the native frame remains alive later.
+ *
+ * Optional queries return nullopt on unavailable callbacks, invalid scope or
+ * host errors. Copying strings and collections may allocate; do not let C++
+ * exceptions cross a C callback boundary. Selection and hierarchy collection
+ * methods make multiple host calls and are not transactional snapshots.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_EditorApi
+ * @see document_scope
+ * @see item_identity
  * @example tests/native/test_kua_editor_client.cpp
  */
 class editor_client final
@@ -269,8 +340,13 @@ class editor_client final
 
     /**
      * @brief Copy every loaded schematic instance in native order, preserving shared screens.
-     * @param root Root schematic UUID from document_uuid().
-     * @return All full paths, or nullopt if any count or indexed read fails. No sheet is activated.
+     * @details Each string is a full KIID path beneath the supplied root. Distinct instances remain distinct even
+     * when they share one SCH_SCREEN. The index order is the host's current reconstructed hierarchy order; it is
+     * a copied value list, not a navigation command or durable index. The count and indexed reads are separate
+     * host calls, so hierarchy edits during enumeration may make the operation fail or leave a stale snapshot.
+     * @param root Root schematic UUID from document_uuid(); it must belong to this editor frame.
+     * @return All copied paths, or nullopt if the capability, root, count or any indexed read fails. No sheet is
+     * activated.
      */
     [[nodiscard]] std::optional<std::vector<std::string>> sheet_paths(const std::string& root) const
     {
@@ -310,8 +386,11 @@ class editor_client final
 
     /**
      * @brief Copy one selected item's scoped identity in a single host call.
-     * @param index Zero-based current selection index.
-     * @return The identity, or nullopt on error including an invalid index or insufficient buffer.
+     * @details index is meaningful only for the current selection ordering. A later selection change can make the
+     * same index refer to a different item; prefer the returned item_ref when querying an already-copied identity.
+     * @param index Zero-based index in the editor's current native selection.
+     * @return The copied identity, or nullopt on error including an invalid index, stale selection or insufficient
+     * buffer.
      */
     [[nodiscard]] std::optional<item_identity> selected(std::uint32_t index) const
     {
@@ -324,7 +403,18 @@ class editor_client final
         return out.copy();
     }
 
-    /** @brief Copy the current selection. @return All identities or nullopt, never a partial list. */
+    /**
+     * @brief Copy the current selection in native index order.
+     * @details Reads the count, then copies each indexed identity separately.
+     * This is not an atomic snapshot: the user may change selection between
+     * host calls. The result is all copied entries or nullopt if an indexed
+     * read fails; no partial vector is returned. Use observe() to be notified
+     * of coalesced changes, then query again when an up-to-date view is needed.
+     * @return All identities copied during the read, or nullopt on an invalid
+     * frame, unavailable callback, or failed indexed read.
+     * @see observe
+     * @see selected
+     */
     [[nodiscard]] std::optional<std::vector<item_identity>> selection() const
     {
         const auto size = selection_count();
@@ -344,7 +434,16 @@ class editor_client final
      * @brief Observe coalesced selection changes on this frame.
      * @param callback Non-null GUI callback. It must not throw across the C ABI.
      * @param data Borrowed context, nullable. Keep alive until removal or frame close and all active calls return.
-     * @return A non-owning token for unobserve(), or nullopt if registration or its paired removal is unavailable.
+     * @return A non-owning token for unobserve(), or nullopt if registration or
+     * paired removal is unavailable.
+     * @details Notifications are sampled/coalesced by the host rather than
+     * delivered for every low-level input event. KUA revokes the token when
+     * frame close begins, even if KiCad later vetoes that close. The current C
+     * ABI has no close-cancelled notification; if the frame remains open after
+     * a veto, the extension must explicitly subscribe again. Keep data alive
+     * through any callback already in progress.
+     * @see KUA_UiSelectionEventCallback
+     * @see unobserve
      */
     [[nodiscard]] std::optional<selection_observer_token> observe(KUA_UiSelectionEventCallback callback,
                                                                   void* data = nullptr) const
@@ -360,7 +459,11 @@ class editor_client final
     /**
      * @brief Revoke a selection observer on the GUI thread.
      * @param token Token from this host. Frame close revokes tokens even if vetoed.
-     * @return True only when the host confirms removal.
+     * @return True only when the host confirms removal. False also covers an
+     * already-revoked/stale token; it does not mean the observer is still active.
+     * @details A frame-close revocation occurs at close-begin. If KiCad later
+     * vetoes the close and the frame remains alive, observe() must be called
+     * again to resume selection notifications.
      */
     [[nodiscard]] bool unobserve(selection_observer_token token) const noexcept
     {

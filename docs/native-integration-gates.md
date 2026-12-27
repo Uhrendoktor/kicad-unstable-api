@@ -516,7 +516,7 @@ upstream source audit pin remains KiCad master
   merged as `cf02a8d`, restoring declaration-driven public API documentation
   and ABI inventory validation without assertions over private adapter
   implementation text or private C++ layout. It checks all eight capability
-  tables/188 operations, parameter names/order and Doxygen payloads,
+  tables/192 operations, parameter names/order and Doxygen payloads,
   reference/example links, public structs/fields/enums, callbacks/lifecycle
   fields, ABI macros, C++ SDK/plugin macro declarations and semantic contracts.
   Final-head run [#51875623146](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51875623146)
@@ -978,7 +978,7 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
 - [PR #385](https://github.com/Uhrendoktor/kicad-unstable-api/pull/385)
   merged as `88a96c8`, extending the pycparser AST-based public API
   documentation validator restored by #381. The inventory now checks all
-  188 capability operations across eight tables and the reference function
+  192 capability operations across eight tables and the reference function
   index, plus 16 public structs / 94 data fields, 16 named enums and one
   anonymous enum / 98 enumerators, seven callback typedefs, four lifecycle
   callback fields, two plugin registration macros and one ABI-version macro.
