@@ -770,10 +770,11 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
         const bool no_document_or_selection_side_effects =
             selection_after == selection_before_ && modified_after == modified_before_;
         char details[192]{};
-        std::snprintf(details, sizeof(details),
-                      "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
-                      phase_, selection_before_, selection_after, modified_before_, modified_after,
-                      no_document_or_selection_side_effects ? 1 : 0);
+        std::snprintf(
+            details, sizeof(details),
+            "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
+            phase_, selection_before_, selection_after, modified_before_, modified_after,
+            no_document_or_selection_side_effects ? 1 : 0);
         if (!no_document_or_selection_side_effects) {
             fail("selection-or-document-state-changed");
             return;
@@ -818,8 +819,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     ModalPropertiesSmokeResult modal{};
     const bool skip_pcb_modal_properties = paired_cross_probe_mode && context->editor_kind == KUA_EDITOR_PCB;
     if (skip_pcb_modal_properties) {
-        record("modal-properties-skipped", context->editor_kind,
-               "reason=paired-cross-probe-pcb-foreground-conflict");
+        record("modal-properties-skipped", context->editor_kind, "reason=paired-cross-probe-pcb-foreground-conflict");
     } else {
         modal = run_modal_properties_smoke(state, context, document_view.frame_window);
     }
