@@ -142,9 +142,15 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 - [Properties client](include/kicad_unstable_api/properties_client.hpp)
 - [Canvas client](include/kicad_unstable_api/canvas_client.hpp)
 - [Graphics client](include/kicad_unstable_api/graphics_client.hpp)
+- [Canvas input client](include/kicad_unstable_api/canvas_input_client.hpp)
 - [Python SDK declaration source](include/kicad_unstable_api/python_sdk.hpp)
 - [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
 - [C++ convenience header](include/kicad_unstable_api/kua.hpp)
+
+The native canvas-input C++ client wraps the existing pointer/keyboard subscription API with a move-only, GUI-thread-affine RAII owner and copied event snapshots. It adds no C ABI entries and exposes no KiCad or GAL pointers.
+
+A failed unsubscribe keeps the callback context until removal is confirmed. The C ABI uses the same failure result for stale tokens and wrong-thread calls, so the C++ owner does not free callback state based on that result alone; a destructor that cannot confirm removal conservatively retains the context.
+Move-assignment also remains non-destructive if the destination cannot unsubscribe: both source and destination owners keep their original tokens so removal can be retried.
 
 Start with the compiled [C examples](examples/c/) or [C++ examples](examples/cpp/). Their source comments and the public declarations are the API documentation source of truth; this README is a project overview, not a replacement API reference.
 
