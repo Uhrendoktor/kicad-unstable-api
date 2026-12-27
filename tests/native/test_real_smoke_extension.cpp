@@ -39,8 +39,7 @@ namespace
 void schedule_graceful_exit(uint32_t editor_kind, uint64_t editor_frame, wxWeakRef<wxWindow> weak_frame,
                             int delay_ms = 10000);
 
-bool selection_observer_ready_from_log(uint32_t editor_kind, uint64_t editor_frame,
-                                        uint64_t* observer_token)
+bool selection_observer_ready_from_log(uint32_t editor_kind, uint64_t editor_frame, uint64_t* observer_token)
 {
     const char* log_path = std::getenv("KUA_SMOKE_LOG");
     if (!log_path || !*log_path || !editor_frame)
@@ -71,8 +70,8 @@ bool selection_observer_ready_from_log(uint32_t editor_kind, uint64_t editor_fra
     return false;
 }
 
-void graceful_close_top_level_windows(uint32_t editor_kind, uint64_t editor_frame,
-                                      wxWeakRef<wxWindow> weak_frame, bool modal_loop_was_ended = false)
+void graceful_close_top_level_windows(uint32_t editor_kind, uint64_t editor_frame, wxWeakRef<wxWindow> weak_frame,
+                                      bool modal_loop_was_ended = false)
 {
     if (!wxTheApp)
         return;
@@ -260,8 +259,7 @@ class KuaSmokeGracefulExitTimer final : public wxTimer
                 }
 
                 char details[128]{};
-                std::snprintf(details, sizeof(details), "frame=%llu",
-                              static_cast<unsigned long long>(editor_frame_));
+                std::snprintf(details, sizeof(details), "frame=%llu", static_cast<unsigned long long>(editor_frame_));
                 record("selection-observer-readiness-timeout", editor_kind_, details);
                 // Continue through the normal close path for bounded cleanup;
                 // the lifecycle validator rejects this run without readiness.
@@ -289,12 +287,11 @@ class KuaSmokeGracefulExitTimer final : public wxTimer
 
 KuaSmokeGracefulExitTimer g_graceful_exit_timer;
 
-void schedule_graceful_exit(uint32_t editor_kind, uint64_t editor_frame,
-                            wxWeakRef<wxWindow> weak_frame, int delay_ms)
+void schedule_graceful_exit(uint32_t editor_kind, uint64_t editor_frame, wxWeakRef<wxWindow> weak_frame, int delay_ms)
 {
     char details[96]{};
-    std::snprintf(details, sizeof(details), "frame=%llu|delay_ms=%d",
-                  static_cast<unsigned long long>(editor_frame), delay_ms);
+    std::snprintf(details, sizeof(details), "frame=%llu|delay_ms=%d", static_cast<unsigned long long>(editor_frame),
+                  delay_ms);
     record("graceful-exit-deferred", editor_kind, details);
     g_graceful_exit_timer.Arm(editor_kind, editor_frame, weak_frame, delay_ms);
 }

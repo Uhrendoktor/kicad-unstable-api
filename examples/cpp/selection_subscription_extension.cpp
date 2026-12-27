@@ -368,8 +368,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
             bool marker_written = false;
             if (readiness_path && *readiness_path) {
                 if (FILE* readiness_file = std::fopen(readiness_path, "a")) {
-                    std::fprintf(readiness_file,
-                                 "selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\n",
+                    std::fprintf(readiness_file, "selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\n",
                                  static_cast<unsigned>(stable_state->editor_kind),
                                  static_cast<unsigned long long>(stable_state->editor_frame),
                                  static_cast<unsigned long long>(stable_state->observer_token));
@@ -379,8 +378,8 @@ void on_editor_window_created(const KUA_EditorContext* context)
                 }
             }
             log_lifecycle_event(marker_written ? "close-veto-ready" : "close-veto-ready-marker-failed",
-                                stable_state->editor_kind, stable_state->editor_frame,
-                                stable_state->observer_token, -1, 0, 0, false, marker_written);
+                                stable_state->editor_kind, stable_state->editor_frame, stable_state->observer_token, -1,
+                                0, 0, false, marker_written);
         }
     } catch (...) {
         log_lifecycle_event("subscription-allocation-failed", context->editor_kind, context->editor_window, 0, -1, 0, 0,
