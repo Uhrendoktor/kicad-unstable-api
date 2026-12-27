@@ -40,6 +40,55 @@ class MenuClientDocumentationTests(unittest.TestCase):
             self.assertIn("@return", comment, declaration)
             self.assertIn(f"@see KUA_MenusApi::{member}", comment, declaration)
 
+    def test_page_summarizes_menu_ownership_and_snapshot_lifetimes(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        page = source.split("@page kua_cpp_menu_client", 1)[1].split("namespace kua", 1)[0]
+        for contract in (
+            "remove_menu_at()", "menu_bar_menu_at()", "replace_menu()",
+            "item_details()", "caller-owned, non-overlapping buffers",
+            "string views into", "separator kind",
+        ):
+            self.assertIn(contract, page)
+
+    def test_menu_composition_methods_document_ownership_and_native_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        declarations = (
+            ("menu_operation_result append_menu(", "ui_menu_bar_append", "menu_bar"),
+            ("menu_operation_result insert_menu(", "ui_menu_bar_insert", "menu_bar"),
+            ("menu_operation_result remove_menu_at(", "ui_menu_bar_remove", "menu_bar"),
+            ("menu_operation_result replace_menu(", "ui_menu_bar_replace", "menu_bar"),
+            ("menu_operation_result append_submenu(", "ui_menu_append_submenu", "parent_menu"),
+            ("menu_operation_result insert_submenu(", "ui_menu_insert_submenu", "parent_menu"),
+        )
+        for declaration, member, parameter in declarations:
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@brief", comment, declaration)
+            self.assertIn(f"@param {parameter} ", comment, declaration)
+            self.assertIn("@return", comment, declaration)
+            self.assertIn(f"@see KUA_MenusApi::{member}", comment, declaration)
+            self.assertIn("Ownership", comment, declaration)
+
+        replacement = self._doxygen_comment_before(source, "menu_operation_result replace_menu(")
+        self.assertIn("@param displaced_menu ", replacement)
+        self.assertIn("left unchanged on failure", replacement)
+
+        removal = self._doxygen_comment_before(source, "menu_operation_result remove_menu_at(")
+        self.assertIn("does not create or return a second handle", removal)
+
+    def test_menu_item_snapshot_documents_bounded_non_owning_outputs(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        comment = self._doxygen_comment_before(source, "std::optional<menu_item_snapshot> item_details(")
+        for tag in (
+            "@param menu ", "@param index ", "@param label_buffer ", "@param label_capacity ",
+            "@param help_buffer ", "@param help_capacity ", "@return",
+            "@see KUA_MenusApi::ui_menu_get_item_details",
+        ):
+            self.assertIn(tag, comment)
+        self.assertIn("does not", comment)
+        self.assertIn("std::string_view", comment)
+        self.assertIn("unchanged", comment)
+        self.assertIn("without modifying any output", comment)
+
     def test_strict_and_tristate_result_contracts_are_explicit(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         strict = (
