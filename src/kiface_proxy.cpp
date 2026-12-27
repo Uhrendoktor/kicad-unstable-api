@@ -229,8 +229,7 @@ class KuaSelectionObserverResumeTimer final : public wxTimer,
     {
         const std::shared_ptr<KuaSelectionObserverResumeTimer> keep_alive = shared_from_this();
         wxWindow* live_frame = m_frame.get();
-        if (!live_frame || live_frame->IsBeingDeleted() ||
-            !g_gui_callbacks_enabled.load(std::memory_order_acquire)) {
+        if (!live_frame || live_frame->IsBeingDeleted() || !g_gui_callbacks_enabled.load(std::memory_order_acquire)) {
             Stop();
             return;
         }
