@@ -36,6 +36,7 @@ class PythonPluginManifestTests(unittest.TestCase):
         version: str = "0.1.0",
         extension_id: str = "org.kicad-unstable-api.block-selection",
         native_target: str = "kua_block_selection",
+        python_entry: str = "blocks",
     ) -> None:
         self.manifest.write_text(
             "[project]\n"
@@ -45,7 +46,8 @@ class PythonPluginManifestTests(unittest.TestCase):
             "manifest-version = 1\n"
             f"extension-id = {json.dumps(extension_id)}\n"
             'kua-version = "0.1.0"\n'
-            f'extension-modules = ["native/extensions/{native_target}"]\n',
+            f'extension-modules = ["native/extensions/{native_target}"]\n'
+            f'python-entry = {json.dumps(python_entry)}\n',
             encoding="utf-8",
         )
 
@@ -92,6 +94,42 @@ class PythonPluginManifestTests(unittest.TestCase):
         self.assertEqual(metadata["distribution_version"], "0.1.0")
         self.assertEqual(metadata["python_entry"], "blocks")
         self.assertEqual(metadata["requires_python"], ">=3.12")
+
+    def test_manifest_python_entry_must_match_cmake_entry_before_packaging(self) -> None:
+        metadata = self.build()
+        original_archive = self.output.read_bytes()
+        self.write_manifest(python_entry="forged_entry")
+
+        with patch.dict(package.__globals__, {"locked_dependencies": self.locked_dependencies}):
+            with self.assertRaisesRegex(ValueError, "does not match native ENTRY"):
+                package(
+                    self.output,
+                    [self.entry],
+                    plugin_project=self.project,
+                    entry="blocks",
+                    manifest=self.manifest,
+                    native_module="kua_block_selection",
+                )
+
+        self.assertEqual(self.output.read_bytes(), original_archive)
+        self.assertEqual(metadata["python_entry"], "blocks")
+
+    def test_manifest_python_entry_is_required_for_mixed_extensions(self) -> None:
+        self.manifest.write_text(
+            self.manifest.read_text(encoding="utf-8").replace('python-entry = "blocks"\n', ""),
+            encoding="utf-8",
+        )
+        with patch.dict(package.__globals__, {"locked_dependencies": self.locked_dependencies}):
+            with self.assertRaisesRegex(ValueError, "python-entry"):
+                package(
+                    self.output,
+                    [self.entry],
+                    plugin_project=self.project,
+                    entry="blocks",
+                    manifest=self.manifest,
+                    native_module="kua_block_selection",
+                )
+        self.assertFalse(self.output.exists())
 
     def test_manifest_distribution_version_must_match_plugin_project(self) -> None:
         self.write_manifest(version="0.1.1")
