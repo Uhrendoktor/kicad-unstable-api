@@ -284,8 +284,12 @@ class editor_client final
 
     /**
      * @brief Copy every loaded schematic instance in native order, preserving shared screens.
-     * @param root Root schematic UUID from document_uuid().
-     * @return All full paths, or nullopt if any count or indexed read fails. No sheet is activated.
+     * @details Each string is a full KIID path beneath the supplied root. Distinct instances remain distinct even
+     * when they share one SCH_SCREEN. The index order is the host's current reconstructed hierarchy order; it is
+     * a copied value list, not a navigation command or durable index. The count and indexed reads are separate
+     * host calls, so hierarchy edits during enumeration may make the operation fail or leave a stale snapshot.
+     * @param root Root schematic UUID from document_uuid(); it must belong to this editor frame.
+     * @return All copied paths, or nullopt if the capability, root, count or any indexed read fails. No sheet is activated.
      */
     [[nodiscard]] std::optional<std::vector<std::string>> sheet_paths(const std::string& root) const
     {
@@ -325,8 +329,10 @@ class editor_client final
 
     /**
      * @brief Copy one selected item's scoped identity in a single host call.
-     * @param index Zero-based current selection index.
-     * @return The identity, or nullopt on error including an invalid index or insufficient buffer.
+     * @details index is meaningful only for the current selection ordering. A later selection change can make the
+     * same index refer to a different item; prefer the returned item_ref when querying an already-copied identity.
+     * @param index Zero-based index in the editor's current native selection.
+     * @return The copied identity, or nullopt on error including an invalid index, stale selection or insufficient buffer.
      */
     [[nodiscard]] std::optional<item_identity> selected(std::uint32_t index) const
     {
