@@ -6,9 +6,13 @@
 #include <algorithm>
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <chrono>
+#include <deque>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -45,8 +49,70 @@ struct Observer
 Observer observers[2];
 KUA_UiCanvasInputCallback canvas_input{};
 void* canvas_data{};
-KUA_GuiCallback queued{};
-void* queued_data{};
+std::deque<std::pair<KUA_GuiCallback, void*>> g_queued_gui_callbacks;
+std::mutex g_dispatch_mutex;
+std::condition_variable g_dispatch_condition;
+std::atomic<int> g_dispatch_attempts{};
+std::atomic<bool> g_fail_first_dispatch{};
+std::atomic<bool> g_block_next_dispatch{};
+
+struct ReentrantPostState final
+{
+    explicit ReentrantPostState(kua::python_sdk::EditorContext context) : editor(std::move(context)) {}
+
+    kua::python_sdk::EditorContext editor;
+    std::mutex mutex;
+    std::condition_variable condition;
+    bool completed{};
+    bool completed_before_destructor_return{};
+    bool accepted{};
+    std::exception_ptr worker_error;
+    std::atomic<int> invoked{};
+    std::thread worker;
+};
+
+struct ReentrantPostCapture final
+{
+    std::shared_ptr<ReentrantPostState> state;
+
+    ~ReentrantPostCapture()
+    {
+        const auto shared = state;
+        try {
+            shared->worker = std::thread([shared] {
+                bool accepted = false;
+                std::exception_ptr worker_error;
+                try {
+                    accepted = shared->editor.post_to_gui(
+                        [shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
+                } catch (...) {
+                    worker_error = std::current_exception();
+                }
+                {
+                    std::lock_guard lock(shared->mutex);
+                    shared->accepted = accepted;
+                    shared->worker_error = worker_error;
+                    shared->completed = true;
+                }
+                shared->condition.notify_one();
+            });
+
+            std::unique_lock lock(shared->mutex);
+            shared->completed_before_destructor_return =
+                shared->condition.wait_for(lock, std::chrono::seconds(2), [&] { return shared->completed; });
+        } catch (...) {
+            {
+                std::lock_guard lock(shared->mutex);
+                shared->worker_error = std::current_exception();
+                shared->completed = true;
+            }
+            shared->condition.notify_one();
+        }
+    }
+};
+
+bool g_dispatch_waiting{};
+bool g_release_blocked_dispatch{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
 
@@ -214,6 +280,56 @@ std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::u
     return 1;
 }
 
+std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
+{
+    const int attempt = g_dispatch_attempts.fetch_add(1, std::memory_order_relaxed);
+    if (attempt == 0 && g_fail_first_dispatch.exchange(false, std::memory_order_acq_rel)) {
+        // Keep the first dispatch in flight long enough for a concurrent
+        // worker to enqueue. A serialized implementation times out here and
+        // then accepts the second call; the unsynchronized implementation
+        // lets the second post succeed before the first failure pops the
+        // wrong deque element.
+        std::unique_lock lock(g_dispatch_mutex);
+        (void)g_dispatch_condition.wait_for(lock, std::chrono::milliseconds(150),
+                                            [] { return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2; });
+        return 0;
+    }
+
+    if (g_block_next_dispatch.exchange(false, std::memory_order_acq_rel)) {
+        std::unique_lock lock(g_dispatch_mutex);
+        g_queued_gui_callbacks.emplace_back(callback, data);
+        g_dispatch_waiting = true;
+        g_dispatch_condition.notify_all();
+        const bool released =
+            g_dispatch_condition.wait_for(lock, std::chrono::seconds(2), [] { return g_release_blocked_dispatch; });
+        g_dispatch_waiting = false;
+        g_release_blocked_dispatch = false;
+        return released ? 1 : 0;
+    }
+
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        g_queued_gui_callbacks.emplace_back(callback, data);
+    }
+    g_dispatch_condition.notify_all();
+    return 1;
+}
+
+void pump_one_queued_gui_callback()
+{
+    std::pair<KUA_GuiCallback, void*> queued;
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        if (g_queued_gui_callbacks.empty())
+            throw std::runtime_error("expected a queued KUA GUI callback");
+        queued = g_queued_gui_callbacks.front();
+        g_queued_gui_callbacks.pop_front();
+    }
+    if (!queued.first)
+        throw std::runtime_error("KUA queued an empty GUI callback");
+    queued.first(queued.second);
+}
+
 void require(bool condition, const std::string& message)
 {
     if (!condition)
@@ -375,11 +491,7 @@ void verify_example_plugins()
         return 1;
     };
     KUA_DispatchApi dispatch{};
-    dispatch.post_to_gui = [](KUA_GuiCallback callback, void* data) {
-        queued = callback;
-        queued_data = data;
-        return 1;
-    };
+    dispatch.post_to_gui = &fake_post_to_gui;
     KUA_GraphicsApi graphics{};
     install_editor_fixture(editor_api, graphics);
     KUA_HostApi action_host{};
@@ -486,7 +598,7 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
 
     previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     const auto events = [&](const char* id) { return runtime.call<std::vector<int>>(id, "events"); };
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
@@ -526,6 +638,113 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
     require(runtime.call<bool>(kActionPluginId, "editor_context_is_missing") == false,
             "plugin could not create a fresh editor context after rollback");
+
+    // Copy the bound context while its interpreter is active. Keep these
+    // native race tests in the linked probe executable: plugin extensions do
+    // not import the runtime's private out-of-line implementation symbols.
+    const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_&) {
+        return pybind11::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
+    });
+
+    // Force one worker post to fail while a second worker is already trying
+    // to queue. The failed post must remove only its own callback, leaving the
+    // accepted second post as the one that runs.
+    g_dispatch_attempts.store(0, std::memory_order_relaxed);
+    g_fail_first_dispatch.store(true, std::memory_order_release);
+    std::atomic<int> first_accepted{-1};
+    std::atomic<int> second_accepted{-1};
+    std::atomic<int> first_invoked{};
+    std::atomic<int> second_invoked{};
+    std::thread second_poster([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        const bool accepted =
+            editor_context.post_to_gui([&] { second_invoked.fetch_add(1, std::memory_order_relaxed); });
+        second_accepted.store(accepted ? 1 : 0, std::memory_order_release);
+    });
+    const bool first_result =
+        editor_context.post_to_gui([&] { first_invoked.fetch_add(1, std::memory_order_relaxed); });
+    first_accepted.store(first_result ? 1 : 0, std::memory_order_release);
+    second_poster.join();
+    require(first_accepted.load(std::memory_order_acquire) == 0 && second_accepted.load(std::memory_order_acquire) == 1,
+            "controlled dispatch should reject the first post and accept the second");
+    pump_one_queued_gui_callback();
+    require(first_invoked.load(std::memory_order_relaxed) == 0 && second_invoked.load(std::memory_order_relaxed) == 1,
+            "a rejected GUI post removed or executed another worker's callback");
+
+    // Destroying a rejected callback may run arbitrary capture destructors.
+    // Model a finalizer that re-enters post_to_gui() on a worker. The capture
+    // destructor waits for at most two seconds, so the broken lock-scope
+    // implementation fails deterministically instead of hanging the CTest.
+    auto reentrant_state = std::make_shared<ReentrantPostState>(editor_context);
+    auto reentrant_capture = std::make_shared<ReentrantPostCapture>();
+    reentrant_capture->state = reentrant_state;
+    g_dispatch_attempts.store(0, std::memory_order_relaxed);
+    g_fail_first_dispatch.store(true, std::memory_order_release);
+    const bool reentrant_outer_accepted = editor_context.post_to_gui([capture = std::move(reentrant_capture)] {});
+    if (reentrant_state->worker.joinable())
+        reentrant_state->worker.join();
+
+    bool reentrant_completed = false;
+    bool reentrant_completed_before_return = false;
+    bool reentrant_inner_accepted = false;
+    std::exception_ptr reentrant_worker_error;
+    {
+        std::lock_guard lock(reentrant_state->mutex);
+        reentrant_completed = reentrant_state->completed;
+        reentrant_completed_before_return = reentrant_state->completed_before_destructor_return;
+        reentrant_inner_accepted = reentrant_state->accepted;
+        reentrant_worker_error = reentrant_state->worker_error;
+    }
+    require(!reentrant_outer_accepted, "the controlled outer GUI post should be rejected");
+    require(reentrant_completed, "the re-entrant worker did not finish after the outer post returned");
+    if (reentrant_worker_error)
+        std::rethrow_exception(reentrant_worker_error);
+    require(reentrant_completed_before_return,
+            "a rejected callback capture was destroyed while pending_mutex was still held");
+    require(reentrant_inner_accepted, "the re-entrant GUI post was not accepted after rejection");
+    pump_one_queued_gui_callback();
+    require(reentrant_state->invoked.load(std::memory_order_relaxed) == 1,
+            "the callback posted by the rejected capture's destructor was not delivered exactly once");
+
+    // Keep a worker inside post_to_gui while the editor is reset. Reset must
+    // wait for the in-flight host dispatch, revoke the session on the owner
+    // thread, and suppress the already-queued host callback afterward.
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        g_dispatch_waiting = false;
+        g_release_blocked_dispatch = false;
+    }
+    g_block_next_dispatch.store(true, std::memory_order_release);
+    std::atomic<int> blocked_accepted{-1};
+    std::atomic<int> blocked_invoked{};
+    std::thread blocked_poster([&] {
+        const bool accepted =
+            editor_context.post_to_gui([&] { blocked_invoked.fetch_add(1, std::memory_order_relaxed); });
+        blocked_accepted.store(accepted ? 1 : 0, std::memory_order_release);
+    });
+    {
+        std::unique_lock lock(g_dispatch_mutex);
+        require(g_dispatch_condition.wait_for(lock, std::chrono::seconds(1), [] { return g_dispatch_waiting; }),
+                "worker did not enter the deliberately blocked GUI dispatch");
+    }
+    std::thread release_dispatch([] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        {
+            std::lock_guard lock(g_dispatch_mutex);
+            g_release_blocked_dispatch = true;
+        }
+        g_dispatch_condition.notify_all();
+    });
+    runtime.set_editor_context(kActionPluginId, {});
+    // Pump before joining the posting worker. With the old implementation its
+    // temporary strong session reference kept the reset callback active.
+    pump_one_queued_gui_callback();
+    release_dispatch.join();
+    blocked_poster.join();
+    require(blocked_accepted.load(std::memory_order_acquire) == 1 &&
+                blocked_invoked.load(std::memory_order_relaxed) == 0,
+            "an in-flight GUI post executed after its editor context was reset");
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
 
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
@@ -748,13 +967,13 @@ void verify_example_plugins()
     require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
             "schematic-sheet-paths final interpreter counter is incorrect");
 
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     require(events(kActionPluginId).back() == 12, "worker dispatch failed to activate the owner interpreter on GUI");
     smoke(kActionPluginId, "queue_gui");
     runtime.unload_plugin(kSheetPluginId);
     require(runtime.plugin_count() == 1, "schematic-sheet-paths interpreter did not unload");
     runtime.unload_plugin(kActionPluginId);
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     require(!observers[0].callback && !observers[1].callback, "unload retained a Python observer");
     require(runtime.plugin_count() == 0, "action-inventory interpreter did not unload");
 

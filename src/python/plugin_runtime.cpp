@@ -154,20 +154,47 @@ struct editor_session
     editor_client editor;
     std::optional<selection_observer_token> observer;
     std::uint64_t canvas_token{};
+    std::thread::id owner_thread{std::this_thread::get_id()};
+    std::mutex pending_mutex;
+    bool accepting_work{true};
     std::deque<std::function<void()>> pending;
 
     editor_session(py::subinterpreter& owner, const KUA_HostApi* api, const std::string& name, std::uint64_t frame)
         : interpreter(owner), host(api), module(name), editor(api, editor_frame_handle(frame))
     {}
 
-    ~editor_session()
+    // Revoke on the GUI/owner thread before dropping the plugin's owning
+    // reference. A concurrent post_to_gui() may temporarily keep this object
+    // alive on a worker; its eventual destructor must not call KiCad APIs.
+    void revoke() noexcept
     {
+        std::deque<std::function<void()>> abandoned;
+        {
+            std::lock_guard lock(pending_mutex);
+            if (!accepting_work)
+                return;
+            if (std::this_thread::get_id() != owner_thread)
+                std::terminate();
+            accepting_work = false;
+            // Detach interpreter-owned callables while revoking the queue;
+            // destroy them after unlocking to avoid re-entrant destructors
+            // deadlocking if they attempt another post.
+            abandoned.swap(pending);
+        }
+
         active.erase(cookie);
-        if (canvas_token)
-            host->graphics->ui_canvas_input_unsubscribe(canvas_token);
-        if (observer)
+        if (canvas_token) {
+            if (host && host->graphics && host->graphics->ui_canvas_input_unsubscribe)
+                host->graphics->ui_canvas_input_unsubscribe(canvas_token);
+            canvas_token = 0;
+        }
+        if (observer) {
             (void)editor.unobserve(*observer);
+            observer.reset();
+        }
     }
+
+    ~editor_session() { revoke(); }
 
     template <class F> static void deliver(void* key, F call) noexcept
     {
@@ -225,10 +252,14 @@ struct editor_session
     static void run_pending(void* key) noexcept
     {
         deliver(key, [](editor_session& session) {
-            if (session.pending.empty())
-                return;
-            auto call = std::move(session.pending.front());
-            session.pending.pop_front();
+            std::function<void()> call;
+            {
+                std::lock_guard lock(session.pending_mutex);
+                if (!session.accepting_work || session.pending.empty())
+                    return;
+                call = std::move(session.pending.front());
+                session.pending.pop_front();
+            }
             call();
         });
     }
@@ -241,11 +272,29 @@ bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback)
     auto session = m_lifetime.lock();
     if (!session || !callback)
         return false;
-    session->pending.push_back(std::move(callback));
-    if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
-        dispatch_result::queued)
-        return true;
-    session->pending.pop_back();
+
+    // Serialize enqueue + host dispatch. Besides protecting the deque, this
+    // ensures a failed post removes this call rather than another worker's
+    // most-recently-enqueued callback. The lock is per editor session, so an
+    // unrelated editor can continue posting while this host call is pending.
+    // The host queues run_pending; it never invokes it inline before post()
+    // reports its enqueue result.
+    std::function<void()> rejected;
+    {
+        std::lock_guard lock(session->pending_mutex);
+        if (!session->accepting_work)
+            return false;
+        session->pending.push_back(std::move(callback));
+        if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
+            dispatch_result::queued)
+            return true;
+
+        // A callable may own the final Python reference to a user object. Its
+        // finalizer can re-enter post_to_gui(), so detach it under the lock but
+        // let it destruct only after the session mutex has been released.
+        rejected = std::move(session->pending.back());
+        session->pending.pop_back();
+    }
     return false;
 }
 
@@ -269,6 +318,8 @@ struct plugin_runtime::plugin_record
 
     void stop()
     {
+        if (editor_lifetime)
+            editor_lifetime->revoke();
         editor_lifetime.reset();
         const py::module_ module = py::module_::import(python_module.c_str());
         if (py::hasattr(module, "plugin") && py::hasattr(module.attr("plugin"), "shutdown"))
@@ -517,6 +568,8 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
             return;
 
         const bool resetting = static_cast<bool>(plugin.editor_lifetime);
+        if (plugin.editor_lifetime)
+            plugin.editor_lifetime->revoke();
         plugin.editor_lifetime.reset();
         sdk.attr("current_editor") = py::none();
         if (resetting && py::hasattr(entry, "on_editor_reset"))
@@ -550,6 +603,8 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
         }
     } catch (const py::error_already_set& error) {
         const std::string message = exception_message(error);
+        if (plugin.editor_lifetime)
+            plugin.editor_lifetime->revoke();
         plugin.editor_lifetime.reset();
         py::module_::import("kua").attr("current_editor") = py::none();
         rollback_editor_creation();
