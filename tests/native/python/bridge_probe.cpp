@@ -65,10 +65,10 @@ int main()
     if (!module) {
         const std::filesystem::path plugin_path(KUA_BLOCK_PLUGIN_PATH);
         std::cerr << "KUA_BLOCK_PLUGIN_PATH=" << plugin_path
-                  << " exists=" << std::filesystem::exists(plugin_path) << '\\n';
+                  << " exists=" << std::filesystem::exists(plugin_path) << '\n';
 #if !defined(_WIN32)
         if (const char* error = dlerror())
-            std::cerr << "dlopen error: " << error << '\\n';
+            std::cerr << "dlopen error: " << error << '\n';
 #endif
     }
     CHECK(static_cast<bool>(module));
