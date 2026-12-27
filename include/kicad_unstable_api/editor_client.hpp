@@ -73,24 +73,58 @@ struct action_snapshot
 
 namespace detail
 {
+/**
+ * @brief Check whether a string can be passed faithfully through the null-terminated v1 ABI.
+ * @details Empty strings are valid. An embedded NUL would truncate the host-visible value.
+ * @param value Owning C++ string to validate.
+ * @return True when the value contains no embedded NUL byte.
+ */
 inline bool valid_string(const std::string& value) noexcept { return value.find('\0') == std::string::npos; }
 
+/**
+ * @brief Validate the copied document address before a frame-scoped request.
+ * @details The root UUID must be nonempty. The sheet path may be empty for a PCB;
+ * editor-kind and native liveness are checked separately by the host.
+ * @param scope Root document UUID and exact schematic instance path.
+ * @return True when the UUID is usable and neither field contains an embedded NUL.
+ */
 inline bool valid(const document_scope& scope) noexcept
 {
     return !scope.document_uuid.empty() && valid_string(scope.document_uuid) && valid_string(scope.sheet_path);
 }
 
+/**
+ * @brief Validate a value address for one document item.
+ * @details This checks address syntax only; it does not establish that the item
+ * is still present or that the owning editor frame is live.
+ * @param item Document scope and item KIID to validate.
+ * @return True when the scope and nonempty UUID are safe to pass to the host.
+ */
 inline bool valid(const item_ref& item) noexcept
 {
     return valid(item.scope) && !item.uuid.empty() && valid_string(item.uuid);
 }
 
+/**
+ * @brief Translate the C ABI's applied/not-applied/error result into the C++ enum.
+ * @details Only 1 and 0 have success-domain meanings; every other value is an error.
+ * @param result Raw host result.
+ * @return applied for 1, not_applied for 0, otherwise error.
+ */
 inline editor_result editor_outcome(std::int32_t result) noexcept
 {
     return result == 1 ? editor_result::applied : result == 0 ? editor_result::not_applied : editor_result::error;
 }
 
-// A changed length between calls is not a coherent snapshot. Never return a truncated prefix.
+/**
+ * @brief Copy a variable-length host string into an owning C++ value.
+ * @details The host is queried for the required length, then read again. If the
+ * length changes, the expected terminator is missing, or the host reports an
+ * error, the helper rejects the snapshot instead of returning a truncated prefix.
+ * @tparam Read Callable using the host's buffer-and-capacity convention.
+ * @param read Host string reader.
+ * @return A copied value (including a valid empty string), or nullopt on error.
+ */
 template <class Read> std::optional<std::string> read_text(Read read)
 {
     const auto length = read(nullptr, 0);
@@ -106,8 +140,14 @@ template <class Read> std::optional<std::string> read_text(Read read)
     return value;
 }
 
-// v1 exact-copy operations provide no length query. Use bounded outputs and reject
-// malformed success responses before converting anything to owning C++ strings.
+/**
+ * @brief Copy one fixed-capacity C ABI output into an owning string.
+ * @details v1 exact-copy operations provide no separate length query. The buffer
+ * must contain a NUL terminator within its declared capacity; otherwise it is rejected.
+ * @tparam N Fixed output-buffer capacity.
+ * @param buffer Bounded host output buffer.
+ * @return The bytes before the terminator, or nullopt for an unterminated buffer.
+ */
 template <std::size_t N> std::optional<std::string> copied_string(const char (&buffer)[N])
 {
     const auto* end = std::char_traits<char>::find(buffer, N, '\0');
@@ -120,6 +160,12 @@ struct identity_buffers
 {
     char uuid[64]{}, type[256]{}, document[64]{}, path[4096]{};
 
+    /**
+     * @brief Convert fixed-size host outputs into one owning item identity.
+     * @details UUID, class name and document UUID must be present and nonempty.
+     * The sheet path must be terminated but may be empty for a PCB identity.
+     * @return A fully copied identity, or nullopt if any required field is invalid.
+     */
     std::optional<item_identity> copy() const
     {
         auto id = copied_string(uuid);
@@ -132,6 +178,16 @@ struct identity_buffers
     }
 };
 
+/**
+ * @brief Normalize the host result for an item-bounds query.
+ * @details With allow_missing, result 0 means the UUID is absent and returns
+ * found=false. A successful result with has=0 means the item exists but has no
+ * initialized geometry; that is found=true with an empty rectangle.
+ * @tparam Read Callable that fills the found flag and rectangle coordinates.
+ * @param read Host bounds reader.
+ * @param allow_missing Whether a native not-found result is a valid query outcome.
+ * @return A found/missing snapshot, or nullopt for malformed output or host failure.
+ */
 template <class Read> std::optional<item_bounds> read_bounds(Read read, bool allow_missing)
 {
     world_rect box{};
