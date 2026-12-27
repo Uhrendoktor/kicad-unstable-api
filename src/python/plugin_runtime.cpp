@@ -858,10 +858,15 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
         const auto entry = py::getattr(module, "plugin", py::none());
         const bool observe_selection = py::hasattr(entry, "on_selection_changed");
         const bool observe_canvas = py::hasattr(entry, "on_canvas_input");
-        // Eeschema also announces its Symbol Editor through this KIFACE. That
-        // window only has a root handle. Keep the primary session and its
-        // subscriptions intact for plugins that require a drawing frame.
-        if (context.editor_kind == KUA_EDITOR_SYMBOL_EDITOR && (observe_selection || observe_canvas))
+        // Eeschema also announces its Symbol Editor through this KIFACE.
+        // That window only has a root handle and is not a replacement for the
+        // active schematic's drawing context. Keep an existing primary session
+        // intact even when its selection listener was registered dynamically
+        // from on_editor_created() rather than through the legacy hook. Retain
+        // the hook check for plugins that require a drawing frame before the
+        // first session has been published.
+        if (context.editor_kind == KUA_EDITOR_SYMBOL_EDITOR &&
+            (plugin.editor_lifetime || observe_selection || observe_canvas))
             return;
 
         const bool resetting = static_cast<bool>(plugin.editor_lifetime);
