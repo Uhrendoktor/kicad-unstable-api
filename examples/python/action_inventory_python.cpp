@@ -1,10 +1,13 @@
 #include <kicad_unstable_api/native_editor.hpp>
 #include <pybind11/pybind11.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <tuple>
 
 namespace py = pybind11;
 
@@ -19,6 +22,48 @@ namespace py = pybind11;
 
 void kua_bind_plugin(py::module_& module)
 {
+    auto first_accepted = std::make_shared<std::atomic<int>>(-1);
+    auto second_accepted = std::make_shared<std::atomic<int>>(-1);
+    auto first_called = std::make_shared<std::atomic<int>>(0);
+    auto second_called = std::make_shared<std::atomic<int>>(0);
+
+    // Exercise EditorContext::post_to_gui from two native worker threads.
+    // The host fixture deliberately rejects the first dispatch attempt while
+    // the second worker is already trying to enqueue its callback.
+    module.def("post_competing_gui_callbacks",
+               [first_accepted, second_accepted, first_called, second_called]() {
+        auto context = py::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
+        first_accepted->store(-1, std::memory_order_relaxed);
+        second_accepted->store(-1, std::memory_order_relaxed);
+        first_called->store(0, std::memory_order_relaxed);
+        second_called->store(0, std::memory_order_relaxed);
+
+        std::thread first([context, first_accepted, first_called] {
+            const bool accepted = context.post_to_gui([first_called] {
+                first_called->fetch_add(1, std::memory_order_relaxed);
+            });
+            first_accepted->store(accepted ? 1 : 0, std::memory_order_release);
+        });
+        std::thread second([context, second_accepted, second_called] {
+            const bool accepted = context.post_to_gui([second_called] {
+                second_called->fetch_add(1, std::memory_order_relaxed);
+            });
+            second_accepted->store(accepted ? 1 : 0, std::memory_order_release);
+        });
+        first.join();
+        second.join();
+
+        return std::make_pair(first_accepted->load(std::memory_order_acquire),
+                              second_accepted->load(std::memory_order_acquire));
+    });
+
+    module.def("gui_callback_results", [first_accepted, second_accepted, first_called, second_called] {
+        return std::make_tuple(first_accepted->load(std::memory_order_acquire),
+                               second_accepted->load(std::memory_order_acquire),
+                               first_called->load(std::memory_order_acquire),
+                               second_called->load(std::memory_order_acquire));
+    });
+
     module.def("make_handler", [](const py::function& function) {
         auto emit = kua::embedded_python::native_editor::callback(function);
         return py::cpp_function([emit](int value) { return emit(value); });
