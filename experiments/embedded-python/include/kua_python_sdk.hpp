@@ -1063,11 +1063,20 @@ struct PropertyIntResult final
 /** @brief Result of reading a floating-point PropertyGrid value. */
 struct PropertyFloatResult final
 {
+    PropertyFloatResult(const PropertyFloatResult&) = default;
+
     /** @brief Applied, NotApplied for a type mismatch, or Error. */
     PropertyOperationResult status;
 
     /** @brief Copied floating-point value; meaningful only when status is Applied. */
     double value;
+
+  private:
+    PropertyFloatResult(PropertyOperationResult operation_status, double copied_value) noexcept
+        : status(operation_status), value(copied_value)
+    {}
+
+    friend class PropertiesClient;
 };
 
 /** @brief Result of copying a PropertyGrid's displayed UTF-8 string value. */
