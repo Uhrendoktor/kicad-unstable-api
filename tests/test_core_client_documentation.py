@@ -76,6 +76,8 @@ class CoreClientDocumentationTests(unittest.TestCase):
         self.assertIn("std::nullopt", modified)
         self.assertIn("true", modified)
         self.assertIn("false", modified)
+        self.assertIn("KUA_STATUS_OK", modified)
+        self.assertIn("output pointer", modified)
 
     def test_editor_document_page_states_copy_and_validation_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")

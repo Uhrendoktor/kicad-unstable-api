@@ -515,10 +515,11 @@ class EditorClient final
     EditorClient(const EditorClient&) = default;
 
     /**
-     * @brief Query modified state, preserving the C ABI's exact 1/0/-1 result.
+     * @brief Query modified state through the typed C ABI and preserve the Python SDK's 1/0/-1 result.
      * @param editor_frame Opaque editor-scoped KUA window token.
-     * @return 1 if modified, 0 if clean, or -1 on invalid handle/thread/lifecycle failure.
-     * @details GUI-thread-only. A return of -1 is not converted to False.
+     * @return 1 if modified, 0 if clean, or -1 when the host returns a non-success status or invalid flag.
+     * @details GUI-thread-only. The underlying C ABI returns KUA_Status and writes the flag separately; this
+     * convenience facade maps failures to -1 rather than converting them to False.
      * @throws std::runtime_error When the editor capability is unavailable.
      */
     std::int32_t document_is_modified(WindowHandle editor_frame) const;

@@ -38,6 +38,7 @@
 #include <template_fieldnames.h>
 #include <string_utils.h>
 #include <wx/string.h>
+#include <wx/thread.h>
 
 #include <algorithm>
 #include <cmath>
@@ -764,18 +765,25 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
     return read_document_identity(editor_frame_handle, true, buffer, capacity);
 }
 
-int32_t ui_document_is_modified(uint64_t editor_frame_handle)
+KUA_Status ui_document_is_modified(uint64_t editor_frame_handle, int32_t* modified)
 {
+    if (!modified)
+        return KUA_STATUS_INVALID_ARGUMENT;
+    if (!wxIsMainThread())
+        return KUA_STATUS_WRONG_THREAD;
     if (!gui_thread_callbacks_enabled())
-        return -1;
+        return KUA_STATUS_SHUTTING_DOWN;
 
     EDA_DRAW_FRAME* frame = nullptr;
     BASE_SCREEN* screen = nullptr;
     if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
+        return KUA_STATUS_INVALID_HANDLE;
+    if (!screen)
+        return KUA_STATUS_UNAVAILABLE;
 
     (void)frame;
-    return screen->IsContentModified() ? 1 : 0;
+    *modified = screen->IsContentModified() ? 1 : 0;
+    return KUA_STATUS_OK;
 }
 
 int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,

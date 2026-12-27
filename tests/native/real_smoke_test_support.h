@@ -36,6 +36,18 @@
 namespace kua::smoke
 {
 
+inline std::int32_t read_document_modified_state(const KUA_EditorApi* editor, std::uint64_t editor_frame)
+{
+    if (!editor || !editor->ui_document_is_modified || !editor_frame)
+        return -1;
+
+    std::int32_t modified = -1;
+    if (editor->ui_document_is_modified(editor_frame, &modified) != KUA_STATUS_OK ||
+        (modified != 0 && modified != 1))
+        return -1;
+    return modified;
+}
+
 #if defined(KUA_SMOKE_WITH_WX)
 inline wxWindow* context_window(const KUA_HostApi* host, const KUA_EditorContext* context)
 {
