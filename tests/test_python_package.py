@@ -202,6 +202,82 @@ class PythonPackageTests(unittest.TestCase):
             package(self.output, [self.entry], self.root / "pyproject.toml")
 
     @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
+    def test_plugin_extras_respect_pep508_platform_markers(self):
+        try:
+            uv = _builder["_uv_executable"]()
+        except ValueError as error:
+            self.skipTest(str(error))
+
+        def write_wheel(distribution: str, package_name: str, value: str) -> Path:
+            wheel_path = self.root / f"{distribution.replace('-', '_')}-1.0-py3-none-any.whl"
+            dist_info = f"{distribution.replace('-', '_')}-1.0.dist-info"
+            with ZipFile(wheel_path, "w") as archive:
+                archive.writestr(
+                    f"{package_name}/__init__.py",
+                    f"VALUE = {value!r}\n",
+                )
+                archive.writestr(
+                    f"{dist_info}/METADATA",
+                    f"Metadata-Version: 2.1\nName: {distribution}\nVersion: 1.0\n",
+                )
+                archive.writestr(
+                    f"{dist_info}/WHEEL",
+                    "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+                )
+                archive.writestr(f"{dist_info}/RECORD", "")
+            return wheel_path
+
+        windows_wheel = write_wheel("marker-win", "marker_probe_win", "windows")
+        unix_wheel = write_wheel("marker-unix", "marker_probe_unix", "non-windows")
+        project = self.root / "pyproject.toml"
+        project.write_text(
+            '[project]\nname = "marker-app"\nversion = "1.0.0"\nrequires-python = ">=3.12"\n'
+            '[project.optional-dependencies]\nplatform = ['
+            '"marker-win==1.0; sys_platform == \'win32\'", '
+            '"marker-unix==1.0; sys_platform != \'win32\'"]\n'
+            '[tool.kua]\napi-version = 1\npython-entry = "blocks"\n'
+            '[tool.uv.sources]\n'
+            f'marker-win = {{ path = "{windows_wheel.name}" }}\n'
+            f'marker-unix = {{ path = "{unix_wheel.name}" }}\n',
+            encoding="utf-8",
+        )
+        entry = self.root / "blocks.py"
+        entry.write_text("READY = True\n", encoding="utf-8")
+        subprocess.run(
+            [uv, "lock", "--python", sys.executable],
+            cwd=self.root,
+            check=True,
+        )
+        package(
+            self.output,
+            [entry],
+            plugin_project=project,
+            plugin_extras=["platform"],
+            entry="blocks",
+        )
+
+        is_windows = sys.platform == "win32"
+        selected = "marker_probe_win" if is_windows else "marker_probe_unix"
+        rejected = "marker_probe_unix" if is_windows else "marker_probe_win"
+        expected = "windows" if is_windows else "non-windows"
+        with ZipFile(self.output) as archive:
+            names = archive.namelist()
+            self.assertIn(f"{selected}/__init__.py", names)
+            self.assertNotIn(f"{rejected}/__init__.py", names)
+        subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                "-c",
+                "import sys;sys.path.insert(0,sys.argv[1]);"
+                f"import {selected};assert {selected}.VALUE == {expected!r}",
+                str(self.output),
+            ],
+            check=True,
+        )
+
+    @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
     def test_locked_extra_is_importable_offline_and_native_wheel_is_rejected(self):
         uv = shutil.which("uv")
         if not uv or subprocess.check_output([uv, "--version"], text=True).split()[1] != UV_VERSION:
