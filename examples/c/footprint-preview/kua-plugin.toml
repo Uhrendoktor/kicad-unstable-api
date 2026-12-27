@@ -5,5 +5,5 @@ version = "0.1.0"
 [tool.kicad-unstable-api]
 manifest-version = 1
 extension-id = "org.kicad-unstable-api.footprint-preview-example"
-kua-version = "0.1.0"
+kua-version = "0.1.3"
 extension-modules = ["native/extensions/kua_footprint_preview_example"]

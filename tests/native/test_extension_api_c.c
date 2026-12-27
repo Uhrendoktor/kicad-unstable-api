@@ -58,8 +58,9 @@ _Static_assert(offsetof(KUA_PreviewApi, ui_preview_destroy) >
                "Preview destroy must follow common viewport operations");
 _Static_assert(sizeof(KUA_PreviewOptions) == 2u * sizeof(uint32_t),
                "Preview options must use fixed-width fields");
-_Static_assert(offsetof(KUA_PreviewViewport, center_x_iu) == sizeof(uint32_t),
-               "Viewport struct_size must precede camera values");
+_Static_assert(offsetof(KUA_PreviewViewport, center_x_iu) ==
+                   ((sizeof(uint32_t) + _Alignof(double) - 1u) / _Alignof(double)) * _Alignof(double),
+               "Viewport camera values must follow struct_size at natural double alignment");
 _Static_assert(offsetof(KUA_PreviewViewport, scale) > offsetof(KUA_PreviewViewport, center_y_iu),
                "Viewport scale must follow the copied camera center");
 

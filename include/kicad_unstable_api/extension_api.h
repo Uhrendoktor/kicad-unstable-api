@@ -1553,9 +1553,10 @@ typedef struct KUA_EditorApi
  * @details One preview handle identifies a native renderer instance and its independent model/view state. Creation
  * also returns a tracked child-window handle so extensions can position the widget in KUA sizers, notebooks or AUI
  * panes. Native wheel, drag and touchpad input remains owned by the KiCad widget. Native model, renderer, GAL and
- * wxWindow pointers stay inside the host; none crosses this C ABI. A valid kind whose KiCad-owned factory is not
- * available returns 0 from create. ABI v1 currently implements the footprint renderer; symbol, schematic and complete
- * PCB-layout factories remain unavailable and must fail closed rather than use screenshots or raster substitutes.
+ * wxWindow pointers stay inside the owning KiCad KIFACE; none crosses this C ABI. The symbol and hierarchical
+ * schematic factories are compiled into Eeschema, while the footprint and independent PCB-layout factories are
+ * compiled into PCBNew by the KUA CMake source overlay. A stock prebuilt KIFACE without that overlay returns 0
+ * from create for its renderer kinds; no screenshot or raster substitute is used.
  */
 typedef struct KUA_PreviewApi
 {
@@ -1592,7 +1593,7 @@ typedef struct KUA_PreviewApi
      * @param body_style KUA_PreviewSymbolBodyStyle selector for the normal or De Morgan body.
      * @return 1 when loaded; 0 when a well-formed library item is unavailable; -1 for invalid source, wrong preview
      * kind, stale handle, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_load_symbol)(uint64_t preview_handle, const char* library_nickname, const char* symbol_name,
                                       int32_t unit, uint32_t body_style);
@@ -1607,7 +1608,7 @@ typedef struct KUA_PreviewApi
      * @param schematic_path UTF-8 path to the root schematic file.
      * @return 1 when loaded; 0 when a well-formed source cannot be opened; -1 for invalid paths, wrong preview kind,
      * stale handle, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_load_schematic)(uint64_t preview_handle, const char* project_path,
                                          const char* schematic_path);
@@ -1622,7 +1623,7 @@ typedef struct KUA_PreviewApi
      * @param footprint_name Exact footprint item name in that library, for example "R_0603_1608Metric".
      * @return 1 when loaded; 0 when the configured library item is unavailable; -1 for invalid source, wrong preview
      * kind, stale handle, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_load_footprint)(uint64_t preview_handle, const char* library_nickname,
                                          const char* footprint_name);
@@ -1637,7 +1638,7 @@ typedef struct KUA_PreviewApi
      * @param board_path UTF-8 path to the .kicad_pcb board snapshot.
      * @return 1 when loaded; 0 when a well-formed source cannot be opened; -1 for invalid paths, wrong preview kind,
      * stale handle, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_load_pcb_layout)(uint64_t preview_handle, const char* project_path, const char* board_path);
 
@@ -1648,7 +1649,7 @@ typedef struct KUA_PreviewApi
      * @param preview_handle Live preview token.
      * @return 1 when fitted; 0 when the preview has no loaded content; -1 for stale/wrong-kind handle, unavailable fit
      * operation, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_fit)(uint64_t preview_handle);
 
@@ -1656,7 +1657,7 @@ typedef struct KUA_PreviewApi
      * @brief Request a native repaint of the preview without resetting its camera.
      * @param preview_handle Live preview token.
      * @return 1 when refresh is requested; -1 for a stale/foreign handle, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_refresh)(uint64_t preview_handle);
 
@@ -1668,7 +1669,7 @@ typedef struct KUA_PreviewApi
      * @param viewport Required output initialized with struct_size.
      * @return 1 when copied; -1 for null/incorrect output structure, stale handle, unsupported viewport query,
      * wrong thread or native failure. The output is unchanged on failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_get_viewport)(uint64_t preview_handle, KUA_PreviewViewport* viewport);
 
@@ -1680,7 +1681,7 @@ typedef struct KUA_PreviewApi
      * @param viewport Caller-owned center/scale snapshot.
      * @return 1 when applied; -1 for invalid structure/coordinates/scale, stale handle, unsupported setter, wrong
      * thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_set_viewport)(uint64_t preview_handle, const KUA_PreviewViewport* viewport);
 
@@ -1691,7 +1692,7 @@ typedef struct KUA_PreviewApi
      * effect; do not delete a borrowed wxWindow pointer.
      * @param preview_handle Live preview token returned by ui_preview_create.
      * @return 1 when the widget is destroyed; -1 for stale/foreign handles, wrong thread or native failure.
-     * @example examples/cpp/native-previews/native_previews.cpp
+     * @see examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_destroy)(uint64_t preview_handle);
 } KUA_PreviewApi;

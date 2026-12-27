@@ -251,31 +251,73 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
-    def test_kua_exposes_only_the_exported_footprint_preview_slice(self) -> None:
+    def test_kua_proxy_uses_opaque_owner_kiface_bridges_for_all_four_renderers(self) -> None:
         source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
         api = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        adapter = (ROOT / "src" / "kiface_adapter.cpp").read_text(encoding="utf-8")
 
         for phrase in (
-            "FOOTPRINT_PREVIEW_PANEL_BASE::Create(parent, *access.kiway)",
-            "g_footprint_previews.emplace",
-            "ui_footprint_preview_display",
-            "ui_footprint_preview_refresh",
+            "native_preview_bridge_for",
+            "bridge->create",
+            "bridge->load_symbol",
+            "bridge->load_schematic",
+            "bridge->load_footprint",
+            "bridge->load_pcb_layout",
+            "bridge->get_viewport",
+            "bridge->set_viewport",
+            "bridge->destroy",
             "window_belongs_to_editor",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, source)
 
         for phrase in (
-            "ui_footprint_preview_create",
-            "ui_footprint_preview_display",
-            "ui_footprint_preview_refresh",
-            "previews one PCB footprint only",
+            "wxDynamicLibrary::GetModuleFromAddress",
+            "KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL",
+            "KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION",
+            "KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, adapter)
+
+        for phrase in (
+            "KUA_PREVIEW_SYMBOL",
+            "KUA_PREVIEW_SCHEMATIC",
+            "KUA_PREVIEW_FOOTPRINT",
+            "KUA_PREVIEW_PCB_LAYOUT",
+            "ui_preview_create",
+            "ui_preview_load_symbol",
+            "ui_preview_load_schematic",
+            "ui_preview_load_footprint",
+            "ui_preview_load_pcb_layout",
+            "ui_preview_destroy",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, api)
 
-        self.assertNotIn("SYMBOL_PREVIEW_WIDGET", source)
-        self.assertNotIn("SCH_DESIGN_BLOCK_PREVIEW_WIDGET", source)
+        # KiCad renderer classes and model loaders live only inside owner-KIFACE bridge TUs.
+        for private_symbol in (
+            "FOOTPRINT_PREVIEW_PANEL_BASE::Create",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
+            "BOARD_LOADER",
+        ):
+            with self.subTest(private_symbol=private_symbol):
+                self.assertNotIn(private_symbol, source)
+
+    def test_preview_abi_consumers_require_the_matching_kua_runtime(self) -> None:
+        cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        package = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        c_manifest = (ROOT / "examples" / "c" / "footprint-preview" / "kua-plugin.toml").read_text(
+            encoding="utf-8"
+        )
+        cpp_manifest = (ROOT / "examples" / "cpp" / "native-previews" / "kua-plugin.toml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("project(kicad_unstable_api VERSION 0.1.3", cmake)
+        self.assertIn('version = "0.1.3"', package)
+        self.assertIn('kua-version = "0.1.3"', c_manifest)
+        self.assertIn('kua-version = "0.1.3"', cpp_manifest)
 
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
