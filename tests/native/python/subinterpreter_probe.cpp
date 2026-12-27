@@ -12,6 +12,7 @@
 #include <deque>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -278,6 +279,46 @@ void require(bool condition, const std::string& message)
     if (!condition)
         throw std::runtime_error(message);
 }
+
+struct reentrant_post_state
+{
+    explicit reentrant_post_state(kua::python_sdk::EditorContext context) : editor(std::move(context)) {}
+
+    kua::python_sdk::EditorContext editor;
+    std::mutex mutex;
+    std::condition_variable condition;
+    bool completed{};
+    bool completed_before_destructor_return{};
+    bool accepted{};
+    std::atomic<int> invoked{};
+    std::thread worker;
+};
+
+struct reentrant_post_capture
+{
+    std::shared_ptr<reentrant_post_state> state;
+
+    ~reentrant_post_capture()
+    {
+        const auto shared = state;
+        shared->worker = std::thread([shared] {
+            const bool accepted = shared->editor.post_to_gui(
+                [shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
+            {
+                std::lock_guard lock(shared->mutex);
+                shared->accepted = accepted;
+                shared->completed = true;
+            }
+            shared->condition.notify_one();
+        });
+
+        std::unique_lock lock(shared->mutex);
+        shared->completed_before_destructor_return =
+            shared->condition.wait_for(lock, std::chrono::seconds(2), [&] { return shared->completed; });
+    }
+
+    void operator()() const noexcept {}
+};
 
 template <typename Callback> void run_worker(Callback&& callback, std::atomic<int>& failures)
 {
@@ -577,6 +618,36 @@ void verify_example_plugins()
     pump_one_queued_gui_callback();
     require(first_invoked.load(std::memory_order_relaxed) == 0 && second_invoked.load(std::memory_order_relaxed) == 1,
             "a rejected GUI post removed or executed another worker's callback");
+
+    // Destroying a rejected callback may run arbitrary capture destructors.
+    // Model a finalizer that re-enters post_to_gui() and must complete before
+    // the rejected callable's destructor returns. The regression is bounded:
+    // the broken implementation times out here, releases the mutex afterward,
+    // and lets the nested worker finish so the probe can report a clean failure.
+    auto reentrant_state = std::make_shared<reentrant_post_state>(editor_context);
+    auto reentrant_capture = std::make_shared<reentrant_post_capture>();
+    reentrant_capture->state = reentrant_state;
+    std::function<void()> rejected_callback = [capture = reentrant_capture] { (void)capture; };
+    reentrant_capture.reset();
+    g_dispatch_attempts.store(0, std::memory_order_relaxed);
+    g_fail_first_dispatch.store(true, std::memory_order_release);
+    const bool reentrant_outer_accepted = editor_context.post_to_gui(std::move(rejected_callback));
+    if (reentrant_state->worker.joinable())
+        reentrant_state->worker.join();
+    bool reentrant_completed_before_return = false;
+    bool reentrant_inner_accepted = false;
+    {
+        std::lock_guard lock(reentrant_state->mutex);
+        reentrant_completed_before_return = reentrant_state->completed_before_destructor_return;
+        reentrant_inner_accepted = reentrant_state->accepted;
+    }
+    require(!reentrant_outer_accepted, "the controlled outer GUI post should be rejected");
+    require(reentrant_completed_before_return,
+            "a rejected callback capture was destroyed while pending_mutex was still held");
+    require(reentrant_inner_accepted, "the re-entrant GUI post was not accepted after rejection");
+    pump_one_queued_gui_callback();
+    require(reentrant_state->invoked.load(std::memory_order_relaxed) == 1,
+            "the callback posted by the rejected capture's destructor was not delivered");
 
     // Keep a worker inside post_to_gui while the editor is reset. Reset must
     // wait for the in-flight host dispatch, revoke the session on the owner
