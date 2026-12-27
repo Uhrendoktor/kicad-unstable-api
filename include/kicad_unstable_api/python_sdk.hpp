@@ -125,7 +125,7 @@ struct SelectionItemResult final
  * Reset is idempotent and can be called from any thread while the owning
  * plugin interpreter is active. It removes this listener without calling
  * KiCad from the caller's thread. A callback already in progress may finish;
- * editor reset or plugin unload revokes all listeners before the interpreter
+ * Editor reset or plugin unload revokes all listeners before the interpreter
  * is destroyed.
  */
 class SelectionSubscription final
@@ -290,7 +290,7 @@ class EditorContext final
      * Delivery runs on that same GUI thread after the runtime activates this
      * plugin's own CPython subinterpreter. Each callback receives copied UUID,
      * item-class, root-document and sheet-path strings; no KiCad object or
-     * selection index is retained. Callback exceptions are logged and do not
+     * selection index is retained. Any callback exceptions are logged and do not
      * prevent other listeners from running. Call SelectionSubscription.reset()
      * from any thread to stop future delivery; a callback already in progress
      * may complete. Editor reset and plugin unload revoke every listener before
