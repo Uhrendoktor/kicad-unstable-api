@@ -13,5 +13,5 @@ add_subdirectory(canvas-input)
 # compiled C++ samples, including the API examples, are built with it.
 add_dependencies(kua_cpp_wxwidgets_example
     kua_cpp_selection_window_api
-    kua_cpp_selection_subscription
+    kua_cpp_selection_subscription_example
     kua_cpp_canvas_input)
