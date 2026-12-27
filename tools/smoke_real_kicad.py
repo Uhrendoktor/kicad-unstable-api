@@ -401,7 +401,7 @@ def run_editor_pair(
                         )
                     probe_order_log.write_text(
                         "stage=after-eeschema-native-ui-ready-before-pcb-launch|"
-                        f"exit_code={probe_result['exit_code']}\\n{probe_result['output']}",
+                        f"exit_code={probe_result['exit_code']}|present=1\n{probe_result['output']}",
                         encoding="utf-8",
                     )
                 else:
