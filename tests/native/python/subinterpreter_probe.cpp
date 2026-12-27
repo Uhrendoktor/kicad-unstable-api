@@ -564,22 +564,18 @@ void verify_example_plugins()
     std::atomic<int> second_invoked{};
     std::thread second_poster([&] {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        const bool accepted = editor_context.post_to_gui([&] {
-            second_invoked.fetch_add(1, std::memory_order_relaxed);
-        });
+        const bool accepted =
+            editor_context.post_to_gui([&] { second_invoked.fetch_add(1, std::memory_order_relaxed); });
         second_accepted.store(accepted ? 1 : 0, std::memory_order_release);
     });
-    const bool first_result = editor_context.post_to_gui([&] {
-        first_invoked.fetch_add(1, std::memory_order_relaxed);
-    });
+    const bool first_result =
+        editor_context.post_to_gui([&] { first_invoked.fetch_add(1, std::memory_order_relaxed); });
     first_accepted.store(first_result ? 1 : 0, std::memory_order_release);
     second_poster.join();
-    require(first_accepted.load(std::memory_order_acquire) == 0 &&
-                second_accepted.load(std::memory_order_acquire) == 1,
+    require(first_accepted.load(std::memory_order_acquire) == 0 && second_accepted.load(std::memory_order_acquire) == 1,
             "controlled dispatch should reject the first post and accept the second");
     pump_one_queued_gui_callback();
-    require(first_invoked.load(std::memory_order_relaxed) == 0 &&
-                second_invoked.load(std::memory_order_relaxed) == 1,
+    require(first_invoked.load(std::memory_order_relaxed) == 0 && second_invoked.load(std::memory_order_relaxed) == 1,
             "a rejected GUI post removed or executed another worker's callback");
 
     // Keep a worker inside post_to_gui while the editor is reset. Reset must
@@ -594,9 +590,8 @@ void verify_example_plugins()
     std::atomic<int> blocked_accepted{-1};
     std::atomic<int> blocked_invoked{};
     std::thread blocked_poster([&] {
-        const bool accepted = editor_context.post_to_gui([&] {
-            blocked_invoked.fetch_add(1, std::memory_order_relaxed);
-        });
+        const bool accepted =
+            editor_context.post_to_gui([&] { blocked_invoked.fetch_add(1, std::memory_order_relaxed); });
         blocked_accepted.store(accepted ? 1 : 0, std::memory_order_release);
     });
     {
