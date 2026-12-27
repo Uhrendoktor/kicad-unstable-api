@@ -611,7 +611,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
         windows.page_count == 1 && windows.class_read > 0 &&
         std::string(windows.class_name).find("wxNotebook") != std::string::npos && windows.native_controls_ok &&
-        windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
+        windows.footprint_preview_ok && windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok &&
+        windows.sizer_ownership_ok &&
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
@@ -643,7 +644,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|"
         "hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|"
         "notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|"
-        "window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
+        "window_ops=%d|footprint_preview=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
         "aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|"
         "enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|"
         "aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|"
@@ -699,8 +700,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         state.window_shown_events, state.window_hidden_events, state.window_destroying_events, windows.panel ? 1 : 0,
         windows.panel_destroyed, windows.page_added, windows.page_count, windows.notebook_ops_ok, windows.class_read,
         windows.native_controls_ok, windows.text_control_ok, windows.check_box_ok, windows.choice_control_ok,
-        windows.common_window_ops_ok, windows.sizer_replacement_ok, windows.sizer_owner_destroyed_ok,
-        windows.sizer_ownership_ok, aui.manager ? 1 : 0, aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated,
+        windows.common_window_ops_ok, windows.footprint_preview_ok, windows.sizer_replacement_ok,
+        windows.sizer_owner_destroyed_ok, windows.sizer_ownership_ok, aui.manager ? 1 : 0, aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated,
         aui.aui_enumeration_ok, aui.pane_count, aui.enumerated_panes, aui.aui_floating_ok,
         aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0, aui.pane_advanced_invalids_ok ? 1 : 0,
         aui.pane_detached, menus.menu_attached, aui.aui_ops_ok, menus.menu_ops_ok, menus.menu_replace_ops_ok,

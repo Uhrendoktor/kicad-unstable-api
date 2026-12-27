@@ -182,6 +182,7 @@ struct WindowSmokeResult
     int sizer_replacement_ok{};
     int sizer_owner_destroyed_ok{};
     int sizer_ownership_ok{};
+    int footprint_preview_ok{};
     uint64_t new_root_sizer{};
     uint64_t new_nested_sizer{};
     uint64_t new_deep_sizer{};

@@ -173,7 +173,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             "ui_footprint_preview_create",
             "ui_footprint_preview_display",
             "ui_footprint_preview_refresh",
-            "single-footprint preview only",
+            "previews one PCB footprint only",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, api)
