@@ -41,7 +41,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("191 capability operations across 8 tables", result.stdout)
+        self.assertIn("192 capability operations across 8 tables", result.stdout)
 
     def test_public_c_type_enum_callback_and_macro_inventories_are_documented(self) -> None:
         inventory = validate_public_c_declaration_docs(ROOT)
@@ -50,9 +50,9 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
             {
                 "structs": 17,
                 "data_fields": 104,
-                "named_enums": 16,
+                "named_enums": 17,
                 "anonymous_enums": 1,
-                "enum_values": 98,
+                "enum_values": 103,
                 "callback_typedefs": 7,
                 "lifecycle_callbacks": 4,
                 "plugin_macros": 2,
@@ -147,6 +147,27 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
                     header, {"KUA_EXTENSION_EXPORT"}, Path(temporary)
                 )
 
+
+    def test_builtin_document_field_kind_values_are_stable(self) -> None:
+        source = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        self.assertIn("typedef enum KUA_UiDocumentFieldKind", source)
+        self.assertEqual(
+            [
+                "KUA_UI_DOCUMENT_FIELD_REFERENCE = 1",
+                "KUA_UI_DOCUMENT_FIELD_VALUE = 2",
+                "KUA_UI_DOCUMENT_FIELD_FOOTPRINT = 3",
+                "KUA_UI_DOCUMENT_FIELD_DATASHEET = 4",
+                "KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5",
+            ],
+            [line.strip().lstrip("* ").rstrip(",") for line in source.splitlines() if "KUA_UI_DOCUMENT_FIELD_" in line and "=" in line],
+        )
+
+    def test_builtin_document_field_is_documented_as_raw_active_sheet_value(self) -> None:
+        source = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        self.assertIn("sheet_path must equal the current active sheet-instance path", source)
+        self.assertIn("raw stored EDA_TEXT value", source)
+        self.assertIn("PCB_FIELD", source)
+        self.assertIn("field_found=1", source)
 
 if __name__ == "__main__":
     unittest.main()
