@@ -185,13 +185,15 @@ WindowOperationResult WindowClient::layout(WindowHandle window) const noexcept
 {
     if (!m_host || !window.is_nonzero())
         return WindowOperationResult::Error;
-    return map_window_operation_result(::kua::window_client(m_host).layout(::kua::window_handle(window.value())) ==
-                                               ::kua::window_operation_result::applied
-                                           ? 1
-                                           : (::kua::window_client(m_host).layout(::kua::window_handle(window.value())) ==
-                                                      ::kua::window_operation_result::not_applied
-                                                  ? 0
-                                                  : -1));
+
+    switch (::kua::window_client(m_host).layout(::kua::window_handle(window.value()))) {
+    case ::kua::window_operation_result::applied:
+        return WindowOperationResult::Applied;
+    case ::kua::window_operation_result::not_applied:
+        return WindowOperationResult::NotApplied;
+    default:
+        return WindowOperationResult::Error;
+    }
 }
 
 WindowChildrenResult WindowClient::children(WindowHandle parent) const
