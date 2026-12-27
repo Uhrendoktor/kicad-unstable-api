@@ -4,6 +4,7 @@ import importlib.util
 import tempfile
 import unittest
 from unittest import mock
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -121,6 +122,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         }
         generated = self.build_dir / "api" / "cpp"
         kiapi = self.build_dir / "api" / "libkiapi.so"
+        kicommon = self.build_dir / "common" / "libkicommon.so"
         command = build_proxy.make_link_command(
             entry,
             [ROOT / "src" / "editor_api.cpp"],
@@ -131,10 +133,13 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             self.source_dir / "pcbnew",
             generated,
             kiapi,
+            kicommon,
         )
         self.assertIn(str(generated), command)
         self.assertIn(str(kiapi), command)
+        self.assertIn(str(kicommon), command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../build/api", command)
+        self.assertIn("-Wl,-rpath,$ORIGIN/../build/common", command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
 
     def test_build_kiapi_target_requires_generated_headers_and_library(self) -> None:
@@ -146,14 +151,18 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         library_dir = self.build_dir / "api"
         library_dir.mkdir(parents=True, exist_ok=True)
         (library_dir / "libkiapi.so").touch()
+        common_dir = self.build_dir / "common"
+        common_dir.mkdir(parents=True, exist_ok=True)
+        (common_dir / "libkicommon.so").touch()
         with mock.patch.object(build_proxy.subprocess, "run") as run:
-            include_dir, library = build_proxy.build_kiapi_target(self.build_dir)
+            include_dir, library, common_library = build_proxy.build_kiapi_target(self.build_dir)
         run.assert_called_once_with(
-            ["cmake", "--build", str(self.build_dir), "--target", "kiapi", "--parallel", "2"],
+            ["cmake", "--build", str(self.build_dir), "--target", "kicommon", "--parallel", "2"],
             check=True,
         )
         self.assertEqual(include_dir, generated)
         self.assertEqual(library, library_dir / "libkiapi.so")
+        self.assertEqual(common_library, common_dir / "libkicommon.so")
 
     def test_rejects_unknown_editor_kind(self) -> None:
         entry = {

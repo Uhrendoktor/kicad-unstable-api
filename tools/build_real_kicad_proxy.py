@@ -125,10 +125,12 @@ def missing_gal_symbols(proxy_undefined: str, gal_defined: str) -> list[str]:
     return sorted(required - defined)
 
 
-def build_kiapi_target(build_root: Path) -> tuple[Path, Path]:
-    """Generate KiCad's pinned API protobuf headers and build the KIAPI shared library."""
+def build_kiapi_target(build_root: Path) -> tuple[Path, Path, Path]:
+    """Build KiCad's pinned KIAPI protobuf and KICOMMON API client shared libraries."""
+    # kicommon links to kiapi and contains CROSS_PROBE_CLIENT,
+    # PackKiwayApiMessage and KICAD_API_CLIENT.
     subprocess.run(
-        ["cmake", "--build", str(build_root), "--target", "kiapi", "--parallel", "2"],
+        ["cmake", "--build", str(build_root), "--target", "kicommon", "--parallel", "2"],
         check=True,
     )
 
@@ -150,7 +152,16 @@ def build_kiapi_target(build_root: Path) -> tuple[Path, Path]:
         raise ValueError(f"KiCad target 'kiapi' did not produce libkiapi.so under {api_build_dir}.")
 
     libraries.sort(key=lambda path: (path.name != "libkiapi.so", len(path.name), path.name))
-    return generated_api_include_dir, libraries[0].resolve()
+    common_build_dir = build_root / "common"
+    common_libraries = [
+        path for path in common_build_dir.rglob("libkicommon.so*") if path.is_file()
+    ]
+    if not common_libraries:
+        raise ValueError(f"KiCad target 'kicommon' did not produce libkicommon.so under {common_build_dir}.")
+    common_libraries.sort(
+        key=lambda path: (path.name != "libkicommon.so", len(path.name), path.name)
+    )
+    return generated_api_include_dir, libraries[0].resolve(), common_libraries[0].resolve()
 
 
 def make_link_command(
@@ -163,6 +174,7 @@ def make_link_command(
     pcbnew_include_dir: Path,
     generated_api_include_dir: Path | None = None,
     kiapi_library: Path | None = None,
+    kicommon_library: Path | None = None,
 ) -> list[str]:
     try:
         editor_kind = EDITOR_KIND_DEFINITIONS[editor]
@@ -198,6 +210,10 @@ def make_link_command(
         linked_libraries.append(str(kiapi_library))
         relative_kiapi_dir = Path(os.path.relpath(kiapi_library.parent, output_file.parent)).as_posix()
         runtime_paths.append(f"-Wl,-rpath,$ORIGIN/{relative_kiapi_dir}")
+    if kicommon_library is not None:
+        linked_libraries.append(str(kicommon_library))
+        relative_kicommon_dir = Path(os.path.relpath(kicommon_library.parent, output_file.parent)).as_posix()
+        runtime_paths.append(f"-Wl,-rpath,$ORIGIN/{relative_kicommon_dir}")
 
     return [
         compiler, *flags, "-shared", *(str(source_file) for source_file in source_files),
@@ -268,8 +284,9 @@ def main() -> int:
         if args.dry_run:
             generated_api_include_dir = build_root / "api" / "cpp"
             kiapi_library = build_root / "api" / "libkiapi.so"
+            kicommon_library = build_root / "common" / "libkicommon.so"
         else:
-            generated_api_include_dir, kiapi_library = build_kiapi_target(build_root)
+            generated_api_include_dir, kiapi_library, kicommon_library = build_kiapi_target(build_root)
 
         entries = json.loads(compile_db.read_text(encoding="utf-8"))
         gal_candidates = list((build_root / "common" / "gal").glob("libkigal.so"))
@@ -294,7 +311,7 @@ def main() -> int:
                 raise ValueError(f"KiCad PCB source include directory is missing: {pcbnew_include_dir}")
             command = make_link_command(
                 entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir,
-                generated_api_include_dir, kiapi_library,
+                generated_api_include_dir, kiapi_library, kicommon_library,
             )
             print(f"[{editor}] compiler command from {relative_source}")
             if args.dry_run:
@@ -323,6 +340,12 @@ def main() -> int:
                 relative_kiapi_dir = os.path.relpath(kiapi_library.parent, output.parent)
                 if f"$ORIGIN/{relative_kiapi_dir}" not in dynamic:
                     raise ValueError(f"{output} is missing its relative KIAPI build-tree RUNPATH.")
+            if kicommon_library is not None:
+                if "libkicommon.so" not in dynamic:
+                    raise ValueError(f"{output} does not declare a DT_NEEDED dependency on KiCad libkicommon.")
+                relative_kicommon_dir = os.path.relpath(kicommon_library.parent, output.parent)
+                if f"$ORIGIN/{relative_kicommon_dir}" not in dynamic:
+                    raise ValueError(f"{output} is missing its relative KICOMMON build-tree RUNPATH.")
 
             undefined = subprocess.run(
                 ["nm", "-D", "--undefined-only", str(output)],
