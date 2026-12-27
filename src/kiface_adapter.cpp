@@ -2,6 +2,11 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
+#if !defined(KUA_TEST_KIFACE_TYPES)
+#include "native_preview_bridge.h"
+#include <wx/dynlib.h>
+#endif
+
 #if defined(KUA_TEST_KIFACE_TYPES)
 #include "test_kiface_contract.hpp"
 #else
@@ -22,6 +27,58 @@
 #define KUA_EXPORT __declspec(dllexport)
 #else
 #define KUA_EXPORT __attribute__((visibility("default")))
+#endif
+
+#if !defined(KUA_TEST_KIFACE_TYPES)
+namespace
+{
+
+const KUA_NativePreviewBridgeV1* nativePreviewBridgeFor( KIFACE* aOriginal )
+{
+    static std::unordered_map<KIFACE*, const KUA_NativePreviewBridgeV1*> cache;
+
+    if( !aOriginal )
+        return nullptr;
+
+    if( const auto found = cache.find( aOriginal ); found != cache.end() )
+        return found->second;
+
+    wxString modulePath;
+    if( !wxDynamicLibrary::GetModuleFromAddress( aOriginal, &modulePath ) || modulePath.IsEmpty() )
+        return nullptr;
+
+    // Re-open the exact module containing the preserved KIFACE object, then
+    // resolve the C export added by the KUA CMake source overlay. The original
+    // KIWAY loader keeps its own reference to this module for the whole editor
+    // lifetime, so the returned static table remains valid after this temporary
+    // wxDynamicLibrary releases its additional loader reference.
+    wxDynamicLibrary module( modulePath, wxDL_VERBATIM | wxDL_NOW | wxDL_GLOBAL );
+
+    if( !module.IsLoaded() || !module.HasSymbol( wxString::FromUTF8( KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL ) ) )
+        return nullptr;
+
+    auto getter = reinterpret_cast<KUA_GetNativePreviewBridgeV1>(
+            module.GetSymbol( wxString::FromUTF8( KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL ) ) );
+
+    if( !getter )
+        return nullptr;
+
+    const KUA_NativePreviewBridgeV1* bridge = getter();
+
+    if( !bridge || bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION
+        || bridge->struct_size < sizeof( KUA_NativePreviewBridgeV1 )
+        || ( bridge->editor_kind != KUA_EDITOR_SCHEMATIC && bridge->editor_kind != KUA_EDITOR_PCB )
+        || !bridge->supported_kinds || !bridge->create || !bridge->fit || !bridge->refresh
+        || !bridge->get_viewport || !bridge->set_viewport || !bridge->destroy )
+    {
+        return nullptr;
+    }
+
+    cache.emplace( aOriginal, bridge );
+    return bridge;
+}
+
+} // namespace
 #endif
 
 class KIFACE_PROXY final : public KIFACE
@@ -86,7 +143,14 @@ class KIFACE_PROXY final : public KIFACE
                                    source_file, errors);
     }
 
-    void* IfaceOrAddress(int data_id) override { return m_original ? m_original->IfaceOrAddress(data_id) : nullptr; }
+    void* IfaceOrAddress(int data_id) override
+    {
+#if !defined(KUA_TEST_KIFACE_TYPES)
+        if( data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID )
+            return const_cast<KUA_NativePreviewBridgeV1*>( nativePreviewBridgeFor( m_original ) );
+#endif
+        return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
+    }
 
     void GetActions(std::vector<TOOL_ACTION*>& actions) const override
     {
