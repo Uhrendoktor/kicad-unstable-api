@@ -124,8 +124,13 @@ void inspect_project_net_classes(const editor_client& client, KUA_EditorApi& api
         assert(f == frame);
         if (index > 1)
             return -1;
-        if (net_class_name_mode == 1 && index == 1 && buffer)
-            return copy("changed", buffer, capacity);
+        if (net_class_name_mode == 1 && index == 1 && buffer) {
+            const std::string changed = "changed";
+            const auto copied = std::min(changed.size(), static_cast<std::size_t>(capacity - 1));
+            std::memcpy(buffer, changed.data(), copied);
+            buffer[copied] = '\0';
+            return static_cast<std::int32_t>(changed.size());
+        }
         return copy(index == 0 ? "Default" : "Signal", buffer, capacity);
     };
     api.ui_project_get_net_class_properties = [](std::uint64_t f, std::uint32_t index,
