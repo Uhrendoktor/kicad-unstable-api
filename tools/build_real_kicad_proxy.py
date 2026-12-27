@@ -131,7 +131,7 @@ def build_kiapi_target(build_root: Path) -> tuple[Path, Path]:
     generated_api_include_dir = build_root / "api" / "cpp"
     required_headers = (
         generated_api_include_dir / "api" / "common" / "envelope.pb.h",
-        generated_api_include_dir / "api" / "common" / "commands" / "cross_probe_commands.pb.h",
+        generated_api_include_dir / "api" / "internal" / "cross_probe_commands.pb.h",
     )
     missing_headers = [path for path in required_headers if not path.is_file()]
     if missing_headers:
