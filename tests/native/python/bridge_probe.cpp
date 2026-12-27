@@ -5,6 +5,10 @@
 #include <string>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
+
 namespace
 {
 std::vector<std::string> messages;
@@ -58,6 +62,15 @@ int main()
     host.editor_kind = KUA_EDITOR_SCHEMATIC;
 
     NativeModule module(KUA_BLOCK_PLUGIN_PATH);
+    if (!module) {
+        const std::filesystem::path plugin_path(KUA_BLOCK_PLUGIN_PATH);
+        std::cerr << "KUA_BLOCK_PLUGIN_PATH=" << plugin_path
+                  << " exists=" << std::filesystem::exists(plugin_path) << '\\n';
+#if !defined(_WIN32)
+        if (const char* error = dlerror())
+            std::cerr << "dlopen error: " << error << '\\n';
+#endif
+    }
     CHECK(static_cast<bool>(module));
     auto getter = reinterpret_cast<KUA_GetExtensionApi>(module.symbol("KUA_GetExtension"));
     CHECK(getter != nullptr);
