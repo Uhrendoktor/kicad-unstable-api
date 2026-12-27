@@ -414,15 +414,13 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
             if (has_archive) {
                 // Validate the build-time package contract in this plugin's own
                 // interpreter before importing or activating its Python entry.
-                const py::object zip =
-                    py::module_::import("zipfile").attr("ZipFile")(archive.u8string());
+                const py::object zip = py::module_::import("zipfile").attr("ZipFile")(archive.u8string());
                 const auto metadata_json = zip.attr("read")("__kua__/plugin.json").cast<std::string>();
                 zip.attr("close")();
                 const py::object metadata = py::module_::import("json").attr("loads")(metadata_json);
                 const auto format_version = metadata.attr("get")("format_version").cast<std::uint32_t>();
                 const auto package_api_version = metadata.attr("get")("api_version").cast<std::uint32_t>();
-                const auto runtime_api_version =
-                    py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
+                const auto runtime_api_version = py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
                 if (format_version != 1)
                     throw std::runtime_error("Unsupported KUA Python archive format version.");
                 if (package_api_version != runtime_api_version)
