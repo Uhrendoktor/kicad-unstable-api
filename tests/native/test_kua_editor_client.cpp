@@ -16,7 +16,6 @@ std::int32_t status = 1;
 int mutations{};
 bool fail_second{};
 int path_calls{};
-
 std::int32_t copy(const std::string& value, char* out, std::uint32_t capacity)
 {
     if (out) {

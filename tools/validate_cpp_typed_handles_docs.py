@@ -37,6 +37,7 @@ EXPECTED_ALIASES = {
     "selection_observer_token": "opaque_handle<detail::selection_observer_token_tag>",
     "canvas_input_subscription_token": "opaque_handle<detail::canvas_input_subscription_token_tag>",
     "property_grid_event_binding_token": "opaque_handle<detail::property_grid_event_binding_token_tag>",
+    "preview_handle": "opaque_handle<detail::preview_handle_tag>",
 }
 
 EXPECTED_TAGS = {
@@ -52,6 +53,7 @@ EXPECTED_TAGS = {
     "selection_observer_token_tag",
     "canvas_input_subscription_token_tag",
     "property_grid_event_binding_token_tag",
+    "preview_handle_tag",
 }
 
 ALIAS_PATTERN = re.compile(

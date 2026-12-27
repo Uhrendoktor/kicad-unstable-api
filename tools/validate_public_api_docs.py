@@ -21,13 +21,14 @@ CAPABILITY_TABLES = (
     ("KUA_CoreApi", "core"),
     ("KUA_DispatchApi", "dispatch"),
     ("KUA_EditorApi", "editor"),
+    ("KUA_PreviewApi", "previews"),
     ("KUA_WindowsApi", "windows"),
     ("KUA_MenusApi", "menus"),
     ("KUA_DockingApi", "docking"),
     ("KUA_PropertiesApi", "properties"),
     ("KUA_GraphicsApi", "graphics"),
 )
-EXPECTED_OPERATION_COUNT = 193
+EXPECTED_OPERATION_COUNT = 203
 
 C_TYPE_PRELUDE = """\
 typedef signed char int8_t;
@@ -411,11 +412,11 @@ def _parse_operations(header_path: Path) -> list[ApiOperation]:
 
 
 
-PUBLIC_STRUCT_COUNT = 17
-PUBLIC_DATA_FIELD_COUNT = 104
-PUBLIC_NAMED_ENUM_COUNT = 17
+PUBLIC_STRUCT_COUNT = 20
+PUBLIC_DATA_FIELD_COUNT = 111
+PUBLIC_NAMED_ENUM_COUNT = 19
 PUBLIC_ANONYMOUS_ENUM_COUNT = 2
-PUBLIC_ENUM_VALUE_COUNT = 115
+PUBLIC_ENUM_VALUE_COUNT = 121
 PUBLIC_STATUS_TYPEDEFS = {"KUA_Status": "int32_t"}
 PUBLIC_CALLBACK_TYPEDEF_COUNT = 7
 PUBLIC_LIFECYCLE_CALLBACK_COUNT = 4
