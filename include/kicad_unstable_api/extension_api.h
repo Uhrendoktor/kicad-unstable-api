@@ -3363,6 +3363,18 @@ typedef struct KUA_PropertiesApi
      */
     uint64_t (*ui_property_grid_bind_changing_event)(uint64_t grid, KUA_UiPropertyGridChangingCallback callback,
                                                      void* user_data);
+    /** 
+     * @brief Set or clear the read-only state of one PropertyGrid row.
+     * @param grid Live opaque handle to a PropertyGrid acquired through KUA.
+     * @param name Nonempty UTF-8 name of an existing property row.
+     * @param read_only Nonzero prevents user edits; zero restores editing.
+     * @return Returns 1 when the state is applied and -1 for invalid arguments, a stale/unowned handle,
+     * a missing property, an unsupported native object, or a call outside the GUI-thread/lifecycle window.
+     * This member does not use 0.
+     * @details Applies only to the named property; child rows are not changed recursively.
+     * @see examples/c/property-grid-profile/property_grid_profile.c
+     */
+    int32_t (*ui_property_grid_set_read_only)(uint64_t grid, const char* name, int32_t read_only);
 } KUA_PropertiesApi;
 
 /**
