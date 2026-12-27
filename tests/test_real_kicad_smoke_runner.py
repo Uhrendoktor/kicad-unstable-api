@@ -31,6 +31,80 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--diagnostics-dir", result.stdout)
         self.assertIn("--cpp-wx-example-extension", result.stdout)
         self.assertIn("--cpp-selection-subscription-example-extension", result.stdout)
+        self.assertIn("--paired-cross-probe", result.stdout)
+
+
+
+    def test_paired_cross_probe_profile_isolated_and_enables_native_api(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_home = Path(temporary) / "eeschema"
+            common, editor = smoke_real_kicad._write_cross_probe_api_profile(
+                config_home, "9.0", "eeschema"
+            )
+
+            common_data = __import__("json").loads(common.read_text(encoding="utf-8"))
+            editor_data = __import__("json").loads(editor.read_text(encoding="utf-8"))
+            self.assertTrue(common_data["api"]["enable_server"])
+            self.assertTrue(editor_data["cross_probing"]["auto_highlight"])
+            self.assertEqual(editor_data["meta"]["version"], 4)
+            self.assertTrue((config_home / "9.0" / "kicad_advanced").is_file())
+            self.assertEqual(
+                (config_home / "9.0" / "kicad_advanced").read_text(encoding="utf-8"),
+                "EnableAPILogging=1\n",
+            )
+
+    def test_cross_probe_schematic_preflight_requires_two_connected_pins(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schematic = root / "cross_probe.kicad_sch"
+            schematic.write_text("(kicad_sch)\n", encoding="utf-8")
+            output = root / "netlist.net"
+            netlist = """(export
+  (nets
+    (net
+      (name "KUA_XPROBE_NET")
+      (node (ref "J1") (pin "1"))
+      (node (ref "J2") (pin "1"))
+    )
+  )
+)
+"""
+            def fake_run(command, **_kwargs):
+                output.write_text(netlist, encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0, "ok", "")
+
+            with mock.patch.object(smoke_real_kicad, "_locate_kicad_cli", return_value="kicad-cli"), \
+                 mock.patch.object(smoke_real_kicad.subprocess, "run", side_effect=fake_run):
+                result = smoke_real_kicad._validate_cross_probe_schematic_netlist(
+                    schematic, output
+                )
+
+            self.assertEqual(result["net_name"], "KUA_XPROBE_NET")
+            self.assertEqual(result["node_count"], 2)
+            evidence = output.with_name("cross-probe-netlist-preflight.log").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("net=KUA_XPROBE_NET|nodes=2", evidence)
+
+    def test_cross_probe_schematic_preflight_rejects_disconnected_net(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schematic = root / "cross_probe.kicad_sch"
+            schematic.write_text("(kicad_sch)\n", encoding="utf-8")
+            output = root / "netlist.net"
+            output.write_text(
+                '(export (nets (net (name "KUA_XPROBE_NET") (node (ref "J1") (pin "1")))))\n',
+                encoding="utf-8",
+            )
+            with mock.patch.object(smoke_real_kicad, "_locate_kicad_cli", return_value="kicad-cli"), \
+                 mock.patch.object(
+                     smoke_real_kicad.subprocess, "run",
+                     return_value=subprocess.CompletedProcess(["kicad-cli"], 0, "", ""),
+                 ):
+                with self.assertRaisesRegex(RuntimeError, "at least two symbol pins"):
+                    smoke_real_kicad._validate_cross_probe_schematic_netlist(
+                        schematic, output
+                    )
 
     def test_cpp_wx_lifecycle_requires_fallback_probe_before_both_editor_closes(self) -> None:
         for editor_kind in (1, 2):
