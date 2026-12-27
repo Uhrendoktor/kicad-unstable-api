@@ -243,12 +243,20 @@ def check_editor():
     editor.refresh()
 
 
+def _record_native(value):
+    global native_value
+    native_value = value
+
+
 def check_reset():
+    assert not fire_native(2)
+    assert native_value == 1
     assert kua.current_editor is None
     _rejects(RuntimeError, saved_editor.selection)
 
 
 def check_wrong_thread():
+    assert not fire_native(3)
     _rejects(RuntimeError, kua.current_editor.selection)
     _rejects(RuntimeError, kua.current_editor.modified)
 
@@ -286,7 +294,11 @@ _events = []
 
 
 def on_editor_created():
+    global fire_native
     assert native_module.plugin_id()
+    if hasattr(native_module, "make_handler"):
+        fire_native = native_module.make_handler(_record_native)
+        assert fire_native(1) and native_value == 1
     _events.append(kua.current_editor.window().value())
 
 

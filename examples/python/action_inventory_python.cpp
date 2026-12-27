@@ -1,3 +1,4 @@
+#include <kicad_unstable_api/native_editor.hpp>
 #include <pybind11/pybind11.h>
 
 #include <cstdint>
@@ -18,6 +19,10 @@ namespace py = pybind11;
 
 void kua_bind_plugin(py::module_& module)
 {
+    module.def("make_handler", [](const py::function& function) {
+        auto emit = kua::embedded_python::native_editor::callback(function);
+        return py::cpp_function([emit](int value) { return emit(value); });
+    });
     auto counter = std::make_shared<std::int64_t>(0);
 
     module.def("native_api_family", []() { return "native action descriptors"; });

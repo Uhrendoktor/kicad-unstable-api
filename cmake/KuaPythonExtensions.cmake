@@ -62,6 +62,7 @@ function(kua_add_python_extension target)
     endif()
     # Native loader opens the binary before the Python interpreter imports it.
     target_link_libraries(${target} PRIVATE pybind11::module Python3::Python)
+    set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     set(sources)
     set(files)
     foreach(path IN LISTS PY_ENTRY PY_PACKAGES)
