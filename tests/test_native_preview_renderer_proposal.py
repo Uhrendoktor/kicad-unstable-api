@@ -146,9 +146,9 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         section = section.split("## 11.", 1)[0]
 
         for phrase in (
-            "PR #330",
-            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
-            "No preview-context API is currently implemented",
+            "b221dae1030be378ecad4850ce568f31275511ba",
+            "native wheel zoom, drag panning/zooming and platform pan gestures",
+            "No preview-context C ABI or runtime implementation is currently delivered",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)
