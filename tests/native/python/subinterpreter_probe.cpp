@@ -55,6 +55,7 @@ std::mutex g_dispatch_mutex;
 std::condition_variable g_dispatch_condition;
 std::atomic<int> g_dispatch_attempts{};
 std::atomic<bool> g_fail_first_dispatch{};
+std::atomic<bool> g_fail_next_dispatch{};
 std::atomic<bool> g_block_next_dispatch{};
 bool g_dispatch_waiting{};
 bool g_release_blocked_dispatch{};
@@ -240,6 +241,9 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
         return 0;
     }
 
+    if (g_fail_next_dispatch.exchange(false, std::memory_order_acq_rel))
+        return 0;
+
     if (g_block_next_dispatch.exchange(false, std::memory_order_acq_rel)) {
         std::unique_lock lock(g_dispatch_mutex);
         g_queued_gui_callbacks.emplace_back(callback, data);
@@ -293,7 +297,6 @@ struct reentrant_post_state
     bool completed_before_destructor_return{};
     bool accepted{};
     std::exception_ptr worker_error;
-    std::atomic<int> invoked{};
 };
 
 struct reentrant_post_capture
@@ -315,8 +318,7 @@ struct reentrant_post_capture
                 bool accepted = false;
                 std::exception_ptr worker_error;
                 try {
-                    accepted = shared->editor.post_to_gui(
-                        [shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
+                    accepted = shared->editor.post_to_gui([] {});
                 } catch (...) {
                     worker_error = std::current_exception();
                 }
@@ -644,13 +646,15 @@ void verify_example_plugins()
 
     // Destroying a rejected callback may run arbitrary capture destructors.
     // Model a finalizer that re-enters post_to_gui() and must complete before
-    // the rejected callable's destructor returns. The regression is bounded:
-    // the broken implementation times out here, releases the mutex afterward,
-    // and lets the nested worker finish so the probe can report a clean failure.
+    // the rejected callable's destructor returns. The outer and nested dispatches
+    // are both rejected so this test adds no GUI trampoline to later tests. The
+    // broken implementation times out here, releases the mutex afterward, and
+    // lets the nested worker finish so the probe can report a clean failure.
     auto reentrant_state = std::make_shared<reentrant_post_state>(editor_context);
     std::function<void()> rejected_callback{reentrant_post_capture{reentrant_state}};
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
+    g_fail_next_dispatch.store(true, std::memory_order_release);
     const bool reentrant_outer_accepted = editor_context.post_to_gui(std::move(rejected_callback));
     bool reentrant_destructor_started = false;
     bool reentrant_completed = false;
@@ -673,10 +677,7 @@ void verify_example_plugins()
         std::rethrow_exception(reentrant_worker_error);
     require(reentrant_completed_before_return,
             "a rejected callback capture was destroyed while pending_mutex was still held");
-    require(reentrant_inner_accepted, "the re-entrant GUI post was not accepted after rejection");
-    pump_one_queued_gui_callback();
-    require(reentrant_state->invoked.load(std::memory_order_relaxed) == 1,
-            "the callback posted by the rejected capture's destructor was not delivered");
+    require(!reentrant_inner_accepted, "the controlled nested GUI post should also be rejected");
 
     // Keep a worker inside post_to_gui while the editor is reset. Reset must
     // wait for the in-flight host dispatch, revoke the session on the owner
