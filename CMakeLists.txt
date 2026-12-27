@@ -286,3 +286,16 @@ endif()
 
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
+
+
+# The mixed CPython runtime is an optional component of the main KUA build.
+# Keeping it opt-in preserves the lightweight native-only developer build.
+option(KUA_BUILD_PYTHON_RUNTIME "Build the mixed C++/Python extension runtime and its examples/tests" OFF)
+if(KUA_BUILD_PYTHON_RUNTIME)
+    include(cmake/KuaPythonExtensions.cmake)
+    kua_add_python_runtime()
+    add_subdirectory(examples/python)
+    if(BUILD_TESTING)
+        add_subdirectory(tests/native/python)
+    endif()
+endif()

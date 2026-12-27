@@ -5,19 +5,19 @@
 
 /**
  * @file plugin_runtime.hpp
- * @brief Experimental process-wide CPython host with one subinterpreter per native KUA plugin.
+ * @brief Process-wide CPython host with one subinterpreter per native KUA plugin.
  *
  * The process-wide host and the standalone lifecycle probe share this class. It
  * loads an existing KUA native module first, verifies its C ABI descriptor,
  * then imports that same binary through its pybind11 entry point in a private
  * subinterpreter. Each plugin gets a separate import root and module cache.
  *
- * @see experiments/embedded-python/src/plugin_runtime.cpp
+ * @see src/python/plugin_runtime.cpp
  *
- * @page kua_embedded_python_runtime Embedded CPython plugin runtime experiment
+ * @page kua_embedded_python_runtime Mixed C++ and Python plugin runtime
  * @brief Build and run the multi-plugin interpreter lifecycle acceptance test.
  *
- * The experiment compiles the existing C examples
+ * The runtime tests compile the existing C examples
  * `examples/c/action-inventory/action_inventory.c` and
  * `examples/c/schematic-sheet-paths/sheet_paths.c` with thin pybind11 entry
  * points. Each resulting library exports both `KUA_GetExtension` and
@@ -25,16 +25,21 @@
  * loader first, then imports the same library through CPython's
  * `ExtensionFileLoader` in a separate own-GIL subinterpreter.
  *
- * Configure from the repository root:
+ * Enable the runtime in the repository's main build.
  * @code
- * cmake -S experiments/embedded-python -B build/embedded-python -DCMAKE_BUILD_TYPE=Release
- * cmake --build build/embedded-python --config Release --parallel
- * ctest --test-dir build/embedded-python -C Release --output-on-failure
+ * python -m pip install -r tools/python-sdk-codegen-requirements.txt
+ * cmake -S . -B build/python -DKUA_BUILD_PYTHON_RUNTIME=ON -DCMAKE_BUILD_TYPE=Release
+ * cmake --build build/python --config Release \
+ *   --target kua_python_examples kua_subinterpreter_probe \
+ *   kua_bridge_probe --parallel
+ * ctest --test-dir build/python -C Release \
+ *   -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' \
+ *   --output-on-failure
  * @endcode
  *
  * Requirements: CPython 3.12+ embedding/development files, CMake 3.20+,
  * C++17 and pybind11 3.1.0. If pybind11 3.1.0 is not installed, CMake fetches
- * the pinned upstream tag. The experiment is independent of wxWidgets and
+ * the pinned upstream tag. The portable runtime build is independent of wxWidgets and
  * KiCad's live-editor build configuration.
  *
  * Passing this test proves only the tested dual-entry-point examples, the

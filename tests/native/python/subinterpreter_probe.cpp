@@ -1,5 +1,5 @@
 #include "plugin_runtime.hpp"
-#include "kua_python_sdk.hpp"
+#include <kicad_unstable_api/python_sdk.hpp>
 
 #include <pybind11/stl.h>
 
@@ -32,9 +32,9 @@ namespace
 {
 
 constexpr const char* kActionPluginId = "org.kicad-unstable-api.action-inventory";
-constexpr const char* kActionModuleName = "kua_action_inventory";
+constexpr const char* kActionModuleName = "kua_action_inventory_python";
 constexpr const char* kSheetPluginId = "org.kicad-unstable-api.schematic-sheet-paths";
-constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths";
+constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths_python";
 
 std::thread::id g_gui_thread;
 struct Observer

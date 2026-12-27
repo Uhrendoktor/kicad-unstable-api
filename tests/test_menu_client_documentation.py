@@ -64,6 +64,53 @@ class MenuClientDocumentationTests(unittest.TestCase):
             self.assertIn(positive, normalized)
             self.assertIn(negative, normalized)
 
+    def test_menu_bar_and_item_delete_methods_have_doxygen_abi_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        declarations = (
+            ("std::optional<menu_bar_handle> get_menu_bar(", "ui_menu_bar_get", "frame"),
+            ("std::optional<std::uint32_t> menu_bar_count(", "ui_menu_bar_get_menu_count", "menu_bar"),
+            ("std::optional<menu_handle> menu_bar_menu_at(", "ui_menu_bar_get_menu", "menu_bar"),
+            ("menu_operation_result set_menu_bar_title(", "ui_menu_bar_set_label", "menu_bar"),
+            ("menu_operation_result copy_menu_bar_title(", "ui_menu_bar_get_label", "menu_bar"),
+            ("menu_operation_result delete_item(", "ui_menu_delete", "menu"),
+        )
+        for declaration, member, parameter in declarations:
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@brief", comment, declaration)
+            self.assertIn(f"@param {parameter} ", comment, declaration)
+            self.assertIn("@return", comment, declaration)
+            self.assertIn(f"@see KUA_MenusApi::{member}", comment, declaration)
+
+    def test_menu_bar_borrowing_and_delete_ownership_are_explicit(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        page = source.split("@page kua_cpp_menu_client", 1)[1]
+        self.assertIn("borrowed", page)
+        self.assertIn("attached", page)
+        self.assertIn("must not be passed to", page)
+        self.assertIn("detaches that submenu", page)
+
+        menu_at = self._doxygen_comment_before(source, "std::optional<menu_handle> menu_bar_menu_at(")
+        self.assertIn("borrowed, attached menu handle", menu_at)
+        self.assertIn("Do not", menu_at)
+        deleted = self._doxygen_comment_before(source, "menu_operation_result delete_item(")
+        self.assertIn("detaches that submenu", deleted)
+        self.assertIn("existing handle valid", deleted)
+
+    def test_menu_bar_label_contract_is_strict_and_truncated(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        for declaration in (
+            "menu_operation_result set_menu_bar_title(",
+            "menu_operation_result copy_menu_bar_title(",
+            "menu_operation_result delete_item(",
+        ):
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("strict 1/-1", comment)
+        label = self._doxygen_comment_before(source, "menu_operation_result copy_menu_bar_title(")
+        self.assertIn("@param buffer ", label)
+        self.assertIn("@param capacity ", label)
+        self.assertIn("truncated", label)
+        self.assertIn("Caller-owned", label)
+
     def test_label_output_buffer_is_caller_owned_and_truncated(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         page = source.split("@page kua_cpp_menu_client", 1)[1]

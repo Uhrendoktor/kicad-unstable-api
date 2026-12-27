@@ -5,20 +5,27 @@
 #include <string>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
+
 namespace
 {
 std::vector<std::string> messages;
 KUA_UiSelectionEventCallback changed;
 void* observer_data;
 
-void check(bool ok)
+void check(bool ok, const char* expression, int line)
 {
     if (!ok) {
-        for (auto& message : messages)
-            std::cerr << message << '\n';
+        std::cerr << "bridge_probe.cpp:" << line << ": failed: " << expression << '\n';
+        for (const auto& message : messages)
+            std::cerr << "host log: " << message << '\n';
         std::exit(1);
     }
 }
+
+#define CHECK(...) check((__VA_ARGS__), #__VA_ARGS__, __LINE__)
 
 int copy(const std::string& text, char* out, std::uint32_t n)
 {
@@ -55,21 +62,31 @@ int main()
     host.editor_kind = KUA_EDITOR_SCHEMATIC;
 
     NativeModule module(KUA_BLOCK_PLUGIN_PATH);
+    if (!module) {
+        const std::filesystem::path plugin_path(KUA_BLOCK_PLUGIN_PATH);
+        std::cerr << "KUA_BLOCK_PLUGIN_PATH=" << plugin_path << " exists=" << std::filesystem::exists(plugin_path)
+                  << '\n';
+#if !defined(_WIN32)
+        if (const char* error = dlerror())
+            std::cerr << "dlopen error: " << error << '\n';
+#endif
+    }
+    CHECK(static_cast<bool>(module));
     auto getter = reinterpret_cast<KUA_GetExtensionApi>(module.symbol("KUA_GetExtension"));
-    check(getter != nullptr);
+    CHECK(getter != nullptr);
     const auto* api = getter(KUA_EXTENSION_ABI_V1);
-    check(api && api->initialize(&host));
+    CHECK(api && api->initialize(&host));
     PythonExtension plugin;
-    check(plugin.attach(module, KUA_BLOCK_PLUGIN_PATH, &host, api->extension_id));
-    check(plugin.instance && plugin.editor && plugin.shutdown);
+    CHECK(plugin.attach(module, KUA_BLOCK_PLUGIN_PATH, &host, api->extension_id));
+    CHECK(plugin.instance && plugin.editor && plugin.shutdown);
     const KUA_EditorContext context{KUA_EDITOR_SCHEMATIC, 101};
     plugin.editor(plugin.instance, &context);
-    check(changed != nullptr);
+    CHECK(changed != nullptr);
     changed(101, KUA_UI_SELECTION_CHANGED, 0, observer_data);
     plugin.editor(plugin.instance, nullptr);
-    check(!changed);
+    CHECK(!changed);
     plugin.shutdown(plugin.instance);
-    check(messages == std::vector<std::string>{"Block selection ready project/sheet symbols 0",
+    CHECK(messages == std::vector<std::string>{"Block selection ready project/sheet symbols 0",
                                                "Block selection ready project/sheet symbols 0",
                                                "Block selection stopped"});
 }

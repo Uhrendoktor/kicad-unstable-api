@@ -13,8 +13,7 @@
  * pane, receives copied values and uses the caller's interpreter-local host.
  * See blocks.py for the corresponding Python hooks.
  */
-#include "kua_native_editor.hpp"
-
+#include <kicad_unstable_api/native_editor.hpp>
 #include <kicad_unstable_api/aui_client.hpp>
 #include <kicad_unstable_api/window_client.hpp>
 #include <pybind11/stl.h>
@@ -51,6 +50,10 @@ struct selection_pane
 
         const kua::window_client windows(host);
         const kua::aui_client layout(host);
+        // Opening an empty pane during editor creation moves the canvas under
+        // the cursor. Wait for a symbol, then keep the pane updated on deselect.
+        if (!label && ids.empty())
+            return;
         if (!label) {
             auto owner = layout.manager_for(editor.frame);
             if (!owner)
@@ -61,7 +64,7 @@ struct selection_pane
             KUA_AuiPaneOptions options{"kua.blocks.selection",
                                        "Blocks",
                                        KUA_AUI_RIGHT,
-                                       1,
+                                       2,
                                        0,
                                        0,
                                        240,

@@ -64,11 +64,14 @@ Portable CI and local CTest runs exercise important ABI, adapter, loader and sam
 | --- | --- |
 | [include/kicad_unstable_api/](include/kicad_unstable_api/) | Public C ABI and C++ convenience headers |
 | [src/](src/) | Native proxy, extension runtime and capability implementations |
+| [src/python/](src/python/) | Optional embedded CPython host and interpreter lifecycle runtime |
 | [cmake/KuaExtension.cmake](cmake/KuaExtension.cmake) | CMake helper for building native extensions |
 | [examples/c/](examples/c/) | C11 extension examples |
 | [examples/cpp/](examples/cpp/) | C++ extension examples |
+| [examples/python/](examples/python/) | Mixed C++/Python extension examples |
 | [kicad_unstable_api/](kicad_unstable_api/) | Python manifest and installer/bootstrap package |
 | [tests/](tests/) | Native and Python tests |
+| [tests/native/python/](tests/native/python/) | Embedded runtime lifecycle and native bridge probes |
 | [tools/](tools/) | Build, validation and live-KiCad test utilities |
 | [docs/Doxyfile](docs/Doxyfile) | Doxygen configuration for the source-generated API reference |
 
@@ -99,6 +102,24 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 The CMake build includes the portable C ABI and C++ helper checks, KIFACE forwarding-adapter tests, native module-loader tests and compiled C example lifecycle tests. The Python suite covers the manifest and installer/bootstrap behavior as well as repository validation checks.
 
+
+
+### Build and test the optional mixed C++/Python runtime
+
+The embedded runtime is part of the main CMake project but remains opt-in so native-only builds do not require CPython development files. It requires CPython 3.12+, pybind11 3.1.0, and the pinned declaration-to-binding generator dependencies.
+
+~~~sh
+python -m pip install -r tools/python-sdk-codegen-requirements.txt pybind11==3.1.0
+cmake -S . -B build/python -DCMAKE_BUILD_TYPE=Release \
+  -DKUA_BUILD_PYTHON_RUNTIME=ON \
+  -DPython3_EXECUTABLE="$(command -v python)" \
+  -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+cmake --build build/python --config Release --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe --parallel
+ctest --test-dir build/python -C Release -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' --output-on-failure
+~~~
+
+The Python SDK binding header and `kua.pyi` stub are generated from [python_sdk.hpp](include/kicad_unstable_api/python_sdk.hpp). Runtime parity checks compare the complete generated surface with the loaded `kua` module. External plugin projects can use [KuaPythonExtensions.cmake](cmake/KuaPythonExtensions.cmake) and supply a compatible `KUA_PYTHON_HOST_LIBRARY` when sharing an already-built host.
+
 ### Build and test with a real KiCad build
 
 The real-editor path is separate from the portable build. It requires the matching KiCad source/build, the wxWidgets build configuration exported from that build, and a disposable KiCad installation or build tree. The opt-in KUA_SMOKE_WITH_WX CMake path deliberately rejects unrelated wxWidgets configurations.
@@ -123,6 +144,7 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 - [Properties client](include/kicad_unstable_api/properties_client.hpp)
 - [Canvas client](include/kicad_unstable_api/canvas_client.hpp)
 - [Graphics client](include/kicad_unstable_api/graphics_client.hpp)
+- [Python SDK declaration source](include/kicad_unstable_api/python_sdk.hpp)
 - [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
 - [C++ convenience header](include/kicad_unstable_api/kua.hpp)
 
@@ -138,6 +160,11 @@ mkdir -p build
 git clone https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome
 git -C build/doxygen-awesome checkout 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
 
+python -m pip install -r tools/python-sdk-codegen-requirements.txt
+python tools/generate_python_sdk.py \\
+  --header include/kicad_unstable_api/python_sdk.hpp \\
+  --output-header build/docs/python-sdk-generated/kua_python_sdk_bindings.generated.hpp \\
+  --output-stub build/docs/python-sdk-generated/kua.pyi
 python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
 doxygen docs/Doxyfile
 ~~~

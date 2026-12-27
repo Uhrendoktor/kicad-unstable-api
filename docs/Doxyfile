@@ -23,14 +23,14 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/gui_callback_adapter.hpp \
                          include/kicad_unstable_api/canvas_client.hpp \
                          include/kicad_unstable_api/graphics_client.hpp \
+                         include/kicad_unstable_api/python_sdk.hpp \
                          kicad_unstable_api/manifest.py \
                          examples \
                          src/kiface_proxy.cpp \
                          src/extension_runtime.cpp \
+                         src/python/python_host.cpp \
                          cmake/python_module.cpp \
-                         experiments/embedded-python/examples/blocks/selection.cpp \
-                         experiments/embedded-python/examples/blocks/blocks.py \
-                         experiments/embedded-python/src/python_host.cpp \
+                         include/kicad_unstable_api/native_editor.hpp \
                          build/docs/python-sdk-generated/kua.pyi \
                          build/plugin-api-fields.dox
 INPUT_ENCODING         = UTF-8

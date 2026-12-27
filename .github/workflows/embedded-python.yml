@@ -1,4 +1,4 @@
-name: Embedded CPython runtime experiment
+name: KUA mixed Python runtime
 
 on:
   push:
@@ -12,7 +12,12 @@ on:
       - "cmake/KuaPythonExtensions.cmake"
       - "examples/c/action-inventory/**"
       - "examples/c/schematic-sheet-paths/**"
-      - "experiments/embedded-python/**"
+      - "src/python/**"
+      - "include/kicad_unstable_api/python_sdk.hpp"
+      - "tests/native/python/**"
+      - "examples/python/**"
+      - "tools/generate_python_sdk.py"
+      - "tools/python-sdk-codegen-requirements.txt"
   pull_request:
     paths:
       - ".github/workflows/embedded-python.yml"
@@ -20,7 +25,12 @@ on:
       - "cmake/KuaPythonExtensions.cmake"
       - "examples/c/action-inventory/**"
       - "examples/c/schematic-sheet-paths/**"
-      - "experiments/embedded-python/**"
+      - "src/python/**"
+      - "include/kicad_unstable_api/python_sdk.hpp"
+      - "tests/native/python/**"
+      - "examples/python/**"
+      - "tools/generate_python_sdk.py"
+      - "tools/python-sdk-codegen-requirements.txt"
   workflow_dispatch:
 
 permissions:
@@ -57,7 +67,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install pinned Python SDK generator
-        run: python -m pip install --disable-pip-version-check -r experiments/embedded-python/requirements-codegen.txt
+        run: python -m pip install --disable-pip-version-check -r tools/python-sdk-codegen-requirements.txt pybind11==3.1.0
 
       - name: Show toolchain
         run: |
@@ -68,15 +78,24 @@ jobs:
       - name: Configure embedded runtime and dual-entry-point examples
         shell: bash
         run: |
-          cmake -S experiments/embedded-python -B build/embedded-python \
+          cmake -S . -B build/python-runtime \
             -DCMAKE_BUILD_TYPE=Release \
-            -DPython3_EXECUTABLE="$(command -v python)"
+            -DKUA_BUILD_PYTHON_RUNTIME=ON \
+            -DPython3_EXECUTABLE="$(command -v python)" \
+            -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
 
       - name: Build runtime and example plugins
-        run: cmake --build build/embedded-python --config Release --parallel 2
+        run: cmake --build build/python-runtime --config Release --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe --parallel 2
 
       - name: Run multi-plugin interpreter tests
-        run: ctest --test-dir build/embedded-python -C Release --output-on-failure
+        run: ctest --test-dir build/python-runtime -C Release -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' --output-on-failure
+
+      - name: Verify the external plugin CMake consumer
+        run: >-
+          python tools/validate_external_python_plugin.py
+          --source-root "${GITHUB_WORKSPACE}"
+          --build-dir build/external-python-consumer
+          --runtime-dir build/python-runtime
 
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
@@ -84,6 +103,6 @@ jobs:
         with:
           name: kua-python-sdk-generated-api
           path: |
-            build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
-            build/embedded-python/generated/kua.pyi
+            build/python-runtime/generated/kua-python-sdk/kua_python_sdk_bindings.generated.hpp
+            build/python-runtime/generated/kua-python-sdk/kua.pyi
           if-no-files-found: error

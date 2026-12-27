@@ -1,14 +1,14 @@
 #pragma once
 
 /**
- * @file kua_native_editor.hpp
+ * @file native_editor.hpp
  * @brief Give a plugin-owned C++ binding access to its own editor's C++ clients.
  *
  * Use inside kua_bind_plugin callbacks on the GUI thread. Resolve the current
  * context per call. Do not retain native objects, cast integers to pointers or
  * keep a process-global "last host" across editor kinds.
  */
-#include "kua_python_sdk.hpp"
+#include <kicad_unstable_api/python_sdk.hpp>
 #include <kicad_unstable_api/editor_client.hpp>
 #include <pybind11/pybind11.h>
 

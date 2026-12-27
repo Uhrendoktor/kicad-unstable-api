@@ -1,4 +1,4 @@
-#include "kua_python_sdk.hpp"
+#include <kicad_unstable_api/python_sdk.hpp>
 
 #include <pybind11/embed.h>
 
