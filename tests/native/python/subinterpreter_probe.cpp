@@ -549,8 +549,8 @@ void verify_example_plugins()
     // Copy the bound context while its interpreter is active. Keep these
     // native race tests in the linked probe executable: plugin extensions do
     // not import the runtime's private out-of-line implementation symbols.
-    const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_& module) {
-        return module.attr("current_editor").cast<kua::python_sdk::EditorContext>();
+    const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_&) {
+        return pybind11::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
     });
 
     // Force one worker post to fail while a second worker is already trying
