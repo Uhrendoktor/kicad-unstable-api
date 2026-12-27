@@ -311,8 +311,7 @@ class editor_client final
             return std::nullopt;
 
         std::int32_t value = -1;
-        if (m_api->ui_document_is_modified(m_frame.value(), &value) != KUA_STATUS_OK ||
-            (value != 0 && value != 1))
+        if (m_api->ui_document_is_modified(m_frame.value(), &value) != KUA_STATUS_OK || (value != 0 && value != 1))
             return std::nullopt;
 
         return value == 1;

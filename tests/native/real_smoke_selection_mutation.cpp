@@ -42,8 +42,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                          state.host->editor->ui_selection_get_count(editor_frame) == 0;
     int32_t document_modified_before = -1;
     const KUA_Status document_modified_before_status =
-        state.host && editor_frame ? state.host->editor->ui_document_is_modified(editor_frame, &document_modified_before)
-                                   : KUA_STATUS_INVALID_HANDLE;
+        state.host && editor_frame
+            ? state.host->editor->ui_document_is_modified(editor_frame, &document_modified_before)
+            : KUA_STATUS_INVALID_HANDLE;
     std::string item_uuid;
     bool native_item_found = false;
 
@@ -301,10 +302,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const KUA_Status document_modified_after_status =
         state.host && editor_frame ? state.host->editor->ui_document_is_modified(editor_frame, &document_modified_after)
                                    : KUA_STATUS_INVALID_HANDLE;
-    const bool document_modified_unchanged =
-        document_modified_before_status == KUA_STATUS_OK && document_modified_after_status == KUA_STATUS_OK &&
-        (document_modified_before == 0 || document_modified_before == 1) &&
-        document_modified_after == document_modified_before;
+    const bool document_modified_unchanged = document_modified_before_status == KUA_STATUS_OK &&
+                                             document_modified_after_status == KUA_STATUS_OK &&
+                                             (document_modified_before == 0 || document_modified_before == 1) &&
+                                             document_modified_after == document_modified_before;
     const bool focus_ok = focus_result == 1 && focus_bounds_usable && focus_viewport_read > 0 &&
                           focus_viewport_contains_item && focus_selection_after == 0 && focus_view_restored &&
                           focus_invalids_ok && focus_invalid_view_unchanged && focus_selection_after_invalid == 0 &&
@@ -455,11 +456,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     int32_t focus_items_modified_after = -1;
     const KUA_Status focus_items_modified_status =
         state.host->editor->ui_document_is_modified(editor_frame, &focus_items_modified_after);
-    const bool focus_items_state_unchanged =
-        focus_items_selection_after == 0 && focus_items_modified_status == KUA_STATUS_OK &&
-        document_modified_before_status == KUA_STATUS_OK &&
-        (document_modified_before == 0 || document_modified_before == 1) &&
-        focus_items_modified_after == document_modified_before;
+    const bool focus_items_state_unchanged = focus_items_selection_after == 0 &&
+                                             focus_items_modified_status == KUA_STATUS_OK &&
+                                             document_modified_before_status == KUA_STATUS_OK &&
+                                             (document_modified_before == 0 || document_modified_before == 1) &&
+                                             focus_items_modified_after == document_modified_before;
     const bool focus_items_ok = focus_items_result == 1 && focus_items_bounds_usable &&
                                 focus_items_viewport_contains_union && focus_items_duplicate_result == 1 &&
                                 focus_items_invalids_ok && focus_items_view_restored && focus_items_state_unchanged;

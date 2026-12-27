@@ -272,10 +272,9 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(frame, &scale_after);
     const int32_t center_after_read = state.host->graphics->ui_view_get_center(frame, &center_x_after, &center_y_after);
     const bool no_side_effects =
-        selection_before >= 0 && selection_before == selection_after &&
-        modified_before_status == KUA_STATUS_OK && modified_after_status == KUA_STATUS_OK &&
-        (modified_before == 0 || modified_before == 1) && modified_after == modified_before &&
-        scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 &&
+        selection_before >= 0 && selection_before == selection_after && modified_before_status == KUA_STATUS_OK &&
+        modified_after_status == KUA_STATUS_OK && (modified_before == 0 || modified_before == 1) &&
+        modified_after == modified_before && scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 &&
         center_after_read > 0 &&
         std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
         std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
@@ -1027,15 +1026,13 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     std::int32_t invalid_modified_sentinel = 0x5A5A;
     const KUA_Status invalid_modified_status =
         state.host->editor->ui_document_is_modified(0, &invalid_modified_sentinel);
-    const KUA_Status null_modified_output_status =
-        state.host->editor->ui_document_is_modified(frame_window, nullptr);
+    const KUA_Status null_modified_output_status = state.host->editor->ui_document_is_modified(frame_window, nullptr);
     const bool document_ops_ok =
         frame_window && document_path_length >= 0 && document_path_read == document_path_length &&
         std::strlen(document_path) == expected_document_bytes && document_path_truncated == document_path_length &&
-        short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
-        document_modified_status == KUA_STATUS_OK && (document_modified == 0 || document_modified == 1) &&
-        invalid_modified_status == KUA_STATUS_INVALID_HANDLE && invalid_modified_sentinel == 0x5A5A &&
-        null_modified_output_status == KUA_STATUS_INVALID_ARGUMENT &&
+        short_document_path[document_path_length > 0 ? 1 : 0] == '\0' && document_modified_status == KUA_STATUS_OK &&
+        (document_modified == 0 || document_modified == 1) && invalid_modified_status == KUA_STATUS_INVALID_HANDLE &&
+        invalid_modified_sentinel == 0x5A5A && null_modified_output_status == KUA_STATUS_INVALID_ARGUMENT &&
         state.host->editor->ui_document_get_path(0, nullptr, 0) == -1 &&
         state.host->editor->ui_document_get_path(frame_window, nullptr, 1) == -1;
 
@@ -1339,12 +1336,11 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                               item_bounds_overlap == -1 && bounds_sentinel_flag == 41 && bounds_sentinel_left == 42.0 &&
                               bounds_sentinel_top == 43.0 && bounds_sentinel_right == 44.0 &&
                               bounds_sentinel_bottom == 45.0 && bounds_overlap_sentinel == 46.0;
-    item_bounds_lookup_ok = bounds_values_ok && item_bounds_invalids_ok && selection_count_before_bounds == 0 &&
-                            selection_count_after_bounds == selection_count_before_bounds &&
-                            modified_before_bounds_status == KUA_STATUS_OK &&
-                            modified_after_bounds_status == KUA_STATUS_OK &&
-                            (modified_before_bounds == 0 || modified_before_bounds == 1) &&
-                            modified_after_bounds == modified_before_bounds;
+    item_bounds_lookup_ok =
+        bounds_values_ok && item_bounds_invalids_ok && selection_count_before_bounds == 0 &&
+        selection_count_after_bounds == selection_count_before_bounds &&
+        modified_before_bounds_status == KUA_STATUS_OK && modified_after_bounds_status == KUA_STATUS_OK &&
+        (modified_before_bounds == 0 || modified_before_bounds == 1) && modified_after_bounds == modified_before_bounds;
 #endif
 
     const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&

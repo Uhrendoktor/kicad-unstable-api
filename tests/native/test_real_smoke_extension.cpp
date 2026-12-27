@@ -541,13 +541,12 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             state.host->editor->ui_document_is_modified(context->editor_window, &modified_after);
         const int32_t active_path_after_length = state.host->editor->ui_schematic_get_current_sheet_path(
             context->editor_window, active_path_after, sizeof(active_path_after));
-        const bool read_only_unchanged = selection_before >= 0 && selection_after == selection_before &&
-                                         modified_before_status == KUA_STATUS_OK &&
-                                         modified_after_status == KUA_STATUS_OK &&
-                                         (modified_before == 0 || modified_before == 1) &&
-                                         modified_after == modified_before && active_path_before_length > 0 &&
-                                         active_path_after_length == active_path_before_length &&
-                                         std::string(active_path_before) == active_path_after;
+        const bool read_only_unchanged =
+            selection_before >= 0 && selection_after == selection_before && modified_before_status == KUA_STATUS_OK &&
+            modified_after_status == KUA_STATUS_OK && (modified_before == 0 || modified_before == 1) &&
+            modified_after == modified_before && active_path_before_length > 0 &&
+            active_path_after_length == active_path_before_length &&
+            std::string(active_path_before) == active_path_after;
         const bool non_active_path_queried =
             active_path_before_length > 0 &&
             (std::string(active_path_before) != paths[3] && std::string(active_path_before) != paths[6]);

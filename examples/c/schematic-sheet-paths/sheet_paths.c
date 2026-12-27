@@ -55,8 +55,7 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
 
     document_modified = -1;
     {
-        const KUA_Status modified_status =
-            g_host->editor->ui_document_is_modified(editor_frame, &document_modified);
+        const KUA_Status modified_status = g_host->editor->ui_document_is_modified(editor_frame, &document_modified);
         if (modified_status == KUA_STATUS_OK && (document_modified == 0 || document_modified == 1)) {
             (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d",
                            (unsigned int)editor_kind, (int)document_modified);
