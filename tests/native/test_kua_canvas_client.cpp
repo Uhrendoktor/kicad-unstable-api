@@ -63,7 +63,6 @@ std::int32_t fake_input_callback(std::uint64_t frame, const KUA_UiCanvasInputEve
     return g_callback_result;
 }
 
-
 std::int32_t fake_query(std::uint64_t frame, double world_x, double world_y, std::int32_t accuracy, char* uuid,
                         std::uint32_t uuid_capacity, char* item_class, std::uint32_t class_capacity, char* document,
                         std::uint32_t document_capacity, char* sheet, std::uint32_t sheet_capacity, std::int32_t* layer,
@@ -151,8 +150,7 @@ int main()
     canvas_client null_client(nullptr);
     if (null_client.available() || null_client.input_subscriptions_available() ||
         null_client.subscribe_input(editor_frame_handle(1), &fake_input_callback, nullptr).has_value() ||
-        null_client.unsubscribe_input(canvas_input_subscription_token(1)) !=
-            canvas_input_subscription_result::error ||
+        null_client.unsubscribe_input(canvas_input_subscription_token(1)) != canvas_input_subscription_result::error ||
         null_client.query_unique_item_candidate(editor_frame_handle(1), 0.0, 0.0, 0, nullptr, 0, nullptr, 0, nullptr, 0,
                                                 nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                 nullptr) != canvas_candidate_result::error)
@@ -298,8 +296,8 @@ int main()
 
     KUA_UiCanvasInputEvent event{};
     g_callback_result = 1;
-    if (g_subscribe_callback(g_subscribe_frame, &event, g_subscribe_user_data) != 1 ||
-        g_callback_frame != 0x1234 || g_callback_event != &event || g_callback_user_data != &callback_state)
+    if (g_subscribe_callback(g_subscribe_frame, &event, g_subscribe_user_data) != 1 || g_callback_frame != 0x1234 ||
+        g_callback_event != &event || g_callback_user_data != &callback_state)
         return 44;
     g_callback_result = 0;
     if (g_subscribe_callback(g_subscribe_frame, &event, g_subscribe_user_data) != 0)
@@ -334,14 +332,14 @@ int main()
     canvas_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.input_subscriptions_available() ||
         wrong_version.subscribe_input(editor_frame_handle(0x1234), &fake_input_callback, nullptr).has_value() ||
-        wrong_version.unsubscribe_input(canvas_input_subscription_token(1)) != canvas_input_subscription_result::error ||
+        wrong_version.unsubscribe_input(canvas_input_subscription_token(1)) !=
+            canvas_input_subscription_result::error ||
         wrong_version.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
                                                   item_class, sizeof(item_class), document, sizeof(document), sheet,
                                                   sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
                                                   &count) != canvas_candidate_result::error ||
         wrong_version.subscribe_input(editor_frame_handle(0x1234), &fake_input_callback, nullptr).has_value() ||
-        wrong_version.unsubscribe_input(canvas_input_subscription_token(1)) !=
-            canvas_input_subscription_result::error)
+        wrong_version.unsubscribe_input(canvas_input_subscription_token(1)) != canvas_input_subscription_result::error)
         return 14;
 
     return 0;

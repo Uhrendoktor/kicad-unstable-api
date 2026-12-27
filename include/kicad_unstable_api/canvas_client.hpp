@@ -156,8 +156,9 @@ class canvas_client final
      * unavailable or rejected.
      * @see KUA_GraphicsApi::ui_canvas_input_subscribe
      */
-    [[nodiscard]] std::optional<canvas_input_subscription_token>
-    subscribe_input(editor_frame_handle editor_frame, KUA_UiCanvasInputCallback callback, void* user_data) const noexcept
+    [[nodiscard]] std::optional<canvas_input_subscription_token> subscribe_input(editor_frame_handle editor_frame,
+                                                                                 KUA_UiCanvasInputCallback callback,
+                                                                                 void* user_data) const noexcept
     {
         if (!input_subscriptions_available() || !editor_frame || !callback)
             return std::nullopt;
