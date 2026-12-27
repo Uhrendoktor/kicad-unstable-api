@@ -267,11 +267,21 @@ struct WindowCreateResult final
  */
 struct WindowChildrenResult final
 {
+    WindowChildrenResult(const WindowChildrenResult&) = default;
+
     /** @brief True when the host returned a complete child snapshot. */
     bool has_snapshot;
 
     /** @brief Copied opaque child handles; valid only when has_snapshot is true. */
     std::vector<WindowHandle> children;
+
+  private:
+    WindowChildrenResult(bool snapshot, std::vector<WindowHandle> child_handles)
+        : has_snapshot(snapshot), children(std::move(child_handles))
+    {
+    }
+
+    friend class WindowClient;
 };
 
 /**

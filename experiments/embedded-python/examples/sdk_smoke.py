@@ -583,7 +583,14 @@ def sdk_menu_thread_guard():
 def sdk_window_children():
     client = kua.host.window()
     snapshot = client.children(kua.current_editor.window())
+    copied_snapshot = kua.WindowChildrenResult(snapshot)
     invalid = client.children(kua.WindowHandle())
+    if (
+        copied_snapshot.has_snapshot != snapshot.has_snapshot
+        or [child.value() for child in copied_snapshot.children]
+        != [child.value() for child in snapshot.children]
+    ):
+        raise AssertionError("copying WindowChildrenResult must preserve its snapshot values")
     return (
         client.available(),
         snapshot.has_snapshot,
