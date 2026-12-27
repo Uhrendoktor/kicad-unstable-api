@@ -181,7 +181,7 @@ def read_plugin_manifest(
 
     python_entry = kua_tool.get("python-entry")
     if python_entry is not None and (
-        not isinstance(python_entry, str) or not python_entry.isidentifier()
+        not isinstance(python_entry, str) or not python_entry.isascii() or not python_entry.isidentifier()
     ):
         raise PluginManifestError(
             "[tool.kicad-unstable-api].python-entry must be a simple Python module identifier."
@@ -302,7 +302,7 @@ def write_plugin_metadata_header(
     if expected_python_entry is not None:
         if not expected_python_entry.isidentifier():
             raise PluginManifestError(
-                f"Expected Python entry must be a simple module identifier: {expected_python_entry!r}"
+                f"Expected Python entry must be an ASCII module identifier: {expected_python_entry!r}"
             )
         if manifest.python_entry != expected_python_entry:
             raise PluginManifestError(
