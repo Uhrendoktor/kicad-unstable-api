@@ -546,10 +546,9 @@ void verify_example_plugins()
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
 
-    // Extract the bound value while its owning interpreter is active. The
-    // native regression invokes the runtime method directly from C++ threads
-    // so the test executable resolves its out-of-line implementation from the
-    // linked runtime object instead of adding a dependency to the plugin ABI.
+    // Copy the bound context while its interpreter is active. Keep these
+    // native race tests in the linked probe executable: plugin extensions do
+    // not import the runtime's private out-of-line implementation symbols.
     const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_& module) {
         return module.attr("current_editor").cast<kua::python_sdk::EditorContext>();
     });
