@@ -229,8 +229,13 @@ class EditorContext final
 
     /**
      * @brief Defer a no-argument Python callable to this editor's GUI thread.
-     * @return True when queued. Reset and shutdown discard outstanding calls.
-     * @details May be called from a worker. Exceptions are reported to the host log.
+     *
+     * @return True when the host accepted the GUI dispatch request. Acceptance
+     * does not guarantee execution before editor reset or plugin shutdown.
+     * @details May be called concurrently from worker threads. Posts are
+     * serialized per editor and delivered in FIFO order. Reset/shutdown revoke
+     * the session and discard callbacks that have not started. Callback
+     * exceptions are contained and reported to the host log.
      */
     bool post_to_gui(std::function<void()> callback) const;
 
