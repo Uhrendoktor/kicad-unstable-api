@@ -18,6 +18,8 @@ double g_last_float{};
 const char* g_last_label{};
 const char* g_last_name{};
 const char* g_last_text{};
+const char* g_last_category{};
+const char* g_last_before{};
 KUA_UiPropertyGridEventCallback g_last_event_callback{};
 KUA_UiPropertyGridChangingCallback g_last_changing_callback{};
 void* g_last_user_data{};
@@ -79,6 +81,102 @@ std::int32_t fake_append_int(std::uint64_t grid, const char* label, const char* 
 std::int32_t fake_append_float(std::uint64_t grid, const char* label, const char* name, double value)
 {
     g_last_handle = grid;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_float = value;
+    return g_result;
+}
+
+std::int32_t fake_append_category(std::uint64_t grid, const char* label, const char* name)
+{
+    g_last_handle = grid;
+    g_last_label = label;
+    g_last_name = name;
+    return g_result;
+}
+
+std::int32_t fake_append_string_in_category(std::uint64_t grid, const char* category, const char* label,
+                                            const char* name, const char* value)
+{
+    g_last_handle = grid;
+    g_last_category = category;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_text = value;
+    return g_result;
+}
+
+std::int32_t fake_append_bool_in_category(std::uint64_t grid, const char* category, const char* label,
+                                          const char* name, std::int32_t value)
+{
+    g_last_handle = grid;
+    g_last_category = category;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_bool = value;
+    return g_result;
+}
+
+std::int32_t fake_append_int_in_category(std::uint64_t grid, const char* category, const char* label,
+                                         const char* name, std::int64_t value)
+{
+    g_last_handle = grid;
+    g_last_category = category;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_int = value;
+    return g_result;
+}
+
+std::int32_t fake_append_float_in_category(std::uint64_t grid, const char* category, const char* label,
+                                           const char* name, double value)
+{
+    g_last_handle = grid;
+    g_last_category = category;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_float = value;
+    return g_result;
+}
+
+std::int32_t fake_insert_string_before(std::uint64_t grid, const char* before_name, const char* label,
+                                       const char* name, const char* value)
+{
+    g_last_handle = grid;
+    g_last_before = before_name;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_text = value;
+    return g_result;
+}
+
+std::int32_t fake_insert_bool_before(std::uint64_t grid, const char* before_name, const char* label,
+                                     const char* name, std::int32_t value)
+{
+    g_last_handle = grid;
+    g_last_before = before_name;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_bool = value;
+    return g_result;
+}
+
+std::int32_t fake_insert_int_before(std::uint64_t grid, const char* before_name, const char* label,
+                                    const char* name, std::int64_t value)
+{
+    g_last_handle = grid;
+    g_last_before = before_name;
+    g_last_label = label;
+    g_last_name = name;
+    g_last_int = value;
+    return g_result;
+}
+
+std::int32_t fake_insert_float_before(std::uint64_t grid, const char* before_name, const char* label,
+                                      const char* name, double value)
+{
+    g_last_handle = grid;
+    g_last_before = before_name;
     g_last_label = label;
     g_last_name = name;
     g_last_float = value;
@@ -419,6 +517,15 @@ int main()
     properties.ui_property_grid_append_bool = fake_append_bool;
     properties.ui_property_grid_append_int = fake_append_int;
     properties.ui_property_grid_append_float = fake_append_float;
+    properties.ui_property_grid_append_category = fake_append_category;
+    properties.ui_property_grid_append_string_in_category = fake_append_string_in_category;
+    properties.ui_property_grid_append_bool_in_category = fake_append_bool_in_category;
+    properties.ui_property_grid_append_int_in_category = fake_append_int_in_category;
+    properties.ui_property_grid_append_float_in_category = fake_append_float_in_category;
+    properties.ui_property_grid_insert_string_before = fake_insert_string_before;
+    properties.ui_property_grid_insert_bool_before = fake_insert_bool_before;
+    properties.ui_property_grid_insert_int_before = fake_insert_int_before;
+    properties.ui_property_grid_insert_float_before = fake_insert_float_before;
     properties.ui_property_grid_set_string = fake_set_string;
     properties.ui_property_grid_get_string = fake_get_string;
     properties.ui_property_grid_delete = fake_delete;
@@ -480,6 +587,70 @@ int main()
     if (client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::applied || g_last_float != 2.5)
         return KUA_PROPERTIES_TEST_FAILURE(13);
 
+    if (client.append_category(*grid, "General", "general") != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_label, "General") != 0 ||
+        std::strcmp(g_last_name, "general") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(57);
+    if (client.append_string_in_category(*grid, "general", "Text", "Name", "Value") !=
+            property_operation_result::applied ||
+        std::strcmp(g_last_category, "general") != 0 || std::strcmp(g_last_label, "Text") != 0 ||
+        std::strcmp(g_last_name, "Name") != 0 || std::strcmp(g_last_text, "Value") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(58);
+    if (client.append_bool_in_category(*grid, "general", "Enabled", "enabled", true) !=
+            property_operation_result::applied ||
+        g_last_bool != 1 || std::strcmp(g_last_category, "general") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(59);
+    if (client.append_bool_in_category(*grid, "general", "Disabled", "disabled", false) !=
+            property_operation_result::applied ||
+        g_last_bool != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(60);
+    if (client.append_int_in_category(*grid, "general", "Count", "count", INT64_C(0x1020304050607080)) !=
+            property_operation_result::applied ||
+        g_last_int != INT64_C(0x1020304050607080))
+        return KUA_PROPERTIES_TEST_FAILURE(61);
+    if (client.append_float_in_category(*grid, "general", "Rate", "rate", 3.75) !=
+            property_operation_result::applied ||
+        g_last_float != 3.75)
+        return KUA_PROPERTIES_TEST_FAILURE(62);
+
+    if (client.insert_string_before(*grid, "Name", "Before text", "before_text", "Text") !=
+            property_operation_result::applied ||
+        std::strcmp(g_last_before, "Name") != 0 || std::strcmp(g_last_label, "Before text") != 0 ||
+        std::strcmp(g_last_name, "before_text") != 0 || std::strcmp(g_last_text, "Text") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(63);
+    if (client.insert_bool_before(*grid, "enabled", "Before bool", "before_bool", true) !=
+            property_operation_result::applied ||
+        std::strcmp(g_last_before, "enabled") != 0 || g_last_bool != 1)
+        return KUA_PROPERTIES_TEST_FAILURE(64);
+    if (client.insert_bool_before(*grid, "disabled", "Before false", "before_false", false) !=
+            property_operation_result::applied ||
+        g_last_bool != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(65);
+    if (client.insert_int_before(*grid, "count", "Before count", "before_count", INT64_C(77)) !=
+            property_operation_result::applied ||
+        g_last_int != INT64_C(77))
+        return KUA_PROPERTIES_TEST_FAILURE(66);
+    if (client.insert_float_before(*grid, "rate", "Before rate", "before_rate", 4.5) !=
+            property_operation_result::applied ||
+        g_last_float != 4.5)
+        return KUA_PROPERTIES_TEST_FAILURE(67);
+
+    if (client.append_category(property_grid_handle{}, "General", "general") != property_operation_result::error ||
+        client.append_category(*grid, nullptr, "general") != property_operation_result::error ||
+        client.append_string_in_category(*grid, nullptr, "Text", "Name", "Value") !=
+            property_operation_result::error ||
+        client.append_string_in_category(*grid, "general", "Text", "Name", nullptr) !=
+            property_operation_result::error ||
+        client.append_bool_in_category(*grid, "general", nullptr, "Name", true) !=
+            property_operation_result::error ||
+        client.append_int_in_category(*grid, "general", "Count", nullptr, 1) != property_operation_result::error ||
+        client.append_float_in_category(*grid, "general", "Rate", "rate", 2.0) != property_operation_result::applied ||
+        client.insert_string_before(*grid, nullptr, "Label", "new", "Value") != property_operation_result::error ||
+        client.insert_bool_before(*grid, "anchor", "Label", nullptr, true) != property_operation_result::error ||
+        client.insert_int_before(*grid, "anchor", nullptr, "new", 1) != property_operation_result::error ||
+        client.insert_float_before(*grid, "anchor", "Label", "new", 1.0) != property_operation_result::applied)
+        return KUA_PROPERTIES_TEST_FAILURE(68);
+
     if (client.set_string(*grid, "Name", "Changed") != property_operation_result::applied ||
         std::strcmp(g_last_text, "Changed") != 0)
         return KUA_PROPERTIES_TEST_FAILURE(14);
@@ -497,6 +668,17 @@ int main()
         client.append_bool(*grid, "Enabled", "enabled", true) != property_operation_result::error ||
         client.append_int(*grid, "Count", "count", 7) != property_operation_result::error ||
         client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::error ||
+        client.append_category(*grid, "General", "general") != property_operation_result::error ||
+        client.append_string_in_category(*grid, "general", "Text", "Name", "Value") !=
+            property_operation_result::error ||
+        client.append_bool_in_category(*grid, "general", "Enabled", "enabled", false) !=
+            property_operation_result::error ||
+        client.append_int_in_category(*grid, "general", "Count", "count", 1) != property_operation_result::error ||
+        client.append_float_in_category(*grid, "general", "Rate", "rate", 1.5) != property_operation_result::error ||
+        client.insert_string_before(*grid, "Name", "Text", "new", "Value") != property_operation_result::error ||
+        client.insert_bool_before(*grid, "Name", "Bool", "new_bool", true) != property_operation_result::error ||
+        client.insert_int_before(*grid, "Name", "Int", "new_int", 2) != property_operation_result::error ||
+        client.insert_float_before(*grid, "Name", "Float", "new_float", 2.5) != property_operation_result::error ||
         client.set_string(*grid, "Name", "Changed") != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(35);
     g_result = 1;
@@ -814,6 +996,63 @@ int main()
     if (client.unbind_event(*event_binding) != property_operation_result::applied ||
         client.unbind_event(*changing_binding) != property_operation_result::applied || g_unbind_calls != 3)
         return KUA_PROPERTIES_TEST_FAILURE(33);
+
+    // Each new wrapper rejects an unavailable callback before invoking native code.
+    auto* const append_category_callback = properties.ui_property_grid_append_category;
+    properties.ui_property_grid_append_category = nullptr;
+    if (client.append_category(*grid, "General", "general") != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(69);
+    properties.ui_property_grid_append_category = append_category_callback;
+
+    auto* const append_string_category_callback = properties.ui_property_grid_append_string_in_category;
+    properties.ui_property_grid_append_string_in_category = nullptr;
+    if (client.append_string_in_category(*grid, "general", "Text", "Name", "Value") !=
+        property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(70);
+    properties.ui_property_grid_append_string_in_category = append_string_category_callback;
+
+    auto* const append_bool_category_callback = properties.ui_property_grid_append_bool_in_category;
+    properties.ui_property_grid_append_bool_in_category = nullptr;
+    if (client.append_bool_in_category(*grid, "general", "Enabled", "enabled", true) !=
+        property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(71);
+    properties.ui_property_grid_append_bool_in_category = append_bool_category_callback;
+
+    auto* const append_int_category_callback = properties.ui_property_grid_append_int_in_category;
+    properties.ui_property_grid_append_int_in_category = nullptr;
+    if (client.append_int_in_category(*grid, "general", "Count", "count", 1) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(72);
+    properties.ui_property_grid_append_int_in_category = append_int_category_callback;
+
+    auto* const append_float_category_callback = properties.ui_property_grid_append_float_in_category;
+    properties.ui_property_grid_append_float_in_category = nullptr;
+    if (client.append_float_in_category(*grid, "general", "Rate", "rate", 1.0) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(73);
+    properties.ui_property_grid_append_float_in_category = append_float_category_callback;
+
+    auto* const insert_string_callback = properties.ui_property_grid_insert_string_before;
+    properties.ui_property_grid_insert_string_before = nullptr;
+    if (client.insert_string_before(*grid, "Name", "Text", "new", "Value") != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(74);
+    properties.ui_property_grid_insert_string_before = insert_string_callback;
+
+    auto* const insert_bool_callback = properties.ui_property_grid_insert_bool_before;
+    properties.ui_property_grid_insert_bool_before = nullptr;
+    if (client.insert_bool_before(*grid, "Name", "Bool", "new", true) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(75);
+    properties.ui_property_grid_insert_bool_before = insert_bool_callback;
+
+    auto* const insert_int_callback = properties.ui_property_grid_insert_int_before;
+    properties.ui_property_grid_insert_int_before = nullptr;
+    if (client.insert_int_before(*grid, "Name", "Int", "new", 1) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(76);
+    properties.ui_property_grid_insert_int_before = insert_int_callback;
+
+    auto* const insert_float_callback = properties.ui_property_grid_insert_float_before;
+    properties.ui_property_grid_insert_float_before = nullptr;
+    if (client.insert_float_before(*grid, "Name", "Float", "new", 1.0) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(77);
+    properties.ui_property_grid_insert_float_before = insert_float_callback;
 
     host.abi_version = 0;
     properties_client wrong_version(&host);
