@@ -130,7 +130,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             "DRAG_PANNING",
             "DRAG_ZOOMING",
             "native mouse-wheel",
-            "KiCad-owned preview factory/service",
+            "per-KIFACE preview factory/service",
             "does not close root #3 / consumer #31 preview acceptance",
         ):
             with self.subTest(phrase=phrase):
@@ -147,7 +147,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
 
         for phrase in (
             "b221dae1030be378ecad4850ce568f31275511ba",
-            "native wheel zoom, drag panning/zooming and platform pan gestures",
+            "wheel zoom, drag panning/zooming and platform pan gestures",
             "No preview-context C ABI or runtime implementation is currently delivered",
         ):
             with self.subTest(phrase=phrase):
