@@ -252,20 +252,87 @@ class EditorContext final
     /** @brief Copy all selected identities. A failed read raises instead of returning a partial list. */
     std::vector<SelectionItem> selection() const;
 
-    /** @brief Resolve a UUID on a loaded sheet. Omit sheet_path for the displayed instance. Raises KeyError if absent.
+    /**
+     * @brief Resolve a native document item by its KiCad UUID.
+     *
+     * @param uuid Item KIID in the canonical UUID string form.
+     * @param sheet_path Full schematic sheet-instance path, as returned by
+     * sheet_paths(). Leave empty to resolve in the currently displayed sheet.
+     * PCB items use an empty sheet path.
+     * @return A copied identity containing the UUID, runtime class, root
+     * document UUID and resolved sheet path. It contains no native pointer.
+     * @details A nonempty path can address any resolvable instance in the
+     * currently open schematic. This is a document query only: it does not
+     * navigate Eeschema or change the current selection. Re-resolve the UUID
+     * after document edits rather than treating the snapshot as a live handle.
+     * @throws KeyError If the UUID is not present in the requested scope.
+     * @throws RuntimeError If the document scope, editor context or host query
+     * is invalid or unavailable.
      */
     SelectionItem item(const std::string& uuid, const std::string& sheet_path = "") const;
 
-    /** @brief Read world bounds in IU. Raises KeyError for a missing item and ValueError for missing geometry. */
+    /**
+     * @brief Copy an item's axis-aligned world-space bounding rectangle.
+     *
+     * @param item Copied item identity returned by selection() or item().
+     * @return Bounds in KiCad internal units (IU), with left, top, right and
+     * bottom edges. The values describe the current native item geometry.
+     * @details The returned rectangle is an ordinary value, not a live native
+     * object or a persistent geometry handle.
+     * @throws KeyError If the UUID no longer resolves in the item's document
+     * and sheet scope.
+     * @throws ValueError If the item exists but KiCad has no initialized bounds.
+     * @throws RuntimeError If the editor context or document scope is invalid.
+     */
     Bounds bounds(const SelectionItem& item) const;
 
-    /** @brief Select or deselect an item in the active scope. False means the UUID was absent. */
+    /**
+     * @brief Select or deselect one item in the active editor scope.
+     *
+     * @param item Copied item identity. For Eeschema, its sheet path must be
+     * the currently displayed sheet instance; for PCB, it must identify the
+     * active board and have an empty sheet path.
+     * @param selected True to select the item; false to deselect it.
+     * @return True only when the native selection membership and item's
+     * selected flag both match the requested state. False when the UUID is
+     * absent or KiCad cannot confirm that state.
+     * @details Uses the editor's native selection and GAL presentation flags,
+     * then refreshes the canvas. It never switches to another schematic sheet.
+     * @throws RuntimeError If the document/sheet scope, editor context or
+     * native selection operation is invalid.
+     */
     bool set_selected(const SelectionItem& item, bool selected = true) const;
 
-    /** @brief Clear the current selection on the displayed sheet or board. */
+    /**
+     * @brief Clear the current native selection.
+     *
+     * @details Removes all selected items from the currently displayed
+     * schematic sheet or active PCB board using KiCad's native selection
+     * presentation rules, then refreshes the canvas. This does not navigate
+     * to another sheet or modify the document items.
+     * @throws RuntimeError If the editor context or native selection is unavailable.
+     */
     void clear_selection() const;
 
-    /** @brief Fit 1 to 256 items from one active instance. False means missing or unusable geometry. */
+    /**
+     * @brief Frame one or more items by fitting their combined bounds in the GAL view.
+     *
+     * @param items Between 1 and 256 copied item identities. All items must
+     * belong to the same current document and, in Eeschema, the currently
+     * displayed sheet instance. PCB items must belong to the active board.
+     * @param margin Per-side fraction of each canvas dimension reserved as
+     * empty padding, in [0, 0.5). The default 0.1 reserves 10% on every side.
+     * @return True when KiCad applies the view fit; false when an item is
+     * missing or has no usable bounding rectangle.
+     * @details Fits the union of the unique items' axis-aligned bounds and
+     * refreshes the canvas. This is a view operation only: it does not select
+     * items, change the document, or switch the active schematic sheet. The
+     * view is not changed until every requested item has valid geometry.
+     * @throws ValueError If items is empty, contains more than 256 entries,
+     * or margin is not finite and in [0, 0.5).
+     * @throws RuntimeError If an item belongs to another active scope or the
+     * editor/view operation is unavailable.
+     */
     bool focus(const std::vector<SelectionItem>& items, double margin = 0.1) const;
 
     /** @brief Open or activate the Symbol Editor without loading a symbol. */
@@ -289,16 +356,73 @@ class EditorContext final
     /** @brief Request a positive native scale factor. Native limits still apply. */
     void set_view_scale(double scale) const;
 
-    /** @brief Convert canvas pixels to world IU. Use absolute=False for deltas. */
+    /**
+     * @brief Convert GAL canvas pixel coordinates to KiCad world coordinates.
+     *
+     * @param x X coordinate in GAL canvas screen pixels.
+     * @param y Y coordinate in GAL canvas screen pixels.
+     * @param absolute True to transform a point with the view origin;
+     * false to transform a displacement without applying the origin offset.
+     * @return Pair of world X/Y coordinates in KiCad internal units (IU);
+     * when absolute is false, the result is a world-space delta.
+     * @details Coordinates are relative to the editor's GAL view, not desktop
+     * screen coordinates.
+     * @throws RuntimeError If the current editor view is unavailable or rejects
+     * the conversion.
+     */
     std::pair<double, double> to_world(double x, double y, bool absolute = true) const;
 
-    /** @brief Convert world IU to canvas pixels. Use absolute=False for deltas. */
+    /**
+     * @brief Convert KiCad world coordinates to GAL canvas pixel coordinates.
+     *
+     * @param x World X coordinate in KiCad internal units (IU).
+     * @param y World Y coordinate in KiCad internal units (IU).
+     * @param absolute True to transform a point with the view origin;
+     * false to transform a displacement without applying the origin offset.
+     * @return Pair of X/Y coordinates in GAL canvas screen pixels; when
+     * absolute is false, the result is a screen-space delta.
+     * @details The returned coordinates are relative to the editor's GAL view,
+     * not desktop screen coordinates.
+     * @throws RuntimeError If the current editor view is unavailable or rejects
+     * the conversion.
+     */
     std::pair<double, double> to_screen(double x, double y, bool absolute = true) const;
 
-    /** @brief Fit a world rectangle with a fractional margin in [0, 0.5). */
+    /**
+     * @brief Fit a world-space rectangle in the GAL viewport.
+     *
+     * @param bounds World-space rectangle expressed in KiCad internal units (IU).
+     * It must have finite coordinates and positive width and height.
+     * @param margin Per-side fraction of each canvas dimension reserved as
+     * empty padding, in [0, 0.5). The default 0.1 reserves 10% on every side.
+     * @details Sets the view center and scale, then refreshes the canvas.
+     * KiCad's native minimum/maximum zoom and drawing-boundary clamping still
+     * apply. The operation changes view state only; it does not change selection
+     * or document content.
+     * @throws RuntimeError If the bounds or margin are invalid or the current
+     * editor view is unavailable.
+     */
     void fit_bounds(const Bounds& bounds, double margin = 0.1) const;
 
-    /** @brief Query native geometry in IU. A unique hit does not establish visibility or draw order. */
+    /**
+     * @brief Query geometric item candidates at a GAL world-space point.
+     *
+     * @param x World-space X coordinate in KiCad internal units (IU).
+     * @param y World-space Y coordinate in KiCad internal units (IU).
+     * @param accuracy Non-negative hit-test tolerance in IU around the query
+     * point. The default 0 requests an exact-point geometric hit test.
+     * @return Candidate with count 0 for no hit, count 1 for one distinct
+     * item, or count greater than 1 for an ambiguous overlap. The copied item identity,
+     * view layer and optional bounds are populated only when count is 1.
+     * @details The query uses native geometric hit testing and deduplicates an
+     * item returned on multiple GAL layers. It does not mutate selection or
+     * view state. A unique geometric candidate is not proof that the item is
+     * visible, and the result does not identify the painter-order/topmost item;
+     * callers must not use it as authoritative visible-item picking. Re-query
+     * before acting because the returned identity and bounds are snapshots.
+     * @throws RuntimeError If coordinates/tolerance are invalid or the native
+     * editor/view query is unavailable.
+     */
     Candidate candidate(double x, double y, std::int32_t accuracy = 0) const;
 
     /** @brief List the editor's managed AUI pane windows in native order. */
