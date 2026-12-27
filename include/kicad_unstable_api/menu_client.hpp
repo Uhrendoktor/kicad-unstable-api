@@ -17,7 +17,9 @@
 #include <kicad_unstable_api/typed_handles.hpp>
 
 #include <cstdint>
+#include <cstring>
 #include <optional>
+#include <string_view>
 
 /**
  * @page kua_cpp_menu_client C++ Menu capability client
@@ -42,6 +44,12 @@
  * Operations documented as 1/0/-1 preserve those meanings in
  * `menu_operation_result`; strict 1/-1 operations map every non-1 result
  * to `error`.
+ *
+ * Menu-bar append/insert and submenu append/insert transfer ownership only
+ * after the native operation succeeds. Removal returns an attached menu to
+ * detached caller ownership; replacement also returns the displaced menu's
+ * handle. Item-detail queries copy metadata into caller-owned label/help
+ * buffers and return non-owning string views into those buffers.
  *
  * Label input strings are consumed during the call. Label output uses a
  * caller-owned, non-empty buffer, writes a NUL-terminated UTF-8 string and
@@ -77,6 +85,40 @@ enum class menu_operation_result : std::int32_t
     error = -1,
     not_applied = 0,
     applied = 1
+};
+
+
+/**
+ * @brief Menu-item kind values returned by an item-detail snapshot.
+ *
+ * @details \`separator\` is output-only. Create separators with
+ * append_separator() or insert_separator(), not with append_item() or
+ * insert_item().
+ */
+enum class menu_item_details_kind : std::uint32_t
+{
+    normal = KUA_UI_MENU_NORMAL,
+    check = KUA_UI_MENU_CHECK,
+    radio = KUA_UI_MENU_RADIO,
+    separator = KUA_UI_MENU_SEPARATOR
+};
+
+/**
+ * @brief Non-owning snapshot of one native menu item.
+ *
+ * @details label and help refer to the caller-owned buffers supplied to
+ * menu_client::item_details(). Keep both buffers alive and unchanged while
+ * using these views.
+ */
+struct menu_item_snapshot
+{
+    std::int32_t command_id{};
+    menu_item_details_kind kind{menu_item_details_kind::normal};
+    bool enabled{};
+    bool checked{};
+    bool has_submenu{};
+    std::string_view label{};
+    std::string_view help{};
 };
 
 namespace detail
@@ -238,6 +280,111 @@ class menu_client final
                    : menu_operation_result::error;
     }
 
+
+    /**
+     * @brief Append a detached menu to a native menu bar.
+     *
+     * @param menu_bar Live editor-scoped menu-bar handle.
+     * @param menu Live KUA-owned detached menu handle.
+     * @param title NUL-terminated UTF-8 title consumed during the call.
+     * @return applied on success, not_applied when wxMenuBar::Append()
+     * declines the menu, or error for invalid arguments or host rejection.
+     * @details Ownership transfers from the caller to the menu bar only when
+     * the result is applied. The menu handle remains valid for the attached
+     * menu, but destroy_detached() must not be used on it.
+     * @see KUA_MenusApi::ui_menu_bar_append
+     */
+    [[nodiscard]] menu_operation_result append_menu(menu_bar_handle menu_bar, menu_handle menu,
+                                                    const char* title) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_bar_append || !menu_bar || !menu || !title)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(m_menus->ui_menu_bar_append(menu_bar.value(), menu.value(), title));
+    }
+
+    /**
+     * @brief Insert a detached menu at a zero-based menu-bar index.
+     *
+     * @param menu_bar Live editor-scoped menu-bar handle.
+     * @param index Insertion index in the current menu bar; index equal to
+     * the menu count appends the menu.
+     * @param menu Live KUA-owned detached menu handle.
+     * @param title NUL-terminated UTF-8 title consumed during the call.
+     * @return applied on success, not_applied when wxMenuBar::Insert()
+     * declines the menu, or error for invalid arguments or host rejection.
+     * @details Ownership transfers to the bar only when the result is
+     * applied. The menu remains represented by the same handle.
+     * @see KUA_MenusApi::ui_menu_bar_insert
+     */
+    [[nodiscard]] menu_operation_result insert_menu(menu_bar_handle menu_bar, std::uint32_t index, menu_handle menu,
+                                                    const char* title) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_bar_insert || !menu_bar || !menu || !title)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(
+            m_menus->ui_menu_bar_insert(menu_bar.value(), index, menu.value(), title));
+    }
+
+    /**
+     * @brief Detach the menu at a zero-based menu-bar index.
+     *
+     * @param menu_bar Live editor-scoped menu-bar handle.
+     * @param index Index of the menu to detach.
+     * @return applied when a menu is detached, not_applied when the native
+     * menu bar has no menu at that index, or error for invalid handles or
+     * host rejection.
+     * @details The menu handle previously obtained from menu_bar_menu_at()
+     * remains the handle to use for the now-detached menu. This operation
+     * does not create or return a second handle.
+     * @see KUA_MenusApi::ui_menu_bar_remove
+     */
+    [[nodiscard]] menu_operation_result remove_menu_at(menu_bar_handle menu_bar, std::uint32_t index) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_bar_remove || !menu_bar)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(m_menus->ui_menu_bar_remove(menu_bar.value(), index));
+    }
+
+    /**
+     * @brief Replace one attached menu and receive the displaced menu handle.
+     *
+     * @param menu_bar Live editor-scoped menu-bar handle.
+     * @param index Index of the currently attached menu to replace.
+     * @param menu KUA-owned detached replacement menu.
+     * @param title NUL-terminated UTF-8 replacement title consumed during the call.
+     * @param displaced_menu Required output receiving the detached handle of
+     * the menu displaced by a successful replacement.
+     * @return applied on success, not_applied when the native replacement
+     * does not return the displaced menu, or error for invalid arguments or
+     * host rejection.
+     * @details The replacement transfers to the menu bar only on success.
+     * The displaced menu is returned as a detached KUA-owned menu and can
+     * be reused, attached elsewhere, or passed to destroy_detached().
+     * displaced_menu is left unchanged on failure.
+     * @see KUA_MenusApi::ui_menu_bar_replace
+     */
+    [[nodiscard]] menu_operation_result replace_menu(menu_bar_handle menu_bar, std::uint32_t index, menu_handle menu,
+                                                     const char* title, menu_handle* displaced_menu) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_bar_replace || !menu_bar || !menu || !title || !displaced_menu)
+            return menu_operation_result::error;
+
+        std::uint64_t displaced_token{};
+        const auto result =
+            detail::map_menu_operation_result(m_menus->ui_menu_bar_replace(menu_bar.value(), index, menu.value(),
+                                                                           title, &displaced_token));
+        if (result != menu_operation_result::applied)
+            return result;
+        if (displaced_token == 0)
+            return menu_operation_result::error;
+
+        *displaced_menu = menu_handle(displaced_token);
+        return menu_operation_result::applied;
+    }
+
     /**
      * @brief Create a KUA-owned detached native wxMenu.
      *
@@ -366,6 +513,65 @@ class menu_client final
 
         return detail::map_menu_operation_result(
             m_menus->ui_menu_insert(menu.value(), index, command_id, label, help, static_cast<std::uint32_t>(kind)));
+    }
+
+
+    /**
+     * @brief Append a detached menu as a submenu item.
+     *
+     * @param parent_menu Live KUA menu that receives the submenu.
+     * @param submenu Live KUA-owned detached submenu in the same editor.
+     * @param command_id Unique command ID for the new submenu item in the
+     * parent's child-item hierarchy.
+     * @param label NUL-terminated UTF-8 item label; must not be null.
+     * @param help Optional NUL-terminated UTF-8 help text; may be null.
+     * @return applied on success, not_applied when wxMenu::Append(submenu)
+     * declines the item, or error for invalid handles/arguments or host
+     * rejection.
+     * @details Ownership transfers to parent_menu only when the result is
+     * applied. The attached submenu cannot be passed to destroy_detached().
+     * @see KUA_MenusApi::ui_menu_append_submenu
+     */
+    [[nodiscard]] menu_operation_result append_submenu(menu_handle parent_menu, menu_handle submenu,
+                                                       std::int32_t command_id, const char* label,
+                                                       const char* help = nullptr) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_append_submenu || !parent_menu || !submenu ||
+            parent_menu.value() == submenu.value() || !label)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(
+            m_menus->ui_menu_append_submenu(parent_menu.value(), submenu.value(), command_id, label, help));
+    }
+
+    /**
+     * @brief Insert a detached submenu at a zero-based parent-menu index.
+     *
+     * @param parent_menu Live KUA menu that receives the submenu.
+     * @param index Insertion index in the parent's current item list; index
+     * equal to the item count appends the submenu.
+     * @param submenu Live KUA-owned detached submenu in the same editor.
+     * @param command_id Unique command ID for the new submenu item in the
+     * parent's child-item hierarchy.
+     * @param label NUL-terminated UTF-8 item label; must not be null.
+     * @param help Optional NUL-terminated UTF-8 help text; may be null.
+     * @return applied on success, not_applied when wxMenu::Insert(submenu)
+     * declines the item, or error for invalid handles/arguments or host
+     * rejection.
+     * @details Ownership transfers to parent_menu only when the result is
+     * applied. The attached submenu cannot be passed to destroy_detached().
+     * @see KUA_MenusApi::ui_menu_insert_submenu
+     */
+    [[nodiscard]] menu_operation_result insert_submenu(menu_handle parent_menu, std::uint32_t index,
+                                                       menu_handle submenu, std::int32_t command_id,
+                                                       const char* label, const char* help = nullptr) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_insert_submenu || !parent_menu || !submenu ||
+            parent_menu.value() == submenu.value() || !label)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(
+            m_menus->ui_menu_insert_submenu(parent_menu.value(), index, submenu.value(), command_id, label, help));
     }
 
     /**
@@ -525,6 +731,77 @@ class menu_client final
         return m_menus->ui_menu_get_label(menu.value(), command_id, buffer, capacity) == 1
                    ? menu_operation_result::applied
                    : menu_operation_result::error;
+    }
+
+
+    /**
+     * @brief Copy one menu item's metadata and expose its label/help as views.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param index Zero-based item position in the menu's current item list.
+     * @param label_buffer Caller-owned UTF-8 buffer for the full mnemonic-free
+     * item label; it must be non-null and have nonzero capacity.
+     * @param label_capacity Label buffer size in bytes, including the NUL.
+     * The capacity must fit the complete label; this operation does not
+     * truncate.
+     * @param help_buffer Caller-owned UTF-8 buffer for the complete help text;
+     * it must be non-null and have nonzero capacity.
+     * @param help_capacity Help buffer size in bytes, including the NUL. The
+     * capacity must fit the complete help text; this operation does not
+     * truncate.
+     * @return A populated snapshot on success, or std::nullopt when the
+     * callback, handle, index, buffers or host result are invalid.
+     * @details The snapshot's label and help are std::string_view objects
+     * referring to the supplied buffers. Keep those buffers alive and
+     * unchanged while using the snapshot. The host writes all outputs only
+     * after validating both buffers and every output range; insufficient
+     * capacity fails without modifying any output.
+     * @see KUA_MenusApi::ui_menu_get_item_details
+     */
+    [[nodiscard]] std::optional<menu_item_snapshot> item_details(menu_handle menu, std::uint32_t index,
+                                                                 char* label_buffer, std::uint32_t label_capacity,
+                                                                 char* help_buffer, std::uint32_t help_capacity) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_get_item_details || !menu || !label_buffer || label_capacity == 0 ||
+            !help_buffer || help_capacity == 0)
+            return std::nullopt;
+
+        std::int32_t command_id{};
+        std::uint32_t kind{};
+        std::int32_t enabled{};
+        std::int32_t checked{};
+        std::int32_t has_submenu{};
+        if (m_menus->ui_menu_get_item_details(menu.value(), index, &command_id, &kind, &enabled, &checked, &has_submenu,
+                                              label_buffer, label_capacity, help_buffer, help_capacity) != 1)
+            return std::nullopt;
+
+        if ((enabled != 0 && enabled != 1) || (checked != 0 && checked != 1) ||
+            (has_submenu != 0 && has_submenu != 1))
+            return std::nullopt;
+
+        switch (kind) {
+        case KUA_UI_MENU_NORMAL:
+        case KUA_UI_MENU_CHECK:
+        case KUA_UI_MENU_RADIO:
+        case KUA_UI_MENU_SEPARATOR:
+            break;
+        default:
+            return std::nullopt;
+        }
+
+        const auto* label_end = static_cast<const char*>(std::memchr(label_buffer, '\0', label_capacity));
+        const auto* help_end = static_cast<const char*>(std::memchr(help_buffer, '\0', help_capacity));
+        if (!label_end || !help_end)
+            return std::nullopt;
+
+        return menu_item_snapshot{
+            command_id,
+            static_cast<menu_item_details_kind>(kind),
+            enabled == 1,
+            checked == 1,
+            has_submenu == 1,
+            std::string_view(label_buffer, static_cast<std::size_t>(label_end - label_buffer)),
+            std::string_view(help_buffer, static_cast<std::size_t>(help_end - help_buffer))};
     }
 
     /**
