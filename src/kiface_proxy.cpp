@@ -36,6 +36,7 @@
 #include "selection_observer_api.h"
 #include "ui_handle_registry.h"
 #include "output_range_overlap.h"
+#include "native_preview_bridge.h"
 
 #include <kiway.h>
 #include <kiway_player.h>
@@ -62,7 +63,6 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/propgrid/advprops.h>
 #include <widgets/properties_panel.h>
-#include <widgets/footprint_preview_widget.h>
 #include <class_draw_panel_gal.h>
 #include <board.h>
 #include <lib_id.h>
@@ -139,8 +139,8 @@ std::unordered_map<void*, EditorFrameState> g_editor_frames;
 struct PreviewEntry
 {
     KUA_PreviewKind kind{KUA_PREVIEW_SYMBOL};
-    FOOTPRINT_PREVIEW_PANEL_BASE* footprint_panel{};
-    EDA_DRAW_PANEL_GAL* canvas{};
+    const KUA_NativePreviewBridgeV1* bridge{};
+    void* state{};
     wxWindow* window{};
     void* frame{};
     uint64_t window_handle{};
@@ -1052,13 +1052,57 @@ bool valid_preview_path(const char* value)
 PreviewEntry* find_preview(uint64_t preview_handle, KUA_PreviewKind expected_kind)
 {
     const auto it = g_previews.find(preview_handle);
-    if (it == g_previews.end() || it->second.kind != expected_kind || !it->second.window ||
-        it->second.window->IsBeingDeleted())
+    if (it == g_previews.end() || it->second.kind != expected_kind || !it->second.bridge ||
+        !it->second.state || !it->second.window || it->second.window->IsBeingDeleted())
         return nullptr;
+
     UiHandleEntry* window_entry = find_ui_handle(it->second.window_handle, UiHandleKind::Window);
     if (!window_entry || window_entry->pointer != it->second.window || window_entry->frame != it->second.frame)
         return nullptr;
+
     return &it->second;
+}
+
+const KUA_NativePreviewBridgeV1* native_preview_bridge_for(KIWAY* kiway, KUA_PreviewKind kind)
+{
+    if (!kiway)
+        return nullptr;
+
+    const KIWAY::FACE_T face =
+            (kind == KUA_PREVIEW_SYMBOL || kind == KUA_PREVIEW_SCHEMATIC) ? KIWAY::FACE_SCH : KIWAY::FACE_PCB;
+    KIFACE* kiface = kiway->KiFACE(face, true);
+
+    if (!kiface)
+        return nullptr;
+
+    auto* bridge = static_cast<const KUA_NativePreviewBridgeV1*>(
+            kiface->IfaceOrAddress(KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID));
+
+    if (!bridge || bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
+        bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) || !bridge->create ||
+        !bridge->fit || !bridge->refresh || !bridge->get_viewport || !bridge->set_viewport || !bridge->destroy)
+        return nullptr;
+
+    const uint32_t expected_editor =
+            (face == KIWAY::FACE_SCH) ? KUA_EDITOR_SCHEMATIC : KUA_EDITOR_PCB;
+
+    if (bridge->editor_kind != expected_editor ||
+        (bridge->supported_kinds & KUA_NATIVE_PREVIEW_KIND_BIT(kind)) == 0)
+        return nullptr;
+
+    switch (kind)
+    {
+    case KUA_PREVIEW_SYMBOL:
+        return bridge->load_symbol ? bridge : nullptr;
+    case KUA_PREVIEW_SCHEMATIC:
+        return bridge->load_schematic ? bridge : nullptr;
+    case KUA_PREVIEW_FOOTPRINT:
+        return bridge->load_footprint ? bridge : nullptr;
+    case KUA_PREVIEW_PCB_LAYOUT:
+        return bridge->load_pcb_layout ? bridge : nullptr;
+    default:
+        return nullptr;
+    }
 }
 
 int32_t ui_preview_create(uint64_t editor_frame_handle, uint64_t parent_handle, uint32_t preview_kind,
@@ -1067,66 +1111,97 @@ int32_t ui_preview_create(uint64_t editor_frame_handle, uint64_t parent_handle, 
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
+
     if (!preview_handle_out || !child_window_handle_out ||
         kua::proxy_internal::detail::output_ranges_overlap(preview_handle_out, sizeof(*preview_handle_out),
                                                            child_window_handle_out, sizeof(*child_window_handle_out)))
         return -1;
+
     if (options && (options->struct_size != sizeof(KUA_PreviewOptions) || options->flags != 0))
         return -1;
+
     if (preview_kind < KUA_PREVIEW_SYMBOL || preview_kind > KUA_PREVIEW_PCB_LAYOUT)
         return -1;
-    // The exported KiCad factory currently covers PCB footprints only.
-    // Other kinds return unsupported until their native KIFACE factories exist.
-    if (preview_kind != KUA_PREVIEW_FOOTPRINT)
-        return 0;
 
     kua::proxy_internal::EditorFrameAccess access{};
     if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame ||
         !access.kiway)
         return -1;
+
     UiHandleEntry* parent_entry = find_ui_handle(parent_handle, UiHandleKind::Window);
     auto* parent = parent_entry ? static_cast<wxWindow*>(parent_entry->pointer) : nullptr;
     auto* editor_frame = static_cast<wxWindow*>(access.frame);
+
     if (!parent || parent->IsBeingDeleted() || parent_entry->frame != access.frame ||
         !window_belongs_to_editor(parent, editor_frame))
         return -1;
 
-    try {
-        FOOTPRINT_PREVIEW_PANEL_BASE* panel = FOOTPRINT_PREVIEW_PANEL_BASE::Create(parent, *access.kiway);
-        if (!panel)
-            return -1;
-        EDA_DRAW_PANEL_GAL* canvas = panel->GetCanvas();
-        wxWindow* window = canvas ? static_cast<wxWindow*>(canvas) : nullptr;
-        if (!window || window->GetParent() != parent) {
-            if (window)
+    try
+    {
+        const auto kind = static_cast<KUA_PreviewKind>(preview_kind);
+        const KUA_NativePreviewBridgeV1* bridge = native_preview_bridge_for(access.kiway, kind);
+
+        // A missing bridge is a valid unsupported result for prebuilt KiCad modules
+        // or a source build that was not configured with the KUA CMake overlay.
+        if (!bridge)
+            return 0;
+
+        void* native_state = nullptr;
+        void* native_window_pointer = nullptr;
+        const int32_t created = bridge->create(access.kiway, parent, preview_kind, options,
+                                               &native_state, &native_window_pointer);
+
+        if (created <= 0)
+            return created;
+
+        auto* window = static_cast<wxWindow*>(native_window_pointer);
+
+        if (!native_state || !window || window->IsBeingDeleted() || window->GetParent() != parent)
+        {
+            if (native_state)
+                bridge->destroy(native_state);
+            else if (window && !window->IsBeingDeleted())
                 window->Destroy();
+
             return -1;
         }
 
         const uint64_t window_handle = register_ui_window(window, access.frame);
         const uint64_t preview_handle = allocate_ui_token();
-        if (!window_handle || !preview_handle) {
-            window->Destroy();
+
+        if (!window_handle || !preview_handle)
+        {
+            forget_ui_window_tree(window);
+            bridge->destroy(native_state);
             return -1;
         }
 
-        try {
+        try
+        {
             const auto [it, inserted] =
-                g_previews.emplace(preview_handle,
-                                   PreviewEntry{static_cast<KUA_PreviewKind>(KUA_PREVIEW_FOOTPRINT), panel, canvas,
-                                                window, access.frame, window_handle});
-            if (!inserted) {
-                window->Destroy();
+                    g_previews.emplace(preview_handle,
+                                       PreviewEntry{kind, bridge, native_state, window, access.frame, window_handle});
+
+            if (!inserted)
+            {
+                forget_ui_window_tree(window);
+                bridge->destroy(native_state);
                 return -1;
             }
+
             *preview_handle_out = it->first;
             *child_window_handle_out = window_handle;
             return 1;
-        } catch (...) {
-            window->Destroy();
+        }
+        catch (...)
+        {
+            forget_ui_window_tree(window);
+            bridge->destroy(native_state);
             return -1;
         }
-    } catch (...) {
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1136,43 +1211,65 @@ int32_t ui_preview_load_symbol(uint64_t preview_handle, const char* library_nick
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    if (!preview_handle || !valid_preview_identifier(library_nickname) || !valid_preview_identifier(symbol_name) ||
-        unit < 1 || (body_style != KUA_PREVIEW_SYMBOL_BODY_NORMAL &&
-                     body_style != KUA_PREVIEW_SYMBOL_BODY_DEMORGAN))
+
+    if (!valid_preview_identifier(library_nickname) || !valid_preview_identifier(symbol_name) || unit < 1 ||
+        (body_style != KUA_PREVIEW_SYMBOL_BODY_NORMAL && body_style != KUA_PREVIEW_SYMBOL_BODY_DEMORGAN))
         return -1;
-    // Symbol previews remain unsupported until Eeschema exports a native widget factory.
-    return -1;
+
+    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_SYMBOL);
+    if (!entry || !entry->bridge->load_symbol)
+        return -1;
+
+    try
+    {
+        return entry->bridge->load_symbol(entry->state, library_nickname, symbol_name, unit, body_style);
+    }
+    catch (...)
+    {
+        return -1;
+    }
 }
 
 int32_t ui_preview_load_schematic(uint64_t preview_handle, const char* project_path, const char* schematic_path)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    if (!preview_handle || !valid_preview_path(project_path) || !valid_preview_path(schematic_path))
+
+    if (!valid_preview_path(project_path) || !valid_preview_path(schematic_path))
         return -1;
-    // Schematic previews remain unsupported until Eeschema exports a native widget factory.
-    return -1;
+
+    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_SCHEMATIC);
+    if (!entry || !entry->bridge->load_schematic)
+        return -1;
+
+    try
+    {
+        return entry->bridge->load_schematic(entry->state, project_path, schematic_path);
+    }
+    catch (...)
+    {
+        return -1;
+    }
 }
 
 int32_t ui_preview_load_footprint(uint64_t preview_handle, const char* library_nickname, const char* footprint_name)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    if (!preview_handle || !valid_preview_identifier(library_nickname) || !valid_preview_identifier(footprint_name))
+
+    if (!valid_preview_identifier(library_nickname) || !valid_preview_identifier(footprint_name))
         return -1;
+
     PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_FOOTPRINT);
-    if (!entry || !entry->footprint_panel)
+    if (!entry || !entry->bridge->load_footprint)
         return -1;
-    try {
-        const wxString library = wxString::FromUTF8(library_nickname);
-        const wxString footprint = wxString::FromUTF8(footprint_name);
-        if (library.IsEmpty() || footprint.IsEmpty())
-            return -1;
-        const LIB_ID id(library, footprint);
-        if (!id.IsValid())
-            return -1;
-        return entry->footprint_panel->DisplayFootprint(id) ? 1 : 0;
-    } catch (...) {
+
+    try
+    {
+        return entry->bridge->load_footprint(entry->state, library_nickname, footprint_name);
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1181,31 +1278,39 @@ int32_t ui_preview_load_pcb_layout(uint64_t preview_handle, const char* project_
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    if (!preview_handle || !valid_preview_path(project_path) || !valid_preview_path(board_path))
+
+    if (!valid_preview_path(project_path) || !valid_preview_path(board_path))
         return -1;
-    // Complete PCB-layout previews remain unsupported until PCBNew exports a private board snapshot factory.
-    return -1;
+
+    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_PCB_LAYOUT);
+    if (!entry || !entry->bridge->load_pcb_layout)
+        return -1;
+
+    try
+    {
+        return entry->bridge->load_pcb_layout(entry->state, project_path, board_path);
+    }
+    catch (...)
+    {
+        return -1;
+    }
 }
 
 int32_t ui_preview_fit(uint64_t preview_handle)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_FOOTPRINT);
-    if (!entry || !entry->footprint_panel || !entry->canvas || !entry->footprint_panel->GetBoard())
+
+    const auto it = g_previews.find(preview_handle);
+    if (it == g_previews.end() || !find_preview(preview_handle, it->second.kind))
         return -1;
-    try {
-        const BOX2I bounds = entry->footprint_panel->GetBoard()->GetBoundingBox();
-        if (bounds.GetSize().x <= 0 || bounds.GetSize().y <= 0)
-            return 0;
-        KIGFX::VIEW* view = entry->canvas->GetView();
-        if (!view)
-            return -1;
-        view->SetViewport(BOX2D(bounds.GetOrigin(), bounds.GetSize()));
-        view->SetScale(view->GetScale() * 0.7);
-        entry->footprint_panel->RefreshAll();
-        return 1;
-    } catch (...) {
+
+    try
+    {
+        return it->second.bridge->fit(it->second.state);
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1214,13 +1319,17 @@ int32_t ui_preview_refresh(uint64_t preview_handle)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_FOOTPRINT);
-    if (!entry || !entry->footprint_panel)
+
+    const auto it = g_previews.find(preview_handle);
+    if (it == g_previews.end() || !find_preview(preview_handle, it->second.kind))
         return -1;
-    try {
-        entry->footprint_panel->RefreshAll();
-        return 1;
-    } catch (...) {
+
+    try
+    {
+        return it->second.bridge->refresh(it->second.state);
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1229,21 +1338,20 @@ int32_t ui_preview_get_viewport(uint64_t preview_handle, KUA_PreviewViewport* vi
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
+
     if (!viewport || viewport->struct_size != sizeof(KUA_PreviewViewport))
         return -1;
-    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_FOOTPRINT);
-    if (!entry || !entry->canvas || !entry->canvas->GetView())
+
+    const auto it = g_previews.find(preview_handle);
+    if (it == g_previews.end() || !find_preview(preview_handle, it->second.kind))
         return -1;
-    try {
-        const VECTOR2D& center = entry->canvas->GetView()->GetCenter();
-        KUA_PreviewViewport snapshot{};
-        snapshot.struct_size = sizeof(snapshot);
-        snapshot.center_x_iu = center.x;
-        snapshot.center_y_iu = center.y;
-        snapshot.scale = entry->canvas->GetView()->GetScale();
-        *viewport = snapshot;
-        return 1;
-    } catch (...) {
+
+    try
+    {
+        return it->second.bridge->get_viewport(it->second.state, viewport);
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1252,19 +1360,22 @@ int32_t ui_preview_set_viewport(uint64_t preview_handle, const KUA_PreviewViewpo
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
-    if (!viewport || viewport->struct_size != sizeof(KUA_PreviewViewport) || !std::isfinite(viewport->center_x_iu) ||
-        !std::isfinite(viewport->center_y_iu) || !std::isfinite(viewport->scale) || viewport->scale <= 0.0)
+
+    if (!viewport || viewport->struct_size != sizeof(KUA_PreviewViewport) ||
+        !std::isfinite(viewport->center_x_iu) || !std::isfinite(viewport->center_y_iu) ||
+        !std::isfinite(viewport->scale) || viewport->scale <= 0.0)
         return -1;
-    PreviewEntry* entry = find_preview(preview_handle, KUA_PREVIEW_FOOTPRINT);
-    if (!entry || !entry->footprint_panel || !entry->canvas || !entry->canvas->GetView())
+
+    const auto it = g_previews.find(preview_handle);
+    if (it == g_previews.end() || !find_preview(preview_handle, it->second.kind))
         return -1;
-    try {
-        KIGFX::VIEW* view = entry->canvas->GetView();
-        view->SetCenter(VECTOR2D(viewport->center_x_iu, viewport->center_y_iu));
-        view->SetScale(viewport->scale);
-        entry->footprint_panel->RefreshAll();
-        return 1;
-    } catch (...) {
+
+    try
+    {
+        return it->second.bridge->set_viewport(it->second.state, viewport);
+    }
+    catch (...)
+    {
         return -1;
     }
 }
@@ -1273,15 +1384,19 @@ int32_t ui_preview_destroy(uint64_t preview_handle)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
+
     const auto it = g_previews.find(preview_handle);
     if (!preview_handle || it == g_previews.end())
         return -1;
-    wxWindow* window = it->second.window;
+
+    const PreviewEntry entry = it->second;
     g_previews.erase(it);
-    if (!window || window->IsBeingDeleted())
+
+    if (!entry.window || entry.window->IsBeingDeleted() || !entry.bridge || !entry.bridge->destroy)
         return -1;
-    forget_ui_window_tree(window);
-    return window->Destroy() ? 1 : -1;
+
+    forget_ui_window_tree(entry.window);
+    return entry.bridge->destroy(entry.state);
 }
 
 uint64_t ui_window_create(uint64_t parent_handle, uint32_t kind, int32_t id, const char* text, int32_t style)
