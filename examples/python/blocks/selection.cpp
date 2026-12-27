@@ -4,11 +4,16 @@
  *
  * @code
  * include(path/to/cmake/KuaPythonExtensions.cmake)
- * kua_add_python_extension(kua_block_selection ENTRY blocks.py BINDINGS selection.cpp)
+ * kua_add_python_extension(kua_block_selection ENTRY blocks/blocks.py
+ *     BINDINGS blocks/selection.cpp PLUGIN_PROJECT blocks/pyproject.toml)
  * @endcode
  *
- * The build helper supplies both module entry points, the manifest identity
- * and the private Python archive. Run the package installer on the staged
+ * The plugin's PEP 621 project declares its dependencies and the adjacent
+ * uv.lock pins their resolved versions. [tool.kua] declares the SDK API version
+ * and entry module. KUA packages universal pure-Python wheels in this plugin's
+ * private archive and checks the embedded metadata before Python activation.
+ * The build helper supplies both module entry points and the native manifest.
+ * Run the package installer on the staged
  * plugins/kua_block_selection/kua-plugin.toml. The native binding owns the
  * pane, receives copied values and uses the caller's interpreter-local host.
  * See blocks.py for the corresponding Python hooks.

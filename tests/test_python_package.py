@@ -11,8 +11,15 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+try:
+    import _xxsubinterpreters as subinterpreters
+except ImportError:  # pragma: no cover - guarded for non-CPython test hosts
+    subinterpreters = None
+
 _builder = runpy.run_path(str(Path(__file__).parents[1] / "cmake" / "package_python.py"))
-UV_VERSION, package = _builder["UV_VERSION"], _builder["package"]
+UV_VERSION = _builder["UV_VERSION"]
+package = _builder["package"]
+validate_plugin_project = _builder["validate_plugin_project"]
 
 
 class PythonPackageTests(unittest.TestCase):
@@ -23,6 +30,110 @@ class PythonPackageTests(unittest.TestCase):
         self.entry = self.root / "blocks.py"
         self.entry.write_text("import catalog\n", encoding="utf-8")
         self.output = self.root / "extension.python.zip"
+
+    def test_kua_project_metadata_is_additive_and_validated(self):
+        project = self.root / "pyproject.toml"
+        (self.root / "uv.lock").write_text("version = 1\nrevision = 5\n", encoding="utf-8")
+        project.write_text(
+            '[project]\nname = "blocks-plugin"\nversion = "1.2.3"\nrequires-python = ">=3.12"\n'
+            '[project.optional-dependencies]\nui = ["example-ui>=1"]\n'
+            '[tool.kua]\napi-version = 1\npython-entry = "blocks"\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            validate_plugin_project(project, "blocks", ["ui"]),
+            {
+                "name": "blocks-plugin",
+                "version": "1.2.3",
+                "python_entry": "blocks",
+                "requires_python": ">=3.12",
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "python-entry"):
+            validate_plugin_project(project, "other_entry", ["ui"])
+        with self.assertRaisesRegex(ValueError, "Unknown plugin dependency extras"):
+            validate_plugin_project(project, "blocks", ["missing"])
+
+        project.write_text(
+            '[project]\nname = "blocks-plugin"\nversion = "1.2.3"\nrequires-python = ">=3.12"\n'
+            '[tool.kua]\napi-version = 2\npython-entry = "blocks"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Unsupported KUA Python API version"):
+            validate_plugin_project(project, "blocks", [])
+
+        project.write_text(
+            '[project]\nname = "blocks-plugin"\nversion = "1.2.3"\nrequires-python = ">=3.12"\n'
+            '[tool.kua]\napi-version = 1\npython-entry = "blocks"\nunknown = true\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Unsupported \\[tool.kua\\] keys"):
+            validate_plugin_project(project, "blocks", [])
+
+    @unittest.skipUnless(subinterpreters is not None, "requires CPython subinterpreters")
+    def test_plugin_archives_isolate_conflicting_pure_python_versions(self):
+        entry = self.root / "blocks.py"
+        entry.write_text("import dependency_probe\nVERSION = dependency_probe.VERSION\n", encoding="utf-8")
+        archives = []
+        for version in ("1.0.0", "2.0.0"):
+            package_root = self.root / f"plugin-{version}"
+            dependency = package_root / "dependency_probe"
+            dependency.mkdir(parents=True)
+            (dependency / "__init__.py").write_text(f"VERSION = {version!r}\n", encoding="utf-8")
+            output = self.root / f"plugin-{version}.python.zip"
+            package(output, [entry, dependency], entry="blocks")
+            archives.append((output, version))
+
+        first = subinterpreters.create()
+        second = subinterpreters.create()
+        try:
+            for interpreter, (archive, version) in zip((first, second), archives):
+                code = (
+                    "import sys; "
+                    f"sys.path.insert(0, {str(archive)!r}); "
+                    "import json, zipfile; "
+                    "metadata = json.loads(zipfile.ZipFile(sys.path[0]).read('__kua__/plugin.json')); "
+                    f"assert metadata['format_version'] == 1 and metadata['api_version'] == 1; "
+                    f"assert metadata['python_entry'] == 'blocks'; "
+                    "import blocks; "
+                    f"assert blocks.VERSION == {version!r}, blocks.VERSION"
+                )
+                subinterpreters.run_string(interpreter, code)
+            for interpreter, (archive, version) in zip((second, first), reversed(archives)):
+                code = (
+                    "import sys; "
+                    f"sys.path.insert(0, {str(archive)!r}); "
+                    "import blocks; "
+                    f"assert blocks.VERSION == {version!r}, blocks.VERSION"
+                )
+                subinterpreters.run_string(interpreter, code)
+        finally:
+            subinterpreters.destroy(first)
+            subinterpreters.destroy(second)
+
+    def test_platform_specific_wheels_are_rejected_even_when_marked_purelib(self):
+        validate = _builder["validate_pure_python_wheels"]
+        target = self.root / "packages"
+        info = target / "example-1.0.dist-info"
+        info.mkdir(parents=True)
+        (info / "WHEEL").write_text(
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: cp312-cp312-win_amd64\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Platform-specific wheel"):
+            validate(target)
+
+    def test_reserved_metadata_namespace_and_native_files_cannot_be_packaged(self):
+        reserved = self.root / "__kua__"
+        reserved.mkdir()
+        (reserved / "__init__.py").write_text("", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            package(self.output, [self.entry, reserved], entry="blocks")
+
+        native = self.root / "native_probe.so"
+        native.write_bytes(b"not a loadable module")
+        with self.assertRaisesRegex(ValueError, "Unsupported native dependency"):
+            package(self.output, [self.entry, native], entry="blocks")
 
     def test_reproducible_package_preserves_last_good_archive(self):
         catalog = self.root / "catalog"
@@ -75,13 +186,16 @@ class PythonPackageTests(unittest.TestCase):
         project = self.root / "pyproject.toml"
         wheel = self.root / "catalog-1.0-py3-none-any.whl"
         project.write_text(
-            '[project]\nname = "app"\nversion = "1"\nrequires-python = ">=3.10"\n'
+            '[project]\nname = "app"\nversion = "1"\nrequires-python = ">=3.12"\n'
             '[project.optional-dependencies]\nblocks = ["catalog==1.0"]\n'
+            '[tool.kua]\napi-version = 1\npython-entry = "blocks"\n'
             f'[tool.uv.sources]\ncatalog = {{path = "{wheel.name}"}}\n'
         )
-        for pure in ("true", "false"):
+        for pure, native_member in (("true", False), ("false", False), ("true", True)):
             with ZipFile(wheel, "w") as archive:
                 archive.writestr("catalog/__init__.py", "value = 7")
+                if native_member:
+                    archive.writestr("catalog/_native_probe.so", b"not a loadable module")
                 archive.writestr("catalog-1.0.dist-info/METADATA",
                                  "Metadata-Version: 2.1\nName: catalog\nVersion: 1.0\n")
                 archive.writestr("catalog-1.0.dist-info/WHEEL",
@@ -91,9 +205,12 @@ class PythonPackageTests(unittest.TestCase):
             subprocess.run([uv, "lock", "--python", sys.executable], cwd=self.root, check=True)
             if pure == "false":
                 with self.assertRaisesRegex(ValueError, "Native wheel"):
-                    package(self.output, [self.entry], project, ["blocks"])
+                    package(self.output, [self.entry], plugin_project=project, plugin_extras=["blocks"], entry="blocks")
+            elif native_member:
+                with self.assertRaisesRegex(ValueError, "Unsupported native dependency"):
+                    package(self.output, [self.entry], plugin_project=project, plugin_extras=["blocks"], entry="blocks")
             else:
-                package(self.output, [self.entry], project, ["blocks"])
+                package(self.output, [self.entry], plugin_project=project, plugin_extras=["blocks"], entry="blocks")
         subprocess.run(
             [sys.executable, "-I", "-S", "-c",
              "import sys;sys.path.insert(0,sys.argv[1]);import blocks;assert blocks.catalog.value==7",

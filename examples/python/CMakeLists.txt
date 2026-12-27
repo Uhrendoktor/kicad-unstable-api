@@ -24,7 +24,8 @@ kua_add_python_extension(kua_schematic_sheet_paths_python
 kua_add_python_extension(kua_block_selection
     MANIFEST blocks/kua-plugin.toml
     BINDINGS blocks/selection.cpp
-    ENTRY blocks/blocks.py)
+    ENTRY blocks/blocks.py
+    PLUGIN_PROJECT blocks/pyproject.toml)
 
 add_custom_target(kua_python_examples
     DEPENDS kua_action_inventory_python kua_schematic_sheet_paths_python kua_block_selection)

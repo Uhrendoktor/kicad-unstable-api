@@ -400,9 +400,39 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
             else
                 sdk.attr("host") = py::none();
 
+            // The import archive contains only this plugin's locked pure-Python
+            // dependencies and package files. sys.path is interpreter-local, so
+            // conflicting pure-Python dependency versions do not cross plugins.
+            // No native extension wheel is installed into the archive: native
+            // modules share process-global state and require a separate policy.
             auto archive = module_directory / (python_module + ".python.zip");
-            const auto search_path = std::filesystem::is_regular_file(archive) ? archive : module_directory;
+            const bool has_archive = std::filesystem::is_regular_file(archive);
+            const auto search_path = has_archive ? archive : module_directory;
             py::module_::import("sys").attr("path").attr("insert")(0, search_path.u8string());
+
+            std::string archived_python_entry;
+            if (has_archive) {
+                // Validate the build-time package contract in this plugin's own
+                // interpreter before importing or activating its Python entry.
+                const py::object zip =
+                    py::module_::import("zipfile").attr("ZipFile")(archive.u8string());
+                const auto metadata_json = zip.attr("read")("__kua__/plugin.json").cast<std::string>();
+                zip.attr("close")();
+                const py::object metadata = py::module_::import("json").attr("loads")(metadata_json);
+                const auto format_version = metadata.attr("get")("format_version").cast<std::uint32_t>();
+                const auto package_api_version = metadata.attr("get")("api_version").cast<std::uint32_t>();
+                const auto runtime_api_version =
+                    py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
+                if (format_version != 1)
+                    throw std::runtime_error("Unsupported KUA Python archive format version.");
+                if (package_api_version != runtime_api_version)
+                    throw std::runtime_error("KUA Python SDK API version mismatch: plugin requires " +
+                                             std::to_string(package_api_version) + ", host provides " +
+                                             std::to_string(runtime_api_version) + ".");
+                archived_python_entry = metadata.attr("get")("python_entry").cast<std::string>();
+                if (!valid_python_identifier(archived_python_entry))
+                    throw std::runtime_error("KUA Python archive contains an invalid entry module name.");
+            }
 
             const py::object module =
                 import_native_extension(python_module, std::filesystem::canonical(native_module_path));
@@ -423,6 +453,8 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 auto entry = module.attr("_kua_entry").cast<std::string>();
                 if (!valid_python_identifier(entry))
                     throw std::runtime_error("Invalid Python entry module: " + entry);
+                if (entry != archived_python_entry)
+                    throw std::runtime_error("Python entry module does not match the packaged [tool.kua] metadata.");
                 auto plugin = py::module_::import(entry.c_str());
                 module.attr("plugin") = plugin;
                 if (py::hasattr(plugin, "initialize"))

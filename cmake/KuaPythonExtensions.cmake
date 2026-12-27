@@ -32,7 +32,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/KuaPythonRuntime.cmake")
 
 # Build a single dual-entry-point library and its private Python import archive.
 function(kua_add_python_extension target)
-    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS;PYPROJECT;WORKER" "SOURCES;PACKAGES;EXTRAS")
+    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS;PYPROJECT;PLUGIN_PROJECT;WORKER"
+        "SOURCES;PACKAGES;EXTRAS;PLUGIN_EXTRAS")
     if(PY_UNPARSED_ARGUMENTS OR PY_KEYWORDS_MISSING_VALUES OR NOT PY_ENTRY OR
        NOT target MATCHES "^[a-zA-Z_][a-zA-Z0-9_]*$")
         message(FATAL_ERROR "kua_add_python_extension requires a Python identifier and ENTRY file/package")
@@ -109,6 +110,22 @@ function(kua_add_python_extension target)
     foreach(extra IN LISTS PY_EXTRAS)
         list(APPEND dependencies --extra "${extra}")
     endforeach()
+    if(PY_PLUGIN_PROJECT)
+        get_filename_component(plugin_project_file "${PY_PLUGIN_PROJECT}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        get_filename_component(plugin_project_root "${plugin_project_file}" DIRECTORY)
+        if(NOT EXISTS "${plugin_project_file}" OR NOT EXISTS "${plugin_project_root}/uv.lock")
+            message(FATAL_ERROR "PLUGIN_PROJECT requires pyproject.toml and an adjacent uv.lock")
+        endif()
+        list(APPEND files "${plugin_project_file}" "${plugin_project_root}/uv.lock")
+        list(APPEND dependencies --plugin-project "${plugin_project_file}")
+    elseif(PY_PLUGIN_EXTRAS)
+        message(FATAL_ERROR "PLUGIN_EXTRAS requires PLUGIN_PROJECT")
+    endif()
+    foreach(extra IN LISTS PY_PLUGIN_EXTRAS)
+        list(APPEND dependencies --plugin-extra "${extra}")
+    endforeach()
+    # The archive embeds a small metadata record checked before the Python entry is activated.
+    list(APPEND dependencies --entry "${entry}")
     set(archive "${output}/${target}.python.zip")
     add_custom_command(OUTPUT "${archive}"
         COMMAND Python3::Interpreter "${helper}/package_python.py" "${archive}" ${sources} ${dependencies}

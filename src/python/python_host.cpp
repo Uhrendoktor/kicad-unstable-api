@@ -13,7 +13,9 @@
  * their drawing frame when Eeschema opens a window-only Symbol Editor.
  * Reset revokes callbacks and clears the active context. Python shutdown runs
  * before native shutdown. Pure Python packages come from the private archive.
- * Native wheels are not included. Native dependencies share the process.
+ * Its __kua__/plugin.json metadata is checked against the host's Python SDK API
+ * version and compiled ENTRY before initialize() is invoked. Native wheels are
+ * not included; native dependencies share process-global state.
  */
 #include "plugin_runtime.hpp"
 #include "python_bridge.hpp"

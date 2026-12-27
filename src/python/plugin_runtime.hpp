@@ -33,6 +33,52 @@
  * isolated interpreter lifecycle, exception containment and concurrent
  * native calls. It does not prove arbitrary third-party extension safety,
  * Python package dependency installation or KUA live-editor lifecycle wiring.
+ *
+ * @page kua_python_plugin_dependency_contract Per-plugin Python dependency contract
+ * @brief Build a locked, isolated import archive for one mixed C++/Python plugin.
+ *
+ * A plugin's `pyproject.toml` uses ordinary PEP 621 `[project]` metadata:
+ * `name`, `version`, `requires-python`, `dependencies`, and optional
+ * dependency groups. KUA adds only two fields in `[tool.kua]`:
+ *
+ * - `api-version = 1` identifies the KUA Python SDK surface required by the
+ *   plugin. It is separate from the native KUA ABI version and the native
+ *   extension's existing `kua-version` manifest field.
+ * - `python-entry = "module_name"` identifies the importable Python entry
+ *   module and must match the entry compiled into the native extension.
+ *
+ * The adjacent `uv.lock` is the authoritative dependency graph. KUA pins
+ * `uv==0.13.15`, exports the lock for the exact build interpreter and
+ * requested optional groups, then installs only hash-verified binary wheels.
+ * The resulting deterministic ZIP contains the plugin's pure-Python
+ * dependencies, Python package and a reserved `__kua__/plugin.json` record.
+ * The host checks that record's format/API version and Python entry module
+ * before calling the plugin's initialize() hook. The archive is built in a
+ * temporary directory and atomically replaces the previous archive only after
+ * validation succeeds.
+ *
+ * The archive is inserted into the owning plugin's subinterpreter `sys.path`,
+ * not into process-global import paths. Two plugins may therefore use
+ * different versions of the same pure-Python package.
+ *
+ * **Native dependency policy:** KUA currently accepts only universal
+ * `py3-none-any` or `py2.py3-none-any` wheels. Platform-specific wheels,
+ * compiled extension modules and `.pth` startup files are rejected. CPython
+ * ABI, operating-system wheel tags and native-library state are not isolated
+ * by subinterpreters; native modules share process-global state and must not
+ * be treated as safe merely because their package metadata permits
+ * subinterpreters. Support for selected compiled dependencies requires a
+ * separate explicit compatibility and lifecycle design.
+ *
+ * Set `UV_OFFLINE=1` to build from the local uv cache only. Dependency
+ * resolution/installation occurs while building the archive; this helper does
+ * not mutate the plugin's installed files. A failed build leaves an existing
+ * archive intact. The surrounding native plugin installer remains responsible
+ * for publishing/replacing the plugin package as one installation transaction.
+ *
+ * @see cmake/KuaPythonExtensions.cmake
+ * @see cmake/package_python.py
+ * @see tests/test_python_package.py
  */
 
 #include <cstddef>
