@@ -31,23 +31,6 @@ std::optional<kua::preview_widget> g_preview;
  * @brief Infer the native renderer required by one typed preview source.
  * @details This keeps source/kind pairing in one place instead of spreading renderer enums through extension code.
  */
-kua::preview_kind kind_for(const kua::preview_source& source)
-{
-    return std::visit(
-        [](const auto& value) -> kua::preview_kind {
-            using T = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<T, kua::symbol_preview_source>)
-                return kua::preview_kind::symbol;
-            else if constexpr (std::is_same_v<T, kua::schematic_preview_source>)
-                return kua::preview_kind::schematic;
-            else if constexpr (std::is_same_v<T, kua::footprint_preview_source>)
-                return kua::preview_kind::footprint;
-            else
-                return kua::preview_kind::pcb_layout;
-        },
-        source);
-}
-
 int32_t initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->previews || !host->previews->ui_preview_create ||

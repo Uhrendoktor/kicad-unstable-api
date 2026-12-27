@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -133,6 +134,18 @@ inline bool valid_viewport(const preview_viewport& viewport) noexcept
 {
     return std::isfinite(viewport.center_x_iu) && std::isfinite(viewport.center_y_iu) &&
            std::isfinite(viewport.scale) && viewport.scale > 0.0;
+}
+
+template <typename Source> constexpr preview_kind source_kind() noexcept
+{
+    if constexpr (std::is_same_v<Source, symbol_preview_source>)
+        return preview_kind::symbol;
+    else if constexpr (std::is_same_v<Source, schematic_preview_source>)
+        return preview_kind::schematic;
+    else if constexpr (std::is_same_v<Source, footprint_preview_source>)
+        return preview_kind::footprint;
+    else
+        return preview_kind::pcb_layout;
 }
 } // namespace detail
 
@@ -328,6 +341,18 @@ struct preview_creation
 };
 
 /**
+ * @brief Result of creating and loading a typed source in one operation.
+ * @details creation reports native renderer availability; load reports whether the source was accepted. widget is
+ * present only when both creation and loading succeeded. A failed load automatically destroys the temporary widget.
+ */
+struct preview_load_creation
+{
+    preview_create_status creation{preview_create_status::error};
+    preview_status load{preview_status::error};
+    std::optional<preview_widget> widget;
+};
+
+/**
  * @brief Editor-scoped factory for typed native preview widgets.
  * @details The factory borrows KUA_PreviewApi from the process-lifetime host descriptor and binds every created widget
  * to one editor frame. It never returns native KiCad objects. The child window is a tracked KUA handle; use
@@ -380,6 +405,45 @@ class preview_client final
         return {preview_create_status::created,
                 std::optional<preview_widget>(preview_widget(
                     m_api, preview_handle(preview_token), window_handle(window_token), kind))};
+    }
+
+    /**
+     * @brief Create a renderer from a typed source, load it and return a ready-to-compose widget.
+     * @details This overload infers the renderer kind from the source type and loads the source. A failed load destroys
+     * the temporary native widget. Use the lower-level create overload when the extension needs a blank widget or
+     * wants to control the load and fit sequence itself.
+     * @param parent Live native parent window in the bound editor.
+     * @param source One of the four renderer-specific source descriptors.
+     * @param options Renderer-neutral creation options; ABI v1 currently accepts flags == 0.
+     * @return Creation and load outcomes separately, with widget present only when a ready native widget is available.
+     */
+    template <typename Source>
+    [[nodiscard]] preview_load_creation create_and_load(window_handle parent, const Source& source,
+                                                         preview_options options = {}) const noexcept
+    {
+        const auto created = create(parent, detail::source_kind<Source>(), options);
+        if (!created.widget)
+            return {created.status, preview_status::error, std::nullopt};
+
+        auto widget = std::move(*created.widget);
+        const auto loaded = widget.load(source);
+        if (loaded != preview_status::applied) {
+            (void)widget.destroy();
+            return {created.status, loaded, std::nullopt};
+        }
+
+        return {created.status, loaded, std::optional<preview_widget>(std::move(widget))};
+    }
+
+    /** @brief Variant convenience overload; the contained source type selects the native renderer. */
+    [[nodiscard]] preview_load_creation create_and_load(window_handle parent, const preview_source& source,
+                                                         preview_options options = {}) const noexcept
+    {
+        return std::visit(
+            [this, parent, options](const auto& typed_source) {
+                return create_and_load(parent, typed_source, options);
+            },
+            source);
     }
 
   private:
