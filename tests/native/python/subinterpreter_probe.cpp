@@ -6,7 +6,9 @@
 #include <algorithm>
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <iostream>
 #include <mutex>
@@ -45,8 +47,11 @@ struct Observer
 Observer observers[2];
 KUA_UiCanvasInputCallback canvas_input{};
 void* canvas_data{};
-KUA_GuiCallback queued{};
-void* queued_data{};
+std::deque<std::pair<KUA_GuiCallback, void*>> g_queued_gui_callbacks;
+std::mutex g_dispatch_mutex;
+std::condition_variable g_dispatch_condition;
+std::atomic<int> g_dispatch_attempts{};
+std::atomic<bool> g_fail_first_dispatch{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
 
@@ -214,6 +219,45 @@ std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::u
     return 1;
 }
 
+std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
+{
+    const int attempt = g_dispatch_attempts.fetch_add(1, std::memory_order_relaxed);
+    if (attempt == 0 && g_fail_first_dispatch.exchange(false, std::memory_order_acq_rel)) {
+        // Keep the first dispatch in flight long enough for a concurrent
+        // worker to enqueue. A serialized implementation times out here and
+        // then accepts the second call; the unsynchronized implementation
+        // lets the second post succeed before the first failure pops the
+        // wrong deque element.
+        std::unique_lock lock(g_dispatch_mutex);
+        (void)g_dispatch_condition.wait_for(lock, std::chrono::milliseconds(150), [] {
+            return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2;
+        });
+        return 0;
+    }
+
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        g_queued_gui_callbacks.emplace_back(callback, data);
+    }
+    g_dispatch_condition.notify_all();
+    return 1;
+}
+
+void pump_one_queued_gui_callback()
+{
+    std::pair<KUA_GuiCallback, void*> queued;
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        if (g_queued_gui_callbacks.empty())
+            throw std::runtime_error("expected a queued KUA GUI callback");
+        queued = g_queued_gui_callbacks.front();
+        g_queued_gui_callbacks.pop_front();
+    }
+    if (!queued.first)
+        throw std::runtime_error("KUA queued an empty GUI callback");
+    queued.first(queued.second);
+}
+
 void require(bool condition, const std::string& message)
 {
     if (!condition)
@@ -375,11 +419,7 @@ void verify_example_plugins()
         return 1;
     };
     KUA_DispatchApi dispatch{};
-    dispatch.post_to_gui = [](KUA_GuiCallback callback, void* data) {
-        queued = callback;
-        queued_data = data;
-        return 1;
-    };
+    dispatch.post_to_gui = &fake_post_to_gui;
     KUA_GraphicsApi graphics{};
     install_editor_fixture(editor_api, graphics);
     KUA_HostApi action_host{};
@@ -490,6 +530,25 @@ void verify_example_plugins()
     const auto events = [&](const char* id) { return runtime.call<std::vector<int>>(id, "events"); };
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
+
+    // Force one of two concurrent native posts to fail after the other worker
+    // has entered dispatch. The failed post must remove its own callback only;
+    // the accepted worker's callback must remain the one that is executed.
+    g_dispatch_attempts.store(0, std::memory_order_relaxed);
+    g_fail_first_dispatch.store(true, std::memory_order_release);
+    const auto accepted_posts =
+        runtime.call<std::pair<int, int>>(kActionPluginId, "post_competing_gui_callbacks");
+    require((accepted_posts.first == 1 && accepted_posts.second == 0) ||
+                (accepted_posts.first == 0 && accepted_posts.second == 1),
+            "exactly one concurrent GUI post should be accepted by the controlled dispatcher");
+    pump_one_queued_gui_callback();
+    const auto callback_results =
+        runtime.call<std::tuple<int, int, int, int>>(kActionPluginId, "gui_callback_results");
+    require(std::get<0>(callback_results) == accepted_posts.first &&
+                std::get<1>(callback_results) == accepted_posts.second &&
+                std::get<2>(callback_results) == accepted_posts.first &&
+                std::get<3>(callback_results) == accepted_posts.second,
+            "a rejected concurrent GUI post removed or executed another worker's callback");
 
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
