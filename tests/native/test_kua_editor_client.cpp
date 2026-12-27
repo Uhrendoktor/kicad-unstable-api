@@ -51,7 +51,7 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     assert(!client.path());
     api.ui_document_get_path = [](std::uint64_t, char*, std::uint32_t) { return 0; };
     assert(client.path() == "");
-    api.ui_document_is_modified = [](std::uint64_t f, std::int32_t* value) {
+    api.ui_document_is_modified = [](std::uint64_t f, std::int32_t* value) -> KUA_Status {
         if (f != frame)
             return KUA_STATUS_INVALID_HANDLE;
         if (!value)
