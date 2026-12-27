@@ -11,7 +11,6 @@
 #include <chrono>
 #include <deque>
 #include <exception>
-#include <functional>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -55,7 +54,6 @@ std::mutex g_dispatch_mutex;
 std::condition_variable g_dispatch_condition;
 std::atomic<int> g_dispatch_attempts{};
 std::atomic<bool> g_fail_first_dispatch{};
-std::atomic<bool> g_reject_next_dispatch{};
 std::atomic<bool> g_block_next_dispatch{};
 
 struct ReentrantPostState final
@@ -284,8 +282,6 @@ std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::u
 std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
 {
     const int attempt = g_dispatch_attempts.fetch_add(1, std::memory_order_relaxed);
-    if (g_reject_next_dispatch.exchange(false, std::memory_order_acq_rel))
-        return 0;
     if (attempt == 0 && g_fail_first_dispatch.exchange(false, std::memory_order_acq_rel)) {
         // Keep the first dispatch in flight long enough for a concurrent
         // worker to enqueue. A serialized implementation times out here and
