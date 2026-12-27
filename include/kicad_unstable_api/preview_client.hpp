@@ -155,8 +155,9 @@ class preview_widget final
     preview_widget(const preview_widget&) = delete;
     preview_widget& operator=(const preview_widget&) = delete;
     preview_widget(preview_widget&& other) noexcept
-        : m_api(std::exchange(other.m_api, nullptr)), m_handle(std::exchange(other.m_handle, {})),
-          m_window(std::exchange(other.m_window, {})), m_kind(other.m_kind)
+        : m_api(std::exchange(other.m_api, nullptr)),
+          m_handle(std::exchange(other.m_handle, preview_handle{})),
+          m_window(std::exchange(other.m_window, window_handle{})), m_kind(other.m_kind)
     {}
     preview_widget& operator=(preview_widget&&) = delete;
 

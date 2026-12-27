@@ -6,3 +6,4 @@ include(../../cmake/KuaExtension.cmake)
 kua_add_extension(kua_cpp_wxwidgets_example STAGE WX SOURCES wx_panel_extension.cpp)
 
 add_subdirectory(selection-window-api)
+add_subdirectory(native-previews)
