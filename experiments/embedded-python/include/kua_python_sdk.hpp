@@ -20,6 +20,7 @@
 #include <kicad_unstable_api/menu_client.hpp>
 #include <kicad_unstable_api/window_client.hpp>
 #include <kicad_unstable_api/sizer_client.hpp>
+#include <kicad_unstable_api/notebook_client.hpp>
 
 #include <cstdint>
 #include <string>
@@ -73,6 +74,8 @@ class WindowHandle final
     friend class WindowClient;
     friend class AuiClient;
     friend class MenuClient;
+    friend struct NotebookPageResult;
+    friend class NotebookClient;
 
     std::uint64_t m_value;
 };
@@ -484,6 +487,7 @@ class SizerClient final
 
 class AuiClient;
 class MenuClient;
+class NotebookClient;
 
 /**
  * @brief Per-plugin Python facade over a process-lifetime KUA_HostApi table.
@@ -522,6 +526,8 @@ class Host final
     AuiClient aui() const noexcept;
     /** @brief Return a read-only value client for native editor menu snapshots. */
     MenuClient menus() const noexcept;
+    /** @brief Return a client for native wxNotebook page lifecycle and selection. */
+    NotebookClient notebooks() const noexcept;
 
   private:
     explicit Host(const KUA_HostApi* api) noexcept;
@@ -853,6 +859,127 @@ class MenuClient final
     friend class Host;
 
     const KUA_HostApi* m_api;
+};
+
+/** @brief Result of a notebook page-count query; a zero count is valid. */
+struct NotebookCountResult final
+{
+    /** @brief True when the native host returned a nonnegative page count. */
+    bool has_value;
+
+    /** @brief Current page count; meaningful only when has_value is true. */
+    std::uint32_t count;
+};
+
+/** @brief Result of resolving a borrowed notebook page window. */
+struct NotebookPageResult final
+{
+    /** @brief True when the requested page exists and its opaque handle was copied. */
+    bool has_page;
+
+    /** @brief Borrowed editor-scoped page handle; empty when has_page is false. */
+    WindowHandle page;
+};
+
+/** @brief Result of copying a notebook's UTF-8 page label. */
+struct NotebookTextResult final
+{
+    /** @brief True when the native host copied the label successfully. */
+    bool has_text;
+
+    /** @brief Owned UTF-8 label; empty when has_text is false or the label itself is empty. */
+    std::string text;
+};
+
+/**
+ * @brief Typed client for native wxNotebook page lifecycle and selection.
+ *
+ * The client works with editor-scoped WindowHandle values. Pages must be
+ * direct children of their notebook and belong to the same editor. remove_page
+ * detaches without destroying the page window; delete_page destroys the page
+ * window and invalidates its KUA handles. All methods are synchronous and
+ * GUI-thread-only; no wxWidgets pointer or ownership is exposed.
+ */
+class NotebookClient final
+{
+  public:
+    NotebookClient(const NotebookClient&) = default;
+
+    /** @brief Test whether the host supplied the complete ABI-v1 notebook API. */
+    bool available() const noexcept;
+
+    /**
+     * @brief Append a direct-child window as a notebook page.
+     * @param notebook Live KUA notebook window handle.
+     * @param page Live direct-child window handle.
+     * @param label UTF-8 label consumed during this call.
+     * @param select True to select the page after appending.
+     * @return Applied, NotApplied if wxNotebook rejects the addition, or Error.
+     */
+    WindowOperationResult add_page(WindowHandle notebook, WindowHandle page, const std::string& label,
+                                   bool select) const noexcept;
+
+    /**
+     * @brief Insert a direct-child window at a zero-based notebook index.
+     * @return Applied, NotApplied if wxNotebook rejects the insertion, or Error.
+     */
+    WindowOperationResult insert_page(WindowHandle notebook, std::uint32_t index, WindowHandle page,
+                                      const std::string& label, bool select) const noexcept;
+
+    /**
+     * @brief Detach a page without destroying its native window or KUA handle.
+     * @return Applied, NotApplied for a native false result, or Error.
+     */
+    WindowOperationResult remove_page(WindowHandle notebook, std::uint32_t index) const noexcept;
+
+    /**
+     * @brief Delete a page and destroy its native window; the host invalidates its KUA handle.
+     * @return Applied, NotApplied for a native false result, or Error.
+     */
+    WindowOperationResult delete_page(WindowHandle notebook, std::uint32_t index) const noexcept;
+
+    /**
+     * @brief Return the current page count, distinguishing an empty notebook from an error.
+     * @return NotebookCountResult; has_value is true for all nonnegative counts, including zero.
+     */
+    NotebookCountResult page_count(WindowHandle notebook) const noexcept;
+
+    /**
+     * @brief Select a page by its zero-based index.
+     * @return Applied on success or Error. The C ABI does not return NotApplied for this operation.
+     */
+    WindowOperationResult set_selection(WindowHandle notebook, std::int32_t index) const noexcept;
+
+    /**
+     * @brief Get the selected zero-based page index.
+     * @return The selected index, or the native -1 sentinel for no selection or an invalid notebook.
+     */
+    std::int32_t selection(WindowHandle notebook) const noexcept;
+
+    /**
+     * @brief Resolve a borrowed opaque page-window handle for a current page index.
+     * @return NotebookPageResult with has_page true when the page exists.
+     */
+    NotebookPageResult page(WindowHandle notebook, std::uint32_t index) const noexcept;
+
+    /**
+     * @brief Copy a page label into owned UTF-8 storage.
+     * @return NotebookTextResult; uses a bounded 512-byte native buffer and may truncate long labels.
+     */
+    NotebookTextResult page_text(WindowHandle notebook, std::uint32_t index) const;
+
+    /**
+     * @brief Set a notebook page's UTF-8 label.
+     * @return Applied, NotApplied for a native false result, or Error.
+     */
+    WindowOperationResult set_page_text(WindowHandle notebook, std::uint32_t index,
+                                        const std::string& text) const noexcept;
+
+  private:
+    explicit NotebookClient(const KUA_HostApi* api) noexcept;
+    friend class Host;
+
+    ::kua::notebook_client m_client;
 };
 
 } // namespace python_sdk

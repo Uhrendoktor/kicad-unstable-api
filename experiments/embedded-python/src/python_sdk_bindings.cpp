@@ -320,6 +320,77 @@ MenuHandle::MenuHandle(std::uint64_t value) noexcept : m_value(value) {}
 std::uint64_t MenuHandle::value() const noexcept { return m_value; }
 bool MenuHandle::is_nonzero() const noexcept { return m_value != 0; }
 
+NotebookClient::NotebookClient(const KUA_HostApi* api) noexcept : m_client(api) {}
+
+bool NotebookClient::available() const noexcept { return m_client.available(); }
+
+WindowOperationResult NotebookClient::add_page(WindowHandle notebook, WindowHandle page, const std::string& label,
+                                                 bool select) const noexcept
+{
+    return static_cast<WindowOperationResult>(
+        m_client.add_page(::kua::window_handle(notebook.value()), ::kua::window_handle(page.value()),
+                          label.c_str(), select));
+}
+
+WindowOperationResult NotebookClient::insert_page(WindowHandle notebook, std::uint32_t index, WindowHandle page,
+                                                    const std::string& label, bool select) const noexcept
+{
+    return static_cast<WindowOperationResult>(
+        m_client.insert_page(::kua::window_handle(notebook.value()), index, ::kua::window_handle(page.value()),
+                             label.c_str(), select));
+}
+
+WindowOperationResult NotebookClient::remove_page(WindowHandle notebook, std::uint32_t index) const noexcept
+{
+    return static_cast<WindowOperationResult>(
+        m_client.remove_page(::kua::window_handle(notebook.value()), index));
+}
+
+WindowOperationResult NotebookClient::delete_page(WindowHandle notebook, std::uint32_t index) const noexcept
+{
+    return static_cast<WindowOperationResult>(
+        m_client.delete_page(::kua::window_handle(notebook.value()), index));
+}
+
+NotebookCountResult NotebookClient::page_count(WindowHandle notebook) const noexcept
+{
+    const auto count = m_client.page_count(::kua::window_handle(notebook.value()));
+    return NotebookCountResult{count.has_value(), count.value_or(0)};
+}
+
+WindowOperationResult NotebookClient::set_selection(WindowHandle notebook, std::int32_t index) const noexcept
+{
+    const auto result = m_client.set_selection(::kua::window_handle(notebook.value()), index);
+    return result == ::kua::window_operation_result::applied ? WindowOperationResult::Applied
+                                                              : WindowOperationResult::Error;
+}
+
+std::int32_t NotebookClient::selection(WindowHandle notebook) const noexcept
+{
+    return m_client.selection(::kua::window_handle(notebook.value()));
+}
+
+NotebookPageResult NotebookClient::page(WindowHandle notebook, std::uint32_t index) const noexcept
+{
+    const auto page = m_client.page(::kua::window_handle(notebook.value()), index);
+    if (!page)
+        return NotebookPageResult{false, WindowHandle{}};
+    return NotebookPageResult{true, WindowHandle(page->value())};
+}
+
+NotebookTextResult NotebookClient::page_text(WindowHandle notebook, std::uint32_t index) const
+{
+    const auto text = m_client.page_text(::kua::window_handle(notebook.value()), index);
+    return NotebookTextResult{text.has_value(), text.value_or(std::string{})};
+}
+
+WindowOperationResult NotebookClient::set_page_text(WindowHandle notebook, std::uint32_t index,
+                                                      const std::string& text) const noexcept
+{
+    return static_cast<WindowOperationResult>(
+        m_client.set_page_text(::kua::window_handle(notebook.value()), index, text.c_str()));
+}
+
 MenuClient::MenuClient(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 bool MenuClient::available() const noexcept { return ::kua::menu_client(m_api).available(); }
@@ -461,6 +532,7 @@ WindowClient Host::window() const noexcept { return WindowClient(m_api); }
 SizerClient Host::sizers() const noexcept { return SizerClient(m_api); }
 AuiClient Host::aui() const noexcept { return AuiClient(m_api); }
 MenuClient Host::menus() const noexcept { return MenuClient(m_api); }
+NotebookClient Host::notebooks() const noexcept { return NotebookClient(m_api); }
 
 } // namespace python_sdk
 } // namespace kua
