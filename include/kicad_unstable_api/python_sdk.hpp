@@ -115,6 +115,7 @@ struct SelectionItemResult final
 /**
  * @brief Move-only handle for one Python selection-change callback.
  *
+ * Listener identity is scoped to one editor session and one plugin interpreter.
  * The native observer is owned by the editor's KUA runtime session. This
  * Python-visible handle identifies only this listener; it exposes no native
  * observer token, pointer or user data. The callback receives a fresh list of
