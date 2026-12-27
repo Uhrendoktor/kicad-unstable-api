@@ -148,7 +148,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
                 )
 
 
-def test_builtin_document_field_kind_values_are_stable(self) -> None:
+    def test_builtin_document_field_kind_values_are_stable(self) -> None:
         source = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
         self.assertIn("typedef enum KUA_UiDocumentFieldKind", source)
         self.assertEqual(
