@@ -946,7 +946,7 @@ void verify_example_plugins()
     runtime.call<void>(kActionPluginId, "clear_selection_subscription_events");
     observers[0].callback(101, KUA_UI_SELECTION_CHANGED, 2, observers[0].data);
     require(runtime.call<std::vector<std::string>>(kActionPluginId, "selection_subscription_events") ==
-                std::vector<std::string>{"second:" + action_snapshot},
+                std::vector<std::string>{"second:" + action_snapshot, "throws:" + action_snapshot},
             "a manually unsubscribed callback fired again or a surviving callback was suppressed");
     require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "second"),
             "second selection unsubscribe failed");
