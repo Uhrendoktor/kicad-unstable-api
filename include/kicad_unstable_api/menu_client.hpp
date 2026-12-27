@@ -91,7 +91,7 @@ enum class menu_operation_result : std::int32_t
 /**
  * @brief Menu-item kind values returned by an item-detail snapshot.
  *
- * @details \`separator\` is output-only. Create separators with
+ * @details `separator` is output-only. Create separators with
  * append_separator() or insert_separator(), not with append_item() or
  * insert_item().
  */
@@ -337,8 +337,8 @@ class menu_client final
      * host rejection.
      * @details Ownership of the attached menu returns to the caller.
      * The menu handle previously obtained from menu_bar_menu_at() remains
-     * the handle to use for the now-detached menu; no second handle is
-     * created or returned.
+     * valid for the now-detached menu. This operation does not create or
+     * return a second handle.
      * @see KUA_MenusApi::ui_menu_bar_remove
      */
     [[nodiscard]] menu_operation_result remove_menu_at(menu_bar_handle menu_bar, std::uint32_t index) const noexcept
