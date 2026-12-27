@@ -159,6 +159,22 @@ class window_client final
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
     }
 
+
+    /**
+     * @brief Run native wxWindow layout for a live editor-scoped window.
+     *
+     * @param window Live KUA window handle.
+     * @return applied when Layout() returns true, not_applied when it returns
+     * false for a valid window, or error for an invalid handle/function/thread.
+     */
+    [[nodiscard]] window_operation_result layout(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_layout || !window)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(m_windows->ui_window_layout(window.value()));
+    }
+
     /**
      * @brief Return a copied snapshot of the direct child windows of a live parent.
      *

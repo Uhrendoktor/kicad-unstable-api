@@ -1,3 +1,4 @@
+#include <kicad_unstable_api/sizer_client.hpp>
 #include <kicad_unstable_api/window_client.hpp>
 
 #include <algorithm>
@@ -27,6 +28,27 @@ std::vector<std::int32_t> g_child_count_sequence;
 std::uint32_t g_child_calls{};
 std::uint64_t g_child_parent{};
 bool g_child_write_zero_token{};
+
+std::uint64_t g_sizer_created_token{UINT64_C(0x501)};
+std::uint32_t g_sizer_create_kind{};
+std::int32_t g_sizer_orientation{};
+std::int32_t g_sizer_rows{};
+std::int32_t g_sizer_cols{};
+std::int32_t g_sizer_vgap{};
+std::int32_t g_sizer_hgap{};
+std::uint32_t g_sizer_create_calls{};
+std::uint64_t g_last_sizer{};
+std::uint64_t g_last_sizer_child{};
+std::uint64_t g_last_sizer_window{};
+std::int32_t g_sizer_proportion{};
+std::int32_t g_sizer_flags{};
+std::int32_t g_sizer_border{};
+std::int32_t g_sizer_add_result{1};
+std::int32_t g_sizer_set_root_result{1};
+std::uint32_t g_sizer_add_calls{};
+std::uint32_t g_sizer_set_root_calls{};
+std::int32_t g_layout_result{1};
+std::uint32_t g_layout_calls{};
 
 std::uint64_t fake_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
                           std::int32_t style)
@@ -62,6 +84,46 @@ std::int32_t fake_set_text(std::uint64_t window, const char* text)
     g_last_text = text;
     return g_text_result;
 }
+std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows,
+                                 std::int32_t cols, std::int32_t vgap, std::int32_t hgap)
+{
+    ++g_sizer_create_calls;
+    g_sizer_create_kind = kind;
+    g_sizer_orientation = orientation;
+    g_sizer_rows = rows;
+    g_sizer_cols = cols;
+    g_sizer_vgap = vgap;
+    g_sizer_hgap = hgap;
+    return g_sizer_created_token;
+}
+
+std::int32_t fake_sizer_add(std::uint64_t sizer, std::uint64_t child, std::int32_t proportion,
+                            std::int32_t flags, std::int32_t border)
+{
+    ++g_sizer_add_calls;
+    g_last_sizer = sizer;
+    g_last_sizer_child = child;
+    g_sizer_proportion = proportion;
+    g_sizer_flags = flags;
+    g_sizer_border = border;
+    return g_sizer_add_result;
+}
+
+std::int32_t fake_window_set_sizer(std::uint64_t window, std::uint64_t sizer)
+{
+    ++g_sizer_set_root_calls;
+    g_last_sizer_window = window;
+    g_last_sizer = sizer;
+    return g_sizer_set_root_result;
+}
+
+std::int32_t fake_window_layout(std::uint64_t window)
+{
+    ++g_layout_calls;
+    g_last_window = window;
+    return g_layout_result;
+}
+
 std::int32_t fake_get_children(std::uint64_t parent, std::uint64_t* handles, std::uint32_t capacity)
 {
     ++g_child_calls;
@@ -92,8 +154,16 @@ int main()
     using kua::window_client;
     using kua::window_handle;
     using kua::window_operation_result;
+    using kua::sizer_client;
+    using kua::sizer_operation_result;
+    using kua::sizer_orientation;
 
     window_client null_client(nullptr);
+    sizer_client null_sizers(nullptr);
+    if (null_sizers.available() || null_sizers.create_box(sizer_orientation::horizontal).has_value() ||
+        null_sizers.add_window(kua::sizer_handle(1), window_handle(1), 0, 0, 0) !=
+            sizer_operation_result::error)
+        return 28;
     if (null_client.available() || null_client.create(window_handle(1), 2, -1, "child", 0).has_value())
         return 1;
     if (null_client.show(window_handle(1), true) != window_operation_result::error ||
@@ -120,6 +190,14 @@ int main()
     windows.ui_window_destroy = fake_destroy;
     windows.ui_window_set_text = fake_set_text;
     windows.ui_window_get_children = fake_get_children;
+    windows.ui_window_layout = fake_window_layout;
+    windows.ui_sizer_create = fake_sizer_create;
+    windows.ui_sizer_add = fake_sizer_add;
+    windows.ui_window_set_sizer = fake_window_set_sizer;
+
+    sizer_client sizers(&host);
+    if (!sizers.available())
+        return 29;
 
     if (client.create(window_handle{}, 2, -1, "child", 0).has_value() || g_create_calls != 0)
         return 5;
@@ -215,11 +293,72 @@ int main()
     if (client.children(window_handle(8)).has_value())
         return 27;
 
+    // Layout preserves the native three-way result: a successful layout, a
+    // valid no-change result, and an invalid/stale/thread error.
+    g_layout_result = 1;
+    if (client.layout(*child) != window_operation_result::applied || g_last_window != created_token)
+        return 30;
+    g_layout_result = 0;
+    if (client.layout(*child) != window_operation_result::not_applied)
+        return 31;
+    g_layout_result = -1;
+    if (client.layout(*child) != window_operation_result::error)
+        return 32;
+    if (client.layout(window_handle{}) != window_operation_result::error || g_layout_calls != 3)
+        return 33;
+
+    g_sizer_created_token = UINT64_C(0x501);
+    const auto box = sizers.create_box(sizer_orientation::horizontal);
+    if (!box || box->value() != g_sizer_created_token || g_sizer_create_kind != KUA_UI_SIZER_BOX ||
+        g_sizer_orientation != 0x0004 || g_sizer_rows != 0 || g_sizer_cols != 0)
+        return 34;
+
+    g_sizer_created_token = UINT64_C(0x502);
+    const auto grid = sizers.create_flex_grid(0, 2, 12, 8);
+    if (!grid || grid->value() != g_sizer_created_token || g_sizer_create_kind != KUA_UI_SIZER_FLEX_GRID ||
+        g_sizer_orientation != 0 || g_sizer_rows != 0 || g_sizer_cols != 2 || g_sizer_vgap != 12 ||
+        g_sizer_hgap != 8 || g_sizer_create_calls != 2)
+        return 35;
+
+    g_sizer_add_result = 1;
+    if (sizers.add_window(*grid, *child, 2, 0x20f0, 7) != sizer_operation_result::applied ||
+        g_last_sizer != grid->value() || g_last_sizer_child != child->value() || g_sizer_proportion != 2 ||
+        g_sizer_flags != 0x20f0 || g_sizer_border != 7)
+        return 36;
+    if (sizers.add_sizer(*grid, *box, 1, 0x2000, 3) != sizer_operation_result::applied ||
+        g_last_sizer != grid->value() || g_last_sizer_child != box->value() || g_sizer_proportion != 1 ||
+        g_sizer_flags != 0x2000 || g_sizer_border != 3)
+        return 37;
+    g_sizer_add_result = -1;
+    if (sizers.add_window(*grid, *child, 0, 0, 0) != sizer_operation_result::error)
+        return 38;
+    if (sizers.add_window(kua::sizer_handle{}, *child, 0, 0, 0) != sizer_operation_result::error ||
+        g_sizer_add_calls != 3)
+        return 39;
+
+    g_sizer_set_root_result = 1;
+    if (sizers.set_root_sizer(*child, *grid) != sizer_operation_result::applied ||
+        g_last_sizer_window != child->value() || g_last_sizer != grid->value())
+        return 40;
+    g_sizer_set_root_result = -1;
+    if (sizers.set_root_sizer(*child, *grid) != sizer_operation_result::error)
+        return 41;
+    if (sizers.set_root_sizer(window_handle{}, *grid) != sizer_operation_result::error ||
+        g_sizer_set_root_calls != 2)
+        return 42;
+
     host.abi_version = 0;
     window_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error ||
         wrong_version.children(window_handle(7)).has_value())
         return 19;
+
+    sizer_client wrong_sizers(&host);
+    if (wrong_sizers.available() ||
+        wrong_sizers.create_flex_grid(0, 1, 0, 0).has_value() ||
+        wrong_sizers.add_sizer(kua::sizer_handle(1), kua::sizer_handle(2), 0, 0, 0) !=
+            sizer_operation_result::error)
+        return 43;
 
     return 0;
 }
