@@ -49,7 +49,16 @@ PROJECT* resolveProject( KIWAY* aKiway, const char* aProjectPath )
     wxFileName currentProject( kiwayProject.GetProjectFullName() );
     currentProject.MakeAbsolute();
 
-    return currentProject.SameAs( projectFile ) ? &kiwayProject : nullptr;
+    if( currentProject.SameAs( projectFile ) )
+        return &kiwayProject;
+
+    // A standalone editor document may be open in KiCad's empty/default project.
+    // Reuse that project model only when the caller's derived project file is absent;
+    // never fall back to an unrelated non-null project.
+    if( !projectFile.FileExists() && kiwayProject.IsNullProject() )
+        return &kiwayProject;
+
+    return nullptr;
 }
 
 
@@ -138,7 +147,7 @@ public:
             return 0;
 
         // Detach every old BOARD_ITEM before the previous BOARD is released.
-        m_canvas->GetView()->Clear();
+        m_canvas->ClearViewAndData();
         m_board.reset();
 
         try
