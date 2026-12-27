@@ -652,8 +652,7 @@ void verify_example_plugins()
     // lets the nested worker finish so the probe can report a clean failure.
     auto reentrant_state = std::make_shared<reentrant_post_state>(editor_context);
     auto reentrant_capture = std::make_shared<reentrant_post_capture>(reentrant_state);
-    std::function<void()> rejected_callback =
-        [capture = std::move(reentrant_capture)] { capture->operator()(); };
+    std::function<void()> rejected_callback = [capture = std::move(reentrant_capture)] { capture->operator()(); };
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
     g_fail_next_dispatch.store(true, std::memory_order_release);
