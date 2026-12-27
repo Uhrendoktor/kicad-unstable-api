@@ -3,20 +3,19 @@
 
 /**
  * @file canvas_client.hpp
- * @brief Small header-only C++ client for KUA's geometric GAL candidate query.
+ * @brief Header-only C++ client for KUA GAL candidate queries and input subscriptions.
  *
- * @details This facade wraps only the existing
- * KUA_GraphicsApi::ui_canvas_query_unique_item_candidate operation. Results are
- * copied into caller-owned buffers and values. The client does not own the
- * host table, retain model pointers, change selection/view/document state,
- * dispatch to the GUI thread, or promise pixel-visible/topmost picking.
+ * @details This facade wraps existing KUA_GraphicsApi candidate-query and Canvas input subscription operations.
+ * Candidate results are copied into caller-owned buffers and values. Input subscriptions use explicit tokens and
+ * callback-scoped event snapshots. The client does not own the host table, retain model pointers, change
+ * selection/view/document state, dispatch to the GUI thread, or promise pixel-visible/topmost picking.
  *
  * @see KUA_GraphicsApi
  */
 
 /**
- * @page kua_canvas_candidate_client C++ geometric GAL candidate client
- * @brief Query copied geometric candidates through the KUA C++ Graphics client.
+ * @page kua_canvas_candidate_client C++ Canvas and geometric GAL client
+ * @brief Query geometric candidates and manage explicit GAL input subscriptions through the KUA C++ Graphics client.
  *
  * @details The header-only client wraps one existing ABI v1 operation and
  * converts its exact result domain to @ref kua::canvas_candidate_result.
@@ -45,6 +44,18 @@
  *     consume_candidate(uuid, item_class, document, sheet, layer);
  * @endcode
  *
+ * @section kua_canvas_input_subscriptions Input-event subscriptions
+ *
+ * The same client can manage explicit subscriptions to native pointer and
+ * keyboard events targeted at the editor's GAL canvas and its child windows.
+ * Notifications run synchronously on the GUI thread before normal event
+ * handling. The callback receives a callback-scoped event pointer; it must
+ * return exactly 1 to consume the event, and every other result lets KiCad
+ * process it normally. Keep extension-owned user_data valid until explicit
+ * unsubscription succeeds or the editor/canvas is destroyed, closing starts,
+ * or host shutdown removes the subscription. These wrappers use an explicit
+ * token and do not provide RAII or retain callback state.
+ *
  * @see kua::canvas_client
  * @see KUA_GraphicsApi
  */
@@ -53,6 +64,7 @@
 #include <kicad_unstable_api/typed_handles.hpp>
 
 #include <cstdint>
+#include <optional>
 
 namespace kua
 {
@@ -72,12 +84,25 @@ enum class canvas_candidate_result : std::int32_t
 };
 
 /**
- * @brief Non-owning convenience client for the geometric GAL candidate query.
+ * @brief Result of explicitly removing a Canvas input subscription.
+ *
+ * @details The native ABI returns 1 for removal and -1 for an invalid/stale
+ * token or a GUI-thread violation. Zero is not a success result.
+ */
+enum class canvas_input_subscription_result : std::int32_t
+{
+    error = -1,
+    removed = 1
+};
+
+/**
+ * @brief Non-owning convenience client for geometric GAL queries and Canvas input subscriptions.
  *
  * @details The client borrows the immutable KUA_GraphicsApi table from a v1
  * KUA_HostApi. The host descriptor and graphics table must remain valid while
- * this client is used. It wraps one existing C ABI operation and preserves
- * that operation's caller-buffer and no-write semantics.
+ * this client is used. The candidate-query method preserves its caller-buffer and no-write semantics. Input
+ * subscriptions are separately optional and expose explicit lifetime tokens; they do not add implicit RAII or
+ * retain user_data.
  *
  * Calls are synchronous and must be made on the owning editor's GUI thread.
  * A nonzero editor-frame token is still validated by the host for liveness and
@@ -100,6 +125,70 @@ class canvas_client final
     [[nodiscard]] bool available() const noexcept
     {
         return m_graphics && m_graphics->ui_canvas_query_unique_item_candidate;
+    }
+
+    /**
+     * @brief Check whether both explicit Canvas input subscription callbacks are available.
+     *
+     * @details A subscription can be created only when the matching unsubscribe callback is also present, so callers
+     * can explicitly release the token before their user_data is destroyed.
+     */
+    [[nodiscard]] bool input_subscriptions_available() const noexcept
+    {
+        return m_graphics && m_graphics->ui_canvas_input_subscribe && m_graphics->ui_canvas_input_unsubscribe;
+    }
+
+    /**
+     * @brief Subscribe to native pointer and keyboard events on this editor's GAL canvas.
+     *
+     * @details The host observes events targeted at the canvas or its native child windows, not the editor's other UI.
+     * The callback runs synchronously on the owning GUI thread before normal event handling. Its event pointer is
+     * valid only for the callback; return exactly 1 to consume the event and any other value to let KiCad process it.
+     * Keep extension-owned user_data alive until unsubscribe_input() succeeds or the host automatically ends the
+     * subscription when the editor frame/canvas is destroyed, editor closing begins or host shutdown starts. The
+     * client returns an explicit token; it does not own callback state or provide automatic RAII unsubscription.
+     *
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle with an available GAL canvas and VIEW.
+     * @param callback Non-null KUA_UiCanvasInputCallback; it must be short, non-blocking and must not throw across the
+     * C ABI.
+     * @param user_data Extension-owned context forwarded unchanged to each callback; it may be null.
+     * @return A nonzero canvas_input_subscription_token, or nullopt when the callback/table/frame/canvas/thread is
+     * unavailable or rejected.
+     * @see KUA_GraphicsApi::ui_canvas_input_subscribe
+     */
+    [[nodiscard]] std::optional<canvas_input_subscription_token> subscribe_input(editor_frame_handle editor_frame,
+                                                                                 KUA_UiCanvasInputCallback callback,
+                                                                                 void* user_data) const noexcept
+    {
+        if (!input_subscriptions_available() || !editor_frame || !callback)
+            return std::nullopt;
+
+        const auto token = m_graphics->ui_canvas_input_subscribe(editor_frame.value(), callback, user_data);
+        if (token == 0)
+            return std::nullopt;
+        return canvas_input_subscription_token(token);
+    }
+
+    /**
+     * @brief Remove an explicit Canvas input subscription.
+     *
+     * @details A successful removal suppresses future callbacks. The host also ends subscriptions automatically when
+     * the frame/canvas is destroyed, editor closing begins or host shutdown starts. A stale token returns error.
+     *
+     * @param subscription Nonzero token returned by subscribe_input().
+     * @return removed only when the native function returns 1; error for an invalid token, unavailable callback,
+     * stale/unknown subscription, wrong thread or any other native result.
+     * @see KUA_GraphicsApi::ui_canvas_input_unsubscribe
+     */
+    [[nodiscard]] canvas_input_subscription_result
+    unsubscribe_input(canvas_input_subscription_token subscription) const noexcept
+    {
+        if (!m_graphics || !m_graphics->ui_canvas_input_unsubscribe || !subscription)
+            return canvas_input_subscription_result::error;
+
+        return m_graphics->ui_canvas_input_unsubscribe(subscription.value()) == 1
+                   ? canvas_input_subscription_result::removed
+                   : canvas_input_subscription_result::error;
     }
 
     /**
