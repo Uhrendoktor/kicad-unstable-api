@@ -11,6 +11,7 @@
 #include <chrono>
 #include <deque>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -34,6 +35,8 @@
 
 namespace
 {
+
+namespace py = pybind11;
 
 constexpr const char* kActionPluginId = "org.kicad-unstable-api.action-inventory";
 constexpr const char* kActionModuleName = "kua_action_inventory_python";
@@ -336,6 +339,73 @@ void require(bool condition, const std::string& message)
         throw std::runtime_error(message);
 }
 
+void verify_incompatible_target_environment_is_rejected(kua::embedded_python::plugin_runtime& runtime,
+                                                        const KUA_HostApi& action_host)
+{
+    const std::filesystem::path native_module = KUA_ACTION_PLUGIN_PATH;
+    const auto archive = native_module.parent_path() / (std::string(kActionModuleName) + ".python.zip");
+    auto backup = archive;
+    backup += ".kua-environment-backup";
+    require(std::filesystem::is_regular_file(archive), "Python compatibility probe archive is missing");
+    require(!std::filesystem::exists(backup), "Python compatibility probe backup path already exists");
+    std::filesystem::copy_file(archive, backup);
+
+    try {
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".mismatch"
+entries = []
+found_metadata = False
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["target_environment"]["platform_release"] = "kua-incompatible-test-release"
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            found_metadata = True
+        entries.append((member, content))
+if not found_metadata:
+    raise RuntimeError("Python compatibility probe found no KUA archive metadata")
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+
+        bool rejected = false;
+        try {
+            runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        } catch (const std::runtime_error& error) {
+            rejected = std::string(error.what()).find("target environment mismatch for 'platform_release'") !=
+                       std::string::npos;
+        }
+        require(rejected, "runtime did not reject an archive from a mismatched platform release");
+        require(runtime.plugin_count() == 0, "mismatched Python archive was registered or activated");
+    } catch (...) {
+        if (runtime.plugin_count())
+            runtime.unload_plugin(kActionPluginId);
+        std::error_code error;
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing, error);
+        std::filesystem::remove(backup, error);
+        throw;
+    }
+
+    std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::remove(backup);
+}
+
 template <typename Callback> void run_worker(Callback&& callback, std::atomic<int>& failures)
 {
     try {
@@ -565,6 +635,7 @@ void verify_example_plugins()
 
     kua::embedded_python::plugin_runtime runtime;
 
+    verify_incompatible_target_environment_is_rejected(runtime, action_host);
     runtime.load_plugin(kActionPluginId, kActionModuleName, KUA_ACTION_PLUGIN_PATH, &action_host);
     runtime.load_plugin(kSheetPluginId, kSheetModuleName, KUA_SHEET_PLUGIN_PATH, &sheet_host);
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});

@@ -9,9 +9,11 @@ import argparse
 from email.parser import Parser
 import json
 import os
+import platform
 import re
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -42,6 +44,34 @@ def _uv_executable() -> str:
     if actual != UV_VERSION:
         raise ValueError(f"Building locked Python packages requires uv=={UV_VERSION}; found {actual}")
     return uv
+
+
+def target_environment() -> dict:
+    """Describe the interpreter and native target used to resolve PEP 508 markers."""
+    cache_tag = sys.implementation.cache_tag
+    implementation = sys.implementation.version
+    implementation_version = f"{implementation.major}.{implementation.minor}.{implementation.micro}"
+    if implementation.releaselevel != "final":
+        implementation_version += implementation.releaselevel[0] + str(implementation.serial)
+    if not isinstance(cache_tag, str) or not cache_tag:
+        raise ValueError("KUA plugin archives require a CPython implementation cache tag")
+    return {
+        # All 11 base marker variables exposed by the pinned uv-pep508
+        # MarkerEnvironment, plus the CPython ABI cache tag and pointer width.
+        "implementation_name": sys.implementation.name,
+        "implementation_version": implementation_version,
+        "os_name": os.name,
+        "platform_machine": platform.machine(),
+        "platform_python_implementation": platform.python_implementation(),
+        "platform_release": platform.release(),
+        "platform_system": platform.system(),
+        "platform_version": platform.version(),
+        "python_full_version": platform.python_version(),
+        "python_version": ".".join(platform.python_version_tuple()[:2]),
+        "sys_platform": sys.platform,
+        "python_cache_tag": cache_tag,
+        "pointer_bits": struct.calcsize("P") * 8,
+    }
 
 
 def validate_plugin_project(project: Path, entry: str, extras: list[str]) -> dict:
@@ -242,9 +272,10 @@ def package(
             if f"{entry}.py" not in entries and f"{entry}/__init__.py" not in entries:
                 raise ValueError(f"Python entry module {entry!r} is not present in the plugin archive")
             metadata = {
-                "format_version": 1,
+                "format_version": 2,
                 "api_version": KUA_PYTHON_API_VERSION,
                 "python_entry": entry,
+                "target_environment": target_environment(),
             }
             if plugin_metadata:
                 metadata.update({

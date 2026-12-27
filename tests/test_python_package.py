@@ -116,8 +116,27 @@ class PythonPackageTests(unittest.TestCase):
                     f"sys.path.insert(0, {str(archive)!r}); "
                     "import json, zipfile; "
                     "metadata = json.loads(zipfile.ZipFile(sys.path[0]).read('__kua__/plugin.json')); "
-                    f"assert metadata['format_version'] == 1 and metadata['api_version'] == 1; "
+                    f"assert metadata['format_version'] == 2 and metadata['api_version'] == 1; "
                     f"assert metadata['python_entry'] == 'blocks'; "
+                    "target = metadata['target_environment']; "
+                    "import os, platform, struct; "
+                    "implementation = sys.implementation; "
+                    "version = implementation.version; "
+                    "implementation_version = (f'{version.major}.{version.minor}.{version.micro}' + "
+                    "('' if version.releaselevel == 'final' else version.releaselevel[0] + str(version.serial))); "
+                    "assert target['implementation_name'] == implementation.name; "
+                    "assert target['implementation_version'] == implementation_version; "
+                    "assert target['os_name'] == os.name; "
+                    "assert target['platform_machine'] == platform.machine(); "
+                    "assert target['platform_python_implementation'] == platform.python_implementation(); "
+                    "assert target['platform_release'] == platform.release(); "
+                    "assert target['platform_system'] == platform.system(); "
+                    "assert target['platform_version'] == platform.version(); "
+                    "assert target['python_full_version'] == platform.python_version(); "
+                    "assert target['python_version'] == '.'.join(platform.python_version_tuple()[:2]); "
+                    "assert target['sys_platform'] == sys.platform; "
+                    "assert target['python_cache_tag'] == implementation.cache_tag; "
+                    "assert target['pointer_bits'] == struct.calcsize('P') * 8; "
                     "import blocks; "
                     f"assert blocks.VERSION == {version!r}, blocks.VERSION"
                 )
@@ -202,6 +221,31 @@ class PythonPackageTests(unittest.TestCase):
             package(self.output, [self.entry], self.root / "pyproject.toml")
 
     @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
+    @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
+    def test_incompatible_requires_python_is_rejected_without_replacing_archive(self):
+        uv = shutil.which("uv")
+        if not uv or subprocess.check_output([uv, "--version"], text=True).split()[1] != UV_VERSION:
+            self.skipTest(f"requires uv=={UV_VERSION}")
+
+        project = self.root / "pyproject.toml"
+        project.write_text(
+            '[project]\nname = "blocks-plugin"\nversion = "1.2.3"\nrequires-python = ">=99.0"\n'
+            '[tool.kua]\napi-version = 1\npython-entry = "blocks"\n',
+            encoding="utf-8",
+        )
+        (self.root / "uv.lock").write_text(
+            'version = 1\nrevision = 5\nrequires-python = ">=99.0"\n\n'
+            '[[package]]\nname = "blocks-plugin"\nversion = "1.2.3"\n'
+            'source = { virtual = "." }\n',
+            encoding="utf-8",
+        )
+
+        package(self.output, [self.entry], entry="blocks")
+        previous = self.output.read_bytes()
+        with self.assertRaises(subprocess.CalledProcessError):
+            package(self.output, [self.entry], plugin_project=project, entry="blocks")
+        self.assertEqual(self.output.read_bytes(), previous)
+
     def test_plugin_extras_respect_pep508_platform_markers(self):
         try:
             uv = _builder["_uv_executable"]()

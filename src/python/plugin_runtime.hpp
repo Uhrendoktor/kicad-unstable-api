@@ -53,7 +53,12 @@
  * The resulting deterministic ZIP contains the plugin's pure-Python
  * dependencies, Python package and a reserved `__kua__/plugin.json` record.
  * The host checks that record's format/API version and Python entry module
- * before calling the plugin's initialize() hook. The archive is built in a
+ * before calling the plugin's initialize() hook. Format v2 records all 11 base
+ * PEP 508 marker fields used by pinned uv 0.13.15: implementation name/version,
+ * OS name, platform machine/Python implementation/release/system/version,
+ * Python full/short version and sys.platform. It additionally records the
+ * CPython cache tag and pointer width. The runtime compares every marker field
+ * before importing the Python entry module. The archive is built in a
  * temporary directory and atomically replaces the previous archive only after
  * validation succeeds.
  *
