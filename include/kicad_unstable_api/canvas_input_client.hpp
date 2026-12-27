@@ -18,8 +18,8 @@
  * `observe_canvas_input()` returns a move-only subscription owner. Destroy it
  * or call `reset()` on the same GUI thread that created it. Reset removes the
  * native event handlers before releasing the callback context. A successful
- * `reset()` returns `unsubscribed`; `already_inactive` means the host had
- * already revoked the token (for example during editor destruction).
+ * `reset()` returns `unsubscribed`. Every rejected or unexpected host result
+ * returns `error` and keeps the callback context so the caller can retry.
  *
  * The callback runs synchronously on the KiCad GUI thread before normal canvas
  * handling. Keep it short and do not block. Returning true consumes the event;
@@ -28,12 +28,14 @@
  * is supported.
  *
  * If reset is attempted from another thread, it returns `error` without
- * touching the host. A destructor on that wrong thread deliberately retains
- * the callback context rather than leave a dangling user-data pointer. The
- * callback may therefore remain active until the host revokes it; any objects
- * referenced by the handler must outlive that interval. Prefer value captures
- * and always reset on the creating GUI thread. Do not move a live subscription
- * between GUI threads.
+ * touching the host. The C ABI also uses `-1` for both an unknown/stale token
+ * and a wrong-thread call, so the wrapper never interprets that result as proof
+ * that the host has revoked the token. A destructor after any failed reset
+ * deliberately retains the callback context rather than risk a dangling
+ * user-data pointer. If the host already revoked the token, this conservative
+ * fallback may leak the small context; it cannot safely distinguish revocation
+ * from a still-registered callback. Prefer value captures and always reset on
+ * the creating GUI thread. Do not move a live subscription between GUI threads.
  *
  * The host snapshots and revalidates matching subscription tokens before
  * dispatching callbacks, so the current subscription can safely reset itself
@@ -158,15 +160,15 @@ struct canvas_input_event final
  * @brief Result of removing a native canvas input subscription.
  *
  * @details The C ABI returns 1 when a token is removed and -1 for an unknown or
- * stale token, or a call from the wrong thread. The C++ owner checks its
- * creating thread first, so -1 means the host has already made the token
- * inactive. Zero and unexpected results are errors and leave the owner intact
- * so reset can be retried.
+ * stale token, or a call from the wrong thread. The wrapper maps only 1 to
+ * `unsubscribed`; every other result is `error` because the ABI does not
+ * distinguish revocation from a thread/lifecycle rejection. Failed removal
+ * keeps the callback context so a live registration cannot be left with a
+ * dangling user-data pointer.
  */
 enum class canvas_input_unsubscribe_result : std::int32_t
 {
     error = -1,
-    already_inactive = 0,
     unsubscribed = 1
 };
 
@@ -238,10 +240,12 @@ class canvas_input_subscription;
  * @brief Move-only owner of one native GAL canvas input subscription.
  *
  * @details The subscription's callback context remains alive until the host
- * has removed or revoked the token. Use reset() on the creating GUI thread
- * before editor reset/unload. If destruction happens on another thread, the
- * callback context is intentionally retained rather than risking a dangling
- * pointer in a still-registered native callback.
+ * confirms removal. Use reset() on the creating GUI thread before editor
+ * reset/unload. If removal is rejected or destruction happens on another
+ * thread, the callback context is intentionally retained rather than risking
+ * a dangling pointer in a still-registered native callback. A stale token is
+ * indistinguishable from a wrong-thread rejection in the C ABI, so this may
+ * conservatively retain (leak) the context after host revocation.
  *
  * @see observe_canvas_input
  * @see KUA_GraphicsApi
@@ -269,21 +273,24 @@ class canvas_input_subscription final
     /**
      * @brief Unsubscribe any current token, then take ownership of another subscription.
      *
-     * @details If the current token cannot be removed, its callback context is
-     * retained to keep any native callback user_data valid.
+     * @details If the current token cannot be removed, this owner remains
+     * unchanged and the source keeps its token. Retry reset() before moving
+     * another subscription into this object.
      */
     canvas_input_subscription& operator=(canvas_input_subscription&& other) noexcept
     {
-        if (this != &other) {
-            dispose_noexcept();
-            m_graphics = other.m_graphics;
-            m_token = other.m_token;
-            m_frame = other.m_frame;
-            m_state = std::move(other.m_state);
-            m_owner_thread = other.m_owner_thread;
-            other.clear_metadata();
-        }
+        if (this == &other)
+            return *this;
 
+        if (m_state && reset() == canvas_input_unsubscribe_result::error)
+            return *this;
+
+        m_graphics = other.m_graphics;
+        m_token = other.m_token;
+        m_frame = other.m_frame;
+        m_state = std::move(other.m_state);
+        m_owner_thread = other.m_owner_thread;
+        other.clear_metadata();
         return *this;
     }
 
@@ -299,35 +306,26 @@ class canvas_input_subscription final
     /**
      * @brief Remove the native callback and release its user-data context.
      *
-     * @return unsubscribed when the host removes the token, already_inactive
-     * when the host has already revoked it, or error when called off the
-     * creating thread or when the host returns an unexpected result. On error
-     * the callback context remains owned so reset can be retried.
+     * @return unsubscribed when the owner is empty or the host removes its
+     * token. Returns error for a wrong-thread call or any rejected/unexpected
+     * host result; the callback context remains owned so reset can be retried.
      */
     [[nodiscard]] canvas_input_unsubscribe_result reset() noexcept
     {
         if (!m_state || !m_token) {
             clear();
-            return canvas_input_unsubscribe_result::already_inactive;
+            return canvas_input_unsubscribe_result::unsubscribed;
         }
 
         if (m_owner_thread != std::this_thread::get_id() || !m_graphics || !m_graphics->ui_canvas_input_unsubscribe)
             return canvas_input_unsubscribe_result::error;
 
         const std::int32_t result = m_graphics->ui_canvas_input_unsubscribe(m_token.value());
-        if (result == 1) {
-            clear();
-            return canvas_input_unsubscribe_result::unsubscribed;
-        }
+        if (result != 1)
+            return canvas_input_unsubscribe_result::error;
 
-        if (result == -1) {
-            // The creating thread was checked above; the token is now unknown
-            // to the host and cannot deliver another callback.
-            clear();
-            return canvas_input_unsubscribe_result::already_inactive;
-        }
-
-        return canvas_input_unsubscribe_result::error;
+        clear();
+        return canvas_input_unsubscribe_result::unsubscribed;
     }
 
   private:
