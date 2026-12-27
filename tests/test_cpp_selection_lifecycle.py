@@ -126,21 +126,24 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
                     event("close-vetoed", editor_kind, frame, token, count=1, close_vetoed=1),
                     event("selection-mutated-after-close-veto", editor_kind, frame, token, count=0, close_vetoed=1),
                     event("callback-after-close-veto", editor_kind, frame, token, count=0, callbacks=1, close_vetoed=1),
-                    event("unsubscribed", editor_kind, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
+                    event("unsubscribed", editor_kind, frame, token, count=0, callbacks=1,
+                          unsubscribed=1, close_vetoed=1),
                     event("shutdown", editor_kind, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
                 )
-                (directory / f"{editor}-process.log").write_text("\\n".join(records) + "\\n", encoding="utf-8")
-                markers = (
+                process_path = directory / f"{editor}-process.log"
+                process_path.write_text("\n".join(records) + "\n", encoding="utf-8")
+                extension_markers = (
                     "selection-close-veto-armed",
                     "graceful-window-close-veto-observed",
                     "graceful-window-close-retried",
                 )
-                (directory / f"{editor}-extension.log").write_text("\\n".join(markers), encoding="utf-8")
+                extension_path = directory / f"{editor}-extension.log"
+                extension_path.write_text("\n".join(extension_markers) + "\n", encoding="utf-8")
             validate_diagnostics(directory, require_close_veto=True)
 
     def test_close_veto_validation_rejects_missing_extension_marker(self) -> None:
         frame, token = 1001, 2001
-        process_log = "\\n".join((
+        process_log = "\n".join((
             event("initialized", 1, 0, 0),
             event("subscribed", 1, frame, token),
             event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
@@ -150,7 +153,9 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             event("shutdown", 1, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
         ))
         with self.assertRaisesRegex(SelectionLifecycleValidationError, "extension log lacks"):
-            validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True, extension_log="selection-close-veto-armed")
+            validate_editor_process_log(
+                "eeschema", 1, process_log, require_close_veto=True, extension_log="selection-close-veto-armed"
+            )
     def test_close_veto_validation_rejects_missing_resumed_callback(self) -> None:
         frame, token = 1001, 2001
         process_log = "\n".join((
