@@ -2,7 +2,8 @@
 
 /**
  * @file editor_client.hpp
- * @brief Frame-scoped C++17 access to Editor values, selection and navigation.
+ * @brief Frame-scoped C++17 access to Editor values, project net classes, selection and navigation.
+ * @details Queries return owned strings, scalars and snapshots. No KiCad-owned model object or host buffer escapes.
  */
 #include <kicad_unstable_api/extension_api.h>
 #include <kicad_unstable_api/typed_handles.hpp>
