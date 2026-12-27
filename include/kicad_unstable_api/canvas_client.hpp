@@ -100,9 +100,9 @@ enum class canvas_input_subscription_result : std::int32_t
  *
  * @details The client borrows the immutable KUA_GraphicsApi table from a v1
  * KUA_HostApi. The host descriptor and graphics table must remain valid while
- * this client is used. It wraps one existing C ABI operation and preserves
- * that operation's caller-buffer and no-write semantics. Input subscriptions are separately optional and expose
- * explicit lifetime tokens; they do not add implicit RAII or retain user_data.
+ * this client is used. The candidate-query method preserves its caller-buffer and no-write semantics. Input
+ * subscriptions are separately optional and expose explicit lifetime tokens; they do not add implicit RAII or
+ * retain user_data.
  *
  * Calls are synchronous and must be made on the owning editor's GUI thread.
  * A nonzero editor-frame token is still validated by the host for liveness and

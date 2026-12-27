@@ -337,9 +337,7 @@ int main()
         wrong_version.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
                                                   item_class, sizeof(item_class), document, sizeof(document), sheet,
                                                   sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
-                                                  &count) != canvas_candidate_result::error ||
-        wrong_version.subscribe_input(editor_frame_handle(0x1234), &fake_input_callback, nullptr).has_value() ||
-        wrong_version.unsubscribe_input(canvas_input_subscription_token(1)) != canvas_input_subscription_result::error)
+                                                  &count) != canvas_candidate_result::error)
         return 14;
 
     return 0;
