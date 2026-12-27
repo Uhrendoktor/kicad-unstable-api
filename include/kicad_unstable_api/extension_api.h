@@ -20,8 +20,8 @@
  *
  * @section kua_main_api API map
  *
- * The @ref KUA_HostApi descriptor points to eight immutable capability tables:
- * @ref KUA_CoreApi, @ref KUA_DispatchApi, @ref KUA_EditorApi,
+ * The @ref KUA_HostApi descriptor points to nine immutable capability tables:
+ * @ref KUA_CoreApi, @ref KUA_DispatchApi, @ref KUA_EditorApi, @ref KUA_PreviewApi,
  * @ref KUA_WindowsApi, @ref KUA_MenusApi, @ref KUA_DockingApi,
  * @ref KUA_PropertiesApi and @ref KUA_GraphicsApi. Each table documents its
  * purpose, members and exact operation contracts.
@@ -1037,6 +1037,65 @@ typedef struct KUA_NetClassProperties
 } KUA_NetClassProperties;
 
 /**
+ * @brief Selects one renderer implemented by a native preview widget.
+ * @details These values are KUA-owned identifiers, not KiCad frame or internal enum ordinals.
+ */
+typedef enum KUA_PreviewKind
+{
+    /** @brief A library symbol rendered by the native Eeschema symbol-preview widget. */
+    KUA_PREVIEW_SYMBOL = 1,
+    /** @brief A root schematic and its hierarchical sheets rendered by an Eeschema preview widget. */
+    KUA_PREVIEW_SCHEMATIC = 2,
+    /** @brief One library footprint rendered by the native PCB footprint-preview panel. */
+    KUA_PREVIEW_FOOTPRINT = 3,
+    /** @brief A private PCB board/layout snapshot rendered by a native PCB preview widget. */
+    KUA_PREVIEW_PCB_LAYOUT = 4
+} KUA_PreviewKind;
+
+/**
+ * @brief Stable body-style choice for a symbol preview.
+ * @details These values are KUA-owned and must be mapped by the host to KiCad's native symbol body style.
+ */
+typedef enum KUA_PreviewSymbolBodyStyle
+{
+    /** @brief Display the normal/default symbol body. */
+    KUA_PREVIEW_SYMBOL_BODY_NORMAL = 0,
+    /** @brief Display the De Morgan alternate body when the symbol provides one. */
+    KUA_PREVIEW_SYMBOL_BODY_DEMORGAN = 1
+} KUA_PreviewSymbolBodyStyle;
+
+/**
+ * @brief Renderer-neutral native preview creation options.
+ * @details Initialize struct_size to sizeof(KUA_PreviewOptions). ABI v1 defines no nonzero flags. The host copies this
+ * value synchronously and retains no pointer.
+ */
+typedef struct KUA_PreviewOptions
+{
+    /** @brief Size of the structure in bytes; set to sizeof(KUA_PreviewOptions). */
+    uint32_t struct_size;
+    /** @brief Reserved renderer-neutral option flags; must be zero in ABI v1. */
+    uint32_t flags;
+} KUA_PreviewOptions;
+
+/**
+ * @brief Copied camera state for one preview-owned GAL view.
+ * @details Coordinates are world internal units (IU), not screen pixels. scale is the native GAL world-to-screen
+ * factor. Center and scale belong only to this preview and never refer to the active editor camera.
+ * Initialize struct_size to sizeof(KUA_PreviewViewport) before get/set operations.
+ */
+typedef struct KUA_PreviewViewport
+{
+    /** @brief Size of the structure in bytes; set to sizeof(KUA_PreviewViewport). */
+    uint32_t struct_size;
+    /** @brief Horizontal center of the native preview view in world IU. */
+    double center_x_iu;
+    /** @brief Vertical center of the native preview view in world IU. */
+    double center_y_iu;
+    /** @brief Positive native GAL world-to-screen scale factor. */
+    double scale;
+} KUA_PreviewViewport;
+
+/**
  * @brief Stable KUA keys for raw built-in fields on placed schematic symbols and PCB footprints.
  * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals. Reference, Value,
  * Datasheet and Description are available on both supported item types. Footprint is a stored SCH_SYMBOL field only;
@@ -1593,6 +1652,156 @@ typedef struct KUA_EditorApi
     int32_t (*ui_schematic_read_symbol)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                         const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
 } KUA_EditorApi;
+
+/**
+ * @brief Typed native preview capability table for ABI v1.
+ * @details One preview handle identifies a native renderer instance and its independent model/view state. Creation
+ * also returns a tracked child-window handle so extensions can position the widget in KUA sizers, notebooks or AUI
+ * panes. Native wheel, drag and touchpad input remains owned by the KiCad widget. Native model, renderer, GAL and
+ * wxWindow pointers stay inside the owning KiCad KIFACE; none crosses this C ABI. The symbol and hierarchical
+ * schematic factories are compiled into Eeschema, while the footprint and independent PCB-layout factories are
+ * compiled into PCBNew by the KUA CMake source overlay. A stock prebuilt KIFACE without that overlay returns 0
+ * from create for its renderer kinds; no screenshot or raster substitute is used.
+ */
+typedef struct KUA_PreviewApi
+{
+    /**
+     * @brief Create one native preview widget of the requested renderer kind.
+     * @details The parent must be a live KUA window belonging to editor_frame. Both output ranges must be valid,
+     * pairwise non-overlapping storage. options may be NULL for defaults; otherwise struct_size must match the v1
+     * structure and flags must be zero. The native widget owns its own model/view/GAL state and is a child of parent.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param parent_window Live KUA child or root window handle under editor_frame.
+     * @param preview_kind One of KUA_PREVIEW_SYMBOL, KUA_PREVIEW_SCHEMATIC, KUA_PREVIEW_FOOTPRINT or
+     * KUA_PREVIEW_PCB_LAYOUT.
+     * @param options Optional renderer-neutral creation options; NULL selects defaults.
+     * @param preview_handle Required output receiving a new opaque preview token.
+     * @param child_window_handle Required output receiving the tracked wxWindow token for native layout/visibility.
+     * @return 1 and both nonzero handles when created; 0 when the kind is valid but its native KiCad factory is not
+     * available in this host build; -1 for invalid/overlapping outputs, options, kind, parent/editor, thread or failure.
+     * Outputs are unchanged unless the operation returns 1.
+     * @example examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_create)(uint64_t editor_frame, uint64_t parent_window, uint32_t preview_kind,
+                                 const KUA_PreviewOptions* options, uint64_t* preview_handle,
+                                 uint64_t* child_window_handle);
+
+    /**
+     * @brief Load a library symbol into an Eeschema-native symbol preview.
+     * @details The preview must have kind KUA_PREVIEW_SYMBOL. unit is one-based; body_style is one of
+     * KUA_PREVIEW_SYMBOL_BODY_NORMAL or KUA_PREVIEW_SYMBOL_BODY_DEMORGAN. The owning project/library identity is
+     * resolved by KiCad. The preview loads copied library content into its own schematic view, not the active screen.
+     * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_SYMBOL.
+     * @param library_nickname Configured symbol library nickname, for example "Device".
+     * @param symbol_name Exact symbol item name in that library, for example "R".
+     * @param unit One-based symbol unit to display; use 1 for the common single-unit case.
+     * @param body_style KUA_PreviewSymbolBodyStyle selector for the normal or De Morgan body.
+     * @return 1 when loaded; 0 when a well-formed library item is unavailable; -1 for invalid source, wrong preview
+     * kind, stale handle, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_load_symbol)(uint64_t preview_handle, const char* library_nickname, const char* symbol_name,
+                                      int32_t unit, uint32_t body_style);
+
+    /**
+     * @brief Load a root schematic and its hierarchy into an independent Eeschema preview.
+     * @details project_path identifies the owning .kicad_pro project and schematic_path identifies the root .kicad_sch
+     * file. KiCad resolves hierarchical child sheets relative to that root and project; the active editor document,
+     * sheet selection, modified state and undo history are not reused or modified.
+     * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_SCHEMATIC.
+     * @param project_path UTF-8 path to the matching KiCad project file.
+     * @param schematic_path UTF-8 path to the root schematic file.
+     * @return 1 when loaded; 0 when a well-formed source cannot be opened; -1 for invalid paths, wrong preview kind,
+     * stale handle, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_load_schematic)(uint64_t preview_handle, const char* project_path,
+                                         const char* schematic_path);
+
+    /**
+     * @brief Load one configured library footprint into a native PCB footprint preview.
+     * @details The preview owns a private dummy board and GAL view. The configured project footprint-library table
+     * resolves the library nickname and item. Loading the footprint does not change the active board, selection,
+     * viewport, modified flag or undo history.
+     * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_FOOTPRINT.
+     * @param library_nickname Configured KiCad footprint library nickname, for example "Resistor_SMD".
+     * @param footprint_name Exact footprint item name in that library, for example "R_0603_1608Metric".
+     * @return 1 when loaded; 0 when the configured library item is unavailable; -1 for invalid source, wrong preview
+     * kind, stale handle, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_load_footprint)(uint64_t preview_handle, const char* library_nickname,
+                                         const char* footprint_name);
+
+    /**
+     * @brief Load a PCB layout file into an independent native PCB layout preview.
+     * @details project_path provides the project library/settings context and board_path identifies the .kicad_pcb
+     * snapshot to display. The loader must create a private BOARD and GAL view; it must not borrow the active board or
+     * camera, or mark the active document modified.
+     * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_PCB_LAYOUT.
+     * @param project_path UTF-8 path to the matching KiCad project file.
+     * @param board_path UTF-8 path to the .kicad_pcb board snapshot.
+     * @return 1 when loaded; 0 when a well-formed source cannot be opened; -1 for invalid paths, wrong preview kind,
+     * stale handle, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_load_pcb_layout)(uint64_t preview_handle, const char* project_path, const char* board_path);
+
+    /**
+     * @brief Fit the current preview content to its own viewport.
+     * @details Uses the native widget's content bounds and fit behavior. It never fits or changes the active editor
+     * camera. Loading a new source may already perform an initial fit; extensions can call this after resizing.
+     * @param preview_handle Live preview token.
+     * @return 1 when fitted; 0 when the preview has no loaded content; -1 for stale/wrong-kind handle, unavailable fit
+     * operation, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_fit)(uint64_t preview_handle);
+
+    /**
+     * @brief Request a native repaint of the preview without resetting its camera.
+     * @param preview_handle Live preview token.
+     * @return 1 when refresh is requested; -1 for a stale/foreign handle, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_refresh)(uint64_t preview_handle);
+
+    /**
+     * @brief Copy the preview's current camera center and scale into caller-owned storage.
+     * @details struct_size must equal sizeof(KUA_PreviewViewport). The values are copied from the independent native
+     * view and do not expose the GAL or view pointer.
+     * @param preview_handle Live handle returned by ui_preview_create.
+     * @param viewport Required output initialized with struct_size.
+     * @return 1 when copied; -1 for null/incorrect output structure, stale handle, unsupported viewport query,
+     * wrong thread or native failure. The output is unchanged on failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_get_viewport)(uint64_t preview_handle, KUA_PreviewViewport* viewport);
+
+    /**
+     * @brief Set the preview's independent camera center and native GAL scale.
+     * @details struct_size must equal sizeof(KUA_PreviewViewport); coordinates are world IU and scale must be finite
+     * and positive. The host applies the values only to this preview widget and requests a native repaint.
+     * @param preview_handle Live preview token.
+     * @param viewport Caller-owned center/scale snapshot.
+     * @return 1 when applied; -1 for invalid structure/coordinates/scale, stale handle, unsupported setter, wrong
+     * thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_set_viewport)(uint64_t preview_handle, const KUA_PreviewViewport* viewport);
+
+    /**
+     * @brief Destroy a preview widget and invalidate its preview and child-window handles.
+     * @details The native child window is destroyed through wxWidgets on the GUI thread. Parent destruction also
+     * invalidates the preview token. Calling window destruction through KUA_WindowsApi has the same invalidation
+     * effect; do not delete a borrowed wxWindow pointer.
+     * @param preview_handle Live preview token returned by ui_preview_create.
+     * @return 1 when the widget is destroyed; -1 for stale/foreign handles, wrong thread or native failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    int32_t (*ui_preview_destroy)(uint64_t preview_handle);
+} KUA_PreviewApi;
+
 
 /**
  * @brief Windows capability table for ABI v1.
@@ -3958,6 +4167,8 @@ typedef struct KUA_HostApi
     const KUA_PropertiesApi* properties;
     /** @brief GAL graphics, view and canvas-input capability. */
     const KUA_GraphicsApi* graphics;
+    /** @brief Typed native preview widget creation and independent viewport control. */
+    const KUA_PreviewApi* previews;
 } KUA_HostApi;
 
 /**
