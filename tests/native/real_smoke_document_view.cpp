@@ -1002,7 +1002,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window
             ? state.host->editor->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
             : -1;
-    const int32_t document_modified = frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
+    const int32_t document_modified =
+        frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
 
     char document_uuid[64]{};
     const int32_t document_identity_length =
@@ -1294,7 +1295,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             : -1;
     const int32_t selection_count_after_bounds =
         frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
-    const int32_t modified_after_bounds = frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
+    const int32_t modified_after_bounds =
+        frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
     const bool bounds_values_ok =
         item_bounds_result == 1 &&
         ((item_bounds_has == 0 && item_bounds_left == 0.0 && item_bounds_top == 0.0 && item_bounds_right == 0.0 &&
