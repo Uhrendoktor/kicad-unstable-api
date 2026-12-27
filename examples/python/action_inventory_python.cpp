@@ -59,7 +59,7 @@ void kua_bind_plugin(py::module_& module)
                               blocked_post->invoked.load(std::memory_order_acquire));
     });
 
-    // Exercise EditorContext::post_to_gui from two native worker threads.
+    // Exercise EditorContext::post_to_gui concurrently from the GUI and a worker thread.
     // The host fixture deliberately rejects the first dispatch attempt while
     // the second worker is already trying to enqueue its callback.
     module.def("post_competing_gui_callbacks", [first_accepted, second_accepted, first_called, second_called]() {
