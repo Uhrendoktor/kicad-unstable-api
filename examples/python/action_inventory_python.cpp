@@ -12,6 +12,16 @@
 
 namespace py = pybind11;
 
+namespace
+{
+struct blocked_gui_post_state
+{
+    std::thread worker;
+    std::atomic<int> accepted{-1};
+    std::atomic<int> invoked{0};
+};
+} // namespace
+
 /**
  * @file action_inventory_python.cpp
  * @brief Python entry point for the existing KUA native action-inventory example.
@@ -27,6 +37,28 @@ void kua_bind_plugin(py::module_& module)
     auto second_accepted = std::make_shared<std::atomic<int>>(-1);
     auto first_called = std::make_shared<std::atomic<int>>(0);
     auto second_called = std::make_shared<std::atomic<int>>(0);
+    auto blocked_post = std::make_shared<blocked_gui_post_state>();
+
+    module.def("start_blocked_gui_post", [blocked_post] {
+        if (blocked_post->worker.joinable())
+            throw std::runtime_error("Previous blocked GUI post was not joined");
+        auto context = py::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
+        blocked_post->accepted.store(-1, std::memory_order_relaxed);
+        blocked_post->invoked.store(0, std::memory_order_relaxed);
+        blocked_post->worker = std::thread([blocked_post, context] {
+            const bool accepted = context.post_to_gui([blocked_post] {
+                blocked_post->invoked.fetch_add(1, std::memory_order_relaxed);
+            });
+            blocked_post->accepted.store(accepted ? 1 : 0, std::memory_order_release);
+        });
+    });
+
+    module.def("finish_blocked_gui_post", [blocked_post] {
+        if (blocked_post->worker.joinable())
+            blocked_post->worker.join();
+        return std::make_pair(blocked_post->accepted.load(std::memory_order_acquire),
+                              blocked_post->invoked.load(std::memory_order_acquire));
+    });
 
     // Exercise EditorContext::post_to_gui from two native worker threads.
     // The host fixture deliberately rejects the first dispatch attempt while
