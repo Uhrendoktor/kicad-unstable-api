@@ -3,6 +3,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <limits>
@@ -16,6 +17,10 @@ std::int32_t status = 1;
 int mutations{};
 bool fail_second{};
 int path_calls{};
+int field_mode{};
+int field_calls{};
+std::uint32_t expected_field_kind{KUA_UI_DOCUMENT_FIELD_REFERENCE};
+std::string field_text;
 
 std::int32_t copy(const std::string& value, char* out, std::uint32_t capacity)
 {
@@ -107,6 +112,78 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     host.editor_kind = KUA_EDITOR_SCHEMATIC;
 }
 
+void inspect_builtin_fields(const editor_client& client, KUA_EditorApi& api, const item_ref& item)
+{
+    api.ui_document_get_builtin_field_value =
+        [](std::uint64_t f, const char* document, const char* sheet, const char* uuid, std::uint32_t kind,
+           std::int32_t* found, char* buffer, std::uint32_t capacity) {
+            assert(f == frame && std::strcmp(document, "root") == 0 && std::strcmp(sheet, "/root/b") == 0);
+            assert(std::strcmp(uuid, "same-symbol") == 0 && kind == expected_field_kind && found);
+            ++field_calls;
+
+            if (field_mode == 6)
+                return -1;
+            if (field_mode == 0) {
+                *found = 0;
+                return 0;
+            }
+            if (field_mode == 5) {
+                *found = 2;
+                return 0;
+            }
+
+            *found = 1;
+            std::string text = field_text;
+            if (field_mode == 3 && buffer)
+                text = "changed";
+            if (buffer) {
+                if (field_mode == 4) {
+                    std::memset(buffer, 0x7f, capacity);
+                } else {
+                    assert(capacity > 0);
+                    const auto written = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
+                    std::memcpy(buffer, text.data(), written);
+                    buffer[written] = '\0';
+                }
+            }
+            return static_cast<std::int32_t>(text.size());
+        };
+
+    field_calls = 0;
+    field_mode = 0;
+    auto absent = client.builtin_field(item, builtin_field_kind::reference);
+    assert(absent && !absent->found && absent->value.empty() && field_calls == 1);
+
+    field_mode = 1;
+    field_text.clear();
+    auto empty = client.builtin_field(item, builtin_field_kind::value);
+    assert(empty && empty->found && empty->value.empty() && field_calls == 3);
+
+    field_mode = 2;
+    field_text = "R_\xc2\xb5";
+    expected_field_kind = KUA_UI_DOCUMENT_FIELD_FOOTPRINT;
+    auto value = client.builtin_field(item, builtin_field_kind::footprint);
+    assert(value && value->found && value->value == field_text && field_calls == 5);
+
+    field_mode = 3;
+    field_text = "x";
+    assert(!client.builtin_field(item, builtin_field_kind::datasheet) && field_calls == 7);
+
+    field_mode = 4;
+    field_text = "unterminated";
+    assert(!client.builtin_field(item, builtin_field_kind::description) && field_calls == 9);
+
+    field_mode = 5;
+    assert(!client.builtin_field(item, builtin_field_kind::reference) && field_calls == 10);
+    field_mode = 6;
+    assert(!client.builtin_field(item, builtin_field_kind::reference) && field_calls == 11);
+
+    const auto calls = field_calls;
+    assert(!client.builtin_field(item, static_cast<builtin_field_kind>(999)) && field_calls == calls);
+    const item_ref invalid{item.scope, std::string("bad\0uuid", 8)};
+    assert(!client.builtin_field(invalid, builtin_field_kind::reference) && field_calls == calls);
+}
+
 void use_items(const editor_client& client, KUA_EditorApi& api)
 {
     api.ui_selection_get_count = [](std::uint64_t) { return status; };
@@ -134,6 +211,7 @@ void use_items(const editor_client& client, KUA_EditorApi& api)
     const auto a = selected->front().item;
     const auto b = selected->back().item;
     assert(a.uuid == b.uuid && a.scope.sheet_path != b.scope.sheet_path);
+    inspect_builtin_fields(client, api, b);
 
     api.ui_document_get_item_class = [](std::uint64_t, const char*, const char* sheet, const char*, char* p,
                                         std::uint32_t n) {

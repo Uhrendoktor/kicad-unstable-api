@@ -56,6 +56,27 @@ struct board_counts
     std::uint64_t footprints{}, track_items{}, drawings{}, zones{};
 };
 
+/** @brief Stable KUA key for a built-in symbol or footprint field. */
+enum class builtin_field_kind : std::uint32_t
+{
+    reference = KUA_UI_DOCUMENT_FIELD_REFERENCE,     ///< Reference field.
+    value = KUA_UI_DOCUMENT_FIELD_VALUE,             ///< Value field.
+    footprint = KUA_UI_DOCUMENT_FIELD_FOOTPRINT,     ///< Schematic symbol footprint field.
+    datasheet = KUA_UI_DOCUMENT_FIELD_DATASHEET,     ///< Datasheet field.
+    description = KUA_UI_DOCUMENT_FIELD_DESCRIPTION ///< Description field.
+};
+
+/**
+ * @brief A copied raw value for one built-in schematic-symbol or PCB-footprint field.
+ * @details The found flag distinguishes a missing/inapplicable field from a present field whose stored value is empty.
+ * The value is the raw stored EDA_TEXT text; it is not inherited, variant-resolved or display-defaulted.
+ */
+struct builtin_field_snapshot
+{
+    bool found{};      ///< True when the requested stored field exists on the addressed item.
+    std::string value; ///< Raw UTF-8 field text; empty when absent or stored as an empty string.
+};
+
 /** @brief Native mutation or focus outcome. No implicit success from a nonzero error code. */
 enum class editor_result
 {
@@ -325,6 +346,62 @@ class editor_client final
                                                      item.scope.sheet_path.c_str(), item.uuid.c_str(), buffer,
                                                      capacity);
         });
+    }
+
+    /**
+     * @brief Read one built-in field from an item in the active document and sheet.
+     * @details This copies the raw stored EDA_TEXT value. It does not resolve inherited/project values,
+     * variant overrides, display defaults or custom user fields. Eeschema requires the supplied sheet path
+     * to be the currently active full sheet-instance path; PCB uses an empty sheet path. The accessor makes
+     * a length query followed by a copy and rejects changed field availability/length or malformed output.
+     * @param item Full document and instance address.
+     * @param kind One of the stable KUA built-in keys; footprint is stored only on schematic symbols.
+     * @return A snapshot with found=false for a missing/inapplicable item or field; nullopt for invalid scope,
+     * unavailable API, wrong thread, or inconsistent host output.
+     * @see KUA_UiDocumentFieldKind
+     * @example tests/native/test_kua_editor_client.cpp
+     */
+    [[nodiscard]] std::optional<builtin_field_snapshot> builtin_field(const item_ref& item,
+                                                                       builtin_field_kind kind) const
+    {
+        if (!m_api || !m_api->ui_document_get_builtin_field_value || !detail::valid(item))
+            return std::nullopt;
+
+        std::uint32_t native_kind = 0;
+        switch (kind) {
+        case builtin_field_kind::reference:
+        case builtin_field_kind::value:
+        case builtin_field_kind::footprint:
+        case builtin_field_kind::datasheet:
+        case builtin_field_kind::description:
+            native_kind = static_cast<std::uint32_t>(kind);
+            break;
+        default:
+            return std::nullopt;
+        }
+
+        const auto read = [&](std::int32_t* found, char* buffer, std::uint32_t capacity) {
+            return m_api->ui_document_get_builtin_field_value(
+                m_frame.value(), item.scope.document_uuid.c_str(), item.scope.sheet_path.c_str(), item.uuid.c_str(),
+                native_kind, found, buffer, capacity);
+        };
+
+        std::int32_t found = -1;
+        const auto length = read(&found, nullptr, 0);
+        if (length < 0 || (found != 0 && found != 1) || (found == 0 && length != 0))
+            return std::nullopt;
+        if (found == 0)
+            return builtin_field_snapshot{false, {}};
+
+        const auto capacity = static_cast<std::uint32_t>(length) + 1u;
+        std::string value(capacity, '\x7f');
+        std::int32_t copied_found = -1;
+        if (read(&copied_found, value.data(), capacity) != length || copied_found != 1 ||
+            value.find('\0') != value.size() - 1u)
+            return std::nullopt;
+
+        value.pop_back();
+        return builtin_field_snapshot{true, std::move(value)};
     }
 
     /**
