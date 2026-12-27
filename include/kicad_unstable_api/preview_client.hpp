@@ -11,9 +11,11 @@
  * and its destructor performs no GUI call; explicitly call destroy() on the GUI thread for early teardown. Parent and
  * editor destruction invalidate both preview and child-window handles.
  *
- * ABI v1 supports one implemented native renderer: PCB footprints. Symbol, hierarchical schematic and complete
- * PCB-layout factories use exactly the same API shape but currently return unsupported until KiCad exports safe
- * factories for those renderers. No raster, screenshot or alternate renderer is substituted.
+ * ABI v1 defines four renderer kinds. An optional CMake source overlay compiles private, versioned bridge
+ * translation units into the matching Eeschema and PCBNew KIFACE object libraries so the SDK can construct
+ * KiCad's existing native preview controls without importing their private C++ symbols into the KUA proxy.
+ * Stock prebuilt KIFACEs do not contain the bridge and return unsupported. Exact-source compilation and live
+ * interaction validation are tracked separately. No raster, screenshot or alternate renderer is substituted.
  *
  * @see KUA_PreviewApi
  * @see examples/cpp/native-previews/native_previews.cpp
@@ -421,7 +423,7 @@ class preview_client final
     [[nodiscard]] preview_load_creation create_and_load(window_handle parent, const Source& source,
                                                          preview_options options = {}) const noexcept
     {
-        const auto created = create(parent, detail::source_kind<Source>(), options);
+        auto created = create(parent, detail::source_kind<Source>(), options);
         if (!created.widget)
             return {created.status, preview_status::error, std::nullopt};
 
@@ -453,4 +455,3 @@ class preview_client final
 
 } // namespace kua
 
-#endif // KICAD_UNSTABLE_API_PREVIEW_CLIENT_HPP
