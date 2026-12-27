@@ -35,6 +35,7 @@
 #include "sizer_api.h"
 #include "selection_observer_api.h"
 #include "ui_handle_registry.h"
+#include "editor_build_config.h"
 
 #include <kiway.h>
 #include <kiway_player.h>
@@ -95,7 +96,7 @@ extern "C" KUA_EXPORT KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE
 
 namespace
 {
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
 constexpr uint32_t kEditorKind = KUA_EDITOR_PCB;
 #else
 constexpr uint32_t kEditorKind = KUA_EDITOR_SCHEMATIC;
@@ -103,7 +104,7 @@ constexpr uint32_t kEditorKind = KUA_EDITOR_SCHEMATIC;
 
 bool is_primary_editor_frame(int class_id)
 {
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     return class_id == FRAME_PCB_EDITOR;
 #else
     return class_id == FRAME_SCH;
@@ -1004,7 +1005,7 @@ void* ui_window_get_native_window(uint64_t window_handle)
 
 uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
 {
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     (void)eeschema_frame_handle;
     return 0;
 #else
@@ -2634,7 +2635,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         return;
     }
 
-#if !defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
     if (window && class_id == FRAME_SCH_SYMBOL_EDITOR) {
         // The Symbol Editor is a KIWAY_PLAYER, not an EDA_DRAW_FRAME. Register only its
         // wxWindow root and intentionally leave canvas/view null; primary document/GAL
