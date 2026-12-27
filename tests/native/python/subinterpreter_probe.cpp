@@ -612,9 +612,13 @@ void verify_example_plugins()
     g_reject_next_dispatch.store(true, std::memory_order_release);
     require(!editor_context.post_to_gui(std::move(rejected_callback)),
             "the controlled outer GUI post should be rejected");
-    require(reentrant_destructions.load(std::memory_order_relaxed) == 1 &&
-                nested_post_accepted.load(std::memory_order_acquire) == 1,
-            "rejected callback destruction could not re-enter GUI dispatch after the mutex was released");
+    const int reentrant_destruction_count = reentrant_destructions.load(std::memory_order_relaxed);
+    const int nested_post_result = nested_post_accepted.load(std::memory_order_acquire);
+    require(reentrant_destruction_count == 1 && nested_post_result == 1,
+            "rejected callback destruction could not re-enter GUI dispatch after the mutex was released "
+            "(destructions=" +
+                std::to_string(reentrant_destruction_count) + ", nested_post=" + std::to_string(nested_post_result) +
+                ")");
     pump_one_queued_gui_callback();
     require(nested_callback_invoked.load(std::memory_order_relaxed) == 1,
             "the callback posted by rejected-state destruction did not execute exactly once");
