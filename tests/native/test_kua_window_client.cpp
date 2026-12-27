@@ -274,6 +274,451 @@ std::int32_t fake_get_position(std::uint64_t window, std::int32_t* x, std::int32
     *y = 29;
     return 1;
 }
+
+std::int32_t g_children_query_count{2};
+std::int32_t g_children_copy_count{2};
+std::uint32_t g_children_calls{};
+std::uint64_t g_child_tokens[2]{UINT64_C(0x7001), UINT64_C(0x7002)};
+std::int32_t fake_children(std::uint64_t parent, std::uint64_t* handles, std::uint32_t capacity)
+{
+    g_last_window = parent;
+    ++g_children_calls;
+    if (!handles)
+        return g_children_query_count;
+    const auto count = std::min(capacity, static_cast<std::uint32_t>(g_children_query_count));
+    for (std::uint32_t i = 0; i < count; ++i)
+        handles[i] = g_child_tokens[i];
+    return g_children_copy_count;
+}
+
+std::int32_t g_top_level_query_count{1};
+std::int32_t g_top_level_copy_count{1};
+std::uint32_t g_top_level_calls{};
+std::uint64_t g_top_level_tokens[2]{UINT64_C(0x7101), UINT64_C(0x7102)};
+std::int32_t fake_top_level_windows(std::uint64_t frame, std::uint64_t* handles, std::uint32_t capacity)
+{
+    g_last_window = frame;
+    ++g_top_level_calls;
+    if (!handles)
+        return g_top_level_query_count;
+    const auto count = std::min(capacity, static_cast<std::uint32_t>(g_top_level_query_count));
+    for (std::uint32_t i = 0; i < count; ++i)
+        handles[i] = g_top_level_tokens[i];
+    return g_top_level_copy_count;
+}
+
+std::uint32_t g_class_name_calls{};
+char* g_class_name_buffer{};
+std::uint32_t g_class_name_capacity{};
+std::int32_t g_class_name_result{1};
+std::int32_t fake_class_name(std::uint64_t window, char* buffer, std::uint32_t capacity)
+{
+    ++g_class_name_calls;
+    g_last_window = window;
+    g_class_name_buffer = buffer;
+    g_class_name_capacity = capacity;
+    if (g_class_name_result == 1 && buffer && capacity > 0) {
+        constexpr char value[] = "wxPanel";
+        const auto count = std::min<std::size_t>(sizeof(value) - 1, capacity - 1);
+        std::memcpy(buffer, value, count);
+        buffer[count] = '\0';
+    }
+    return g_class_name_result;
+}
+
+std::uint32_t g_sizer_create_kind{};
+std::int32_t g_sizer_orientation{}, g_sizer_rows{}, g_sizer_cols{}, g_sizer_vgap{}, g_sizer_hgap{};
+std::uint32_t g_sizer_create_calls{};
+std::uint64_t g_sizer_create_result{UINT64_C(0x7201)};
+std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows,
+                                std::int32_t cols, std::int32_t vgap, std::int32_t hgap)
+{
+    ++g_sizer_create_calls;
+    g_sizer_create_kind = kind;
+    g_sizer_orientation = orientation;
+    g_sizer_rows = rows;
+    g_sizer_cols = cols;
+    g_sizer_vgap = vgap;
+    g_sizer_hgap = hgap;
+    return g_sizer_create_result;
+}
+
+std::uint64_t g_sizer_parent{}, g_sizer_child{};
+std::int32_t g_sizer_proportion{}, g_sizer_flags{}, g_sizer_border{};
+std::uint32_t g_sizer_add_calls{};
+std::int32_t g_sizer_add_result{1};
+std::int32_t fake_sizer_add(std::uint64_t sizer, std::uint64_t child, std::int32_t proportion,
+                            std::int32_t flags, std::int32_t border)
+{
+    ++g_sizer_add_calls;
+    g_sizer_parent = sizer;
+    g_sizer_child = child;
+    g_sizer_proportion = proportion;
+    g_sizer_flags = flags;
+    g_sizer_border = border;
+    return g_sizer_add_result;
+}
+
+std::uint32_t g_set_sizer_calls{};
+std::uint64_t g_set_sizer_window{}, g_set_sizer_sizer{};
+std::int32_t g_set_sizer_result{1};
+std::int32_t fake_set_sizer(std::uint64_t window, std::uint64_t sizer)
+{
+    ++g_set_sizer_calls;
+    g_set_sizer_window = window;
+    g_set_sizer_sizer = sizer;
+    return g_set_sizer_result;
+}
+
+std::uint32_t g_layout_calls{};
+std::uint64_t g_layout_window{};
+std::int32_t g_layout_result{1};
+std::int32_t fake_layout(std::uint64_t window)
+{
+    ++g_layout_calls;
+    g_layout_window = window;
+    return g_layout_result;
+}
+
+std::uint32_t g_notebook_calls{};
+std::uint64_t g_notebook{}, g_notebook_page{};
+std::uint32_t g_notebook_index{};
+const char* g_notebook_text{};
+std::int32_t g_notebook_flag{};
+std::int32_t g_notebook_result{1};
+std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label, std::int32_t select)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_page = page;
+    g_notebook_text = label;
+    g_notebook_flag = select;
+    return g_notebook_result;
+}
+std::int32_t fake_notebook_insert_page(std::uint64_t notebook, std::uint32_t index, std::uint64_t page,
+                                       const char* label, std::int32_t select)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    g_notebook_page = page;
+    g_notebook_text = label;
+    g_notebook_flag = select;
+    return g_notebook_result;
+}
+std::int32_t fake_notebook_remove_page(std::uint64_t notebook, std::uint32_t index)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    return g_notebook_result;
+}
+std::int32_t fake_notebook_delete_page(std::uint64_t notebook, std::uint32_t index)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    return g_notebook_result;
+}
+std::int32_t g_notebook_page_count{3};
+std::int32_t fake_notebook_page_count(std::uint64_t notebook)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    return g_notebook_page_count;
+}
+std::int32_t g_notebook_set_selection_result{1};
+std::int32_t g_notebook_selection_index{};
+std::int32_t fake_notebook_set_selection(std::uint64_t notebook, std::int32_t index)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_selection_index = index;
+    return g_notebook_set_selection_result;
+}
+std::int32_t fake_notebook_page_text(std::uint64_t notebook, std::uint32_t index, char* buffer, std::uint32_t capacity)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    if (buffer && capacity > 0) {
+        constexpr char value[] = "Notebook page";
+        const auto count = std::min<std::size_t>(sizeof(value) - 1, capacity - 1);
+        std::memcpy(buffer, value, count);
+        buffer[count] = '\0';
+    }
+    return g_notebook_result;
+}
+std::uint64_t g_notebook_page_handle{UINT64_C(0x7301)};
+std::uint64_t fake_notebook_page(std::uint64_t notebook, std::uint32_t index)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    return g_notebook_page_handle;
+}
+std::int32_t g_notebook_selection_value{1};
+std::int32_t fake_notebook_selection(std::uint64_t notebook)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    return g_notebook_selection_value;
+}
+std::int32_t fake_notebook_set_page_text(std::uint64_t notebook, std::uint32_t index, const char* text)
+{
+    ++g_notebook_calls;
+    g_notebook = notebook;
+    g_notebook_index = index;
+    g_notebook_text = text;
+    return g_notebook_result;
+}
+
+std::uint64_t g_observer_token{UINT64_C(0x7401)};
+std::uint64_t g_observer_frame{};
+KUA_UiWindowEventCallback g_observer_callback{};
+void* g_observer_user_data{};
+std::uint32_t g_observe_calls{};
+std::int32_t g_unobserve_result{1};
+std::uint32_t g_unobserve_calls{};
+std::uint64_t fake_window_observe(std::uint64_t frame, KUA_UiWindowEventCallback callback, void* user_data)
+{
+    ++g_observe_calls;
+    g_observer_frame = frame;
+    g_observer_callback = callback;
+    g_observer_user_data = user_data;
+    return g_observer_token;
+}
+std::int32_t fake_window_unobserve(std::uint64_t token)
+{
+    ++g_unobserve_calls;
+    return token == g_observer_token ? g_unobserve_result : -1;
+}
+
+void fake_window_event_callback(std::uint64_t, std::uint32_t, void*) {}
+
+int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windows, window_handle child)
+{
+    using kua::sizer_handle;
+    using kua::window_operation_result;
+
+    windows.ui_window_get_children = fake_children;
+    windows.ui_window_get_top_level_windows = fake_top_level_windows;
+    windows.ui_window_get_class_name = fake_class_name;
+    windows.ui_sizer_create = fake_sizer_create;
+    windows.ui_sizer_add = fake_sizer_add;
+    windows.ui_window_set_sizer = fake_set_sizer;
+    windows.ui_window_layout = fake_layout;
+    windows.ui_notebook_add_page = fake_notebook_add_page;
+    windows.ui_notebook_insert_page = fake_notebook_insert_page;
+    windows.ui_notebook_remove_page = fake_notebook_remove_page;
+    windows.ui_notebook_delete_page = fake_notebook_delete_page;
+    windows.ui_notebook_get_page_count = fake_notebook_page_count;
+    windows.ui_notebook_set_selection = fake_notebook_set_selection;
+    windows.ui_notebook_get_page_text = fake_notebook_page_text;
+    windows.ui_notebook_get_page = fake_notebook_page;
+    windows.ui_notebook_get_selection = fake_notebook_selection;
+    windows.ui_notebook_set_page_text = fake_notebook_set_page_text;
+    windows.ui_window_observe = fake_window_observe;
+    windows.ui_window_unobserve = fake_window_unobserve;
+
+    // Hierarchy reads are copied as complete, owned snapshots.
+    g_children_query_count = 2;
+    g_children_copy_count = 2;
+    g_children_calls = 0;
+    auto children = client.children(child);
+    if (!children || children->size() != 2 || children->at(0).value() != g_child_tokens[0] ||
+        children->at(1).value() != g_child_tokens[1] || g_children_calls != 2)
+        return 101;
+    g_children_calls = 0;
+    g_children_copy_count = 3;
+    if (client.children(child).has_value() || g_children_calls != 2)
+        return 102;
+    g_children_calls = 0;
+    g_children_query_count = 0;
+    auto no_children = client.children(child);
+    if (!no_children || !no_children->empty() || g_children_calls != 1)
+        return 103;
+    g_children_query_count = 2;
+    g_children_copy_count = 2;
+
+    g_top_level_calls = 0;
+    auto top = client.top_level_windows(window_handle(0x7501));
+    if (!top || top->size() != 1 || top->front().value() != g_top_level_tokens[0] ||
+        g_top_level_calls != 2)
+        return 104;
+    g_top_level_calls = 0;
+    g_top_level_copy_count = 2;
+    if (client.top_level_windows(window_handle(0x7501)).has_value() || g_top_level_calls != 2)
+        return 105;
+    g_top_level_calls = 0;
+    g_top_level_query_count = -1;
+    if (client.top_level_windows(window_handle(0x7501)).has_value() || g_top_level_calls != 1)
+        return 106;
+    g_top_level_query_count = 1;
+    g_top_level_copy_count = 1;
+
+    char class_name[5]{};
+    if (client.class_name(child, class_name, sizeof(class_name)) != window_operation_result::applied ||
+        std::strcmp(class_name, "wxPa") != 0 || g_class_name_buffer != class_name ||
+        g_class_name_capacity != sizeof(class_name))
+        return 107;
+    if (client.class_name(child, nullptr, sizeof(class_name)) != window_operation_result::error ||
+        client.class_name(child, class_name, 0) != window_operation_result::error)
+        return 108;
+
+    // Sizers preserve the typed handle domains while forwarding native parameters.
+    g_sizer_create_result = 0;
+    if (client.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value())
+        return 109;
+    g_sizer_create_result = UINT64_C(0x7201);
+    auto sizer = client.create_sizer(KUA_UI_SIZER_FLEX_GRID, 0, 2, 3, 4, 5);
+    if (!sizer || sizer->value() != g_sizer_create_result || g_sizer_create_kind != KUA_UI_SIZER_FLEX_GRID ||
+        g_sizer_orientation != 0 || g_sizer_rows != 2 || g_sizer_cols != 3 || g_sizer_vgap != 4 ||
+        g_sizer_hgap != 5)
+        return 110;
+    if (client.add_to_sizer(sizer_handle{}, child, 1, 2, 3) != window_operation_result::error ||
+        client.add_to_sizer(*sizer, window_handle{}, 1, 2, 3) != window_operation_result::error ||
+        client.add_to_sizer(*sizer, sizer_handle{}, 1, 2, 3) != window_operation_result::error)
+        return 111;
+    if (client.add_to_sizer(*sizer, child, 2, 0x40, 6) != window_operation_result::applied ||
+        g_sizer_parent != sizer->value() || g_sizer_child != child.value() ||
+        g_sizer_proportion != 2 || g_sizer_flags != 0x40 || g_sizer_border != 6)
+        return 112;
+    if (client.add_to_sizer(*sizer, sizer_handle(0x7202), 3, 0x80, 7) != window_operation_result::applied ||
+        g_sizer_child != UINT64_C(0x7202))
+        return 113;
+    g_sizer_add_result = -1;
+    if (client.add_to_sizer(*sizer, child, 1, 0, 0) != window_operation_result::error)
+        return 114;
+    g_sizer_add_result = 1;
+
+    if (client.set_sizer(window_handle{}, *sizer) != window_operation_result::error ||
+        client.set_sizer(child, sizer_handle{}) != window_operation_result::error)
+        return 115;
+    if (client.set_sizer(child, *sizer) != window_operation_result::applied ||
+        g_set_sizer_window != child.value() || g_set_sizer_sizer != sizer->value())
+        return 116;
+    g_set_sizer_result = -1;
+    if (client.set_sizer(child, *sizer) != window_operation_result::error)
+        return 117;
+    g_set_sizer_result = 1;
+
+    if (client.layout(window_handle{}) != window_operation_result::error)
+        return 118;
+    g_layout_result = 1;
+    if (client.layout(child) != window_operation_result::applied)
+        return 119;
+    g_layout_result = 0;
+    if (client.layout(child) != window_operation_result::not_applied)
+        return 120;
+    g_layout_result = -1;
+    if (client.layout(child) != window_operation_result::error)
+        return 121;
+    g_layout_result = 1;
+
+    // Notebook methods preserve each callback's 1/0/-1 or value-return contract.
+    constexpr window_handle notebook(UINT64_C(0x7601));
+    constexpr window_handle page(UINT64_C(0x7602));
+    g_notebook_result = 1;
+    if (client.notebook_add_page(notebook, page, "Sheet", true) != window_operation_result::applied ||
+        g_notebook != notebook.value() || g_notebook_page != page.value() ||
+        std::strcmp(g_notebook_text, "Sheet") != 0 || g_notebook_flag != 1)
+        return 122;
+    if (client.notebook_insert_page(notebook, 2, page, "Second", false) != window_operation_result::applied ||
+        g_notebook_index != 2 || g_notebook_flag != 0)
+        return 123;
+    g_notebook_result = 0;
+    if (client.notebook_add_page(notebook, page, "Sheet", false) != window_operation_result::not_applied ||
+        client.notebook_insert_page(notebook, 3, page, "Third", true) != window_operation_result::not_applied ||
+        client.notebook_remove_page(notebook, 0) != window_operation_result::not_applied ||
+        client.notebook_delete_page(notebook, 0) != window_operation_result::not_applied ||
+        client.notebook_set_page_text(notebook, 0, "Renamed") != window_operation_result::not_applied)
+        return 124;
+    g_notebook_result = -1;
+    if (client.notebook_remove_page(notebook, 0) != window_operation_result::error ||
+        client.notebook_delete_page(notebook, 0) != window_operation_result::error ||
+        client.notebook_set_page_text(notebook, 0, "Renamed") != window_operation_result::error)
+        return 125;
+    g_notebook_result = 1;
+    if (client.notebook_add_page(window_handle{}, page, "Sheet", true) != window_operation_result::error ||
+        client.notebook_add_page(notebook, page, nullptr, true) != window_operation_result::error ||
+        client.notebook_insert_page(notebook, 1, window_handle{}, "Sheet", true) != window_operation_result::error)
+        return 126;
+
+    g_notebook_page_count = 0;
+    auto page_count = client.notebook_page_count(notebook);
+    if (!page_count || *page_count != 0)
+        return 127;
+    g_notebook_page_count = 3;
+    page_count = client.notebook_page_count(notebook);
+    if (!page_count || *page_count != 3)
+        return 128;
+    g_notebook_page_count = -1;
+    if (client.notebook_page_count(notebook).has_value())
+        return 129;
+    g_notebook_page_count = 3;
+
+    if (client.notebook_set_selection(window_handle{}, 0) != window_operation_result::error ||
+        client.notebook_set_selection(notebook, 2) != window_operation_result::applied ||
+        g_notebook_selection_index != 2)
+        return 130;
+    g_notebook_set_selection_result = -1;
+    if (client.notebook_set_selection(notebook, 0) != window_operation_result::error)
+        return 131;
+    g_notebook_set_selection_result = 1;
+
+    char page_text[8]{};
+    if (client.notebook_page_text(notebook, 1, page_text, sizeof(page_text)) != window_operation_result::applied ||
+        std::strcmp(page_text, "Noteboo") != 0)
+        return 132;
+    if (client.notebook_page_text(notebook, 1, nullptr, sizeof(page_text)) != window_operation_result::error ||
+        client.notebook_page_text(notebook, 1, page_text, 0) != window_operation_result::error)
+        return 133;
+    auto page_handle = client.notebook_page(notebook, 1);
+    if (!page_handle || page_handle->value() != g_notebook_page_handle)
+        return 134;
+    g_notebook_page_handle = 0;
+    if (client.notebook_page(notebook, 1).has_value())
+        return 135;
+    g_notebook_page_handle = UINT64_C(0x7301);
+    if (client.notebook_selection(notebook) != 1)
+        return 136;
+    g_notebook_selection_value = -1;
+    if (client.notebook_selection(notebook) != -1 || client.notebook_selection(window_handle{}) != -1)
+        return 137;
+    g_notebook_selection_value = 1;
+    if (client.notebook_set_page_text(notebook, 2, nullptr) != window_operation_result::error)
+        return 138;
+
+    // Observer tokens are explicit; user_data remains the extension's responsibility.
+    int user_data = 7;
+    g_observer_token = 0;
+    if (client.observe_windows(window_handle(0x7501), &fake_window_event_callback, &user_data).has_value())
+        return 139;
+    g_observer_token = UINT64_C(0x7401);
+    auto observer = client.observe_windows(window_handle(0x7501), &fake_window_event_callback, &user_data);
+    if (!observer || observer->value() != g_observer_token || g_observer_frame != UINT64_C(0x7501) ||
+        g_observer_callback != &fake_window_event_callback || g_observer_user_data != &user_data)
+        return 140;
+    if (client.observe_windows(window_handle(0x7501), nullptr, &user_data).has_value() ||
+        client.observe_windows(window_handle{}, &fake_window_event_callback, &user_data).has_value())
+        return 141;
+    if (client.unobserve_window(window_observer_token{}) != window_operation_result::error)
+        return 142;
+    g_unobserve_result = 0;
+    if (client.unobserve_window(*observer) != window_operation_result::error)
+        return 143;
+    g_unobserve_result = 1;
+    if (client.unobserve_window(*observer) != window_operation_result::applied)
+        return 144;
+    g_unobserve_result = -1;
+    if (client.unobserve_window(*observer) != window_operation_result::error)
+        return 145;
+    g_unobserve_result = 1;
+
+    return 0;
+}
+
 } // namespace
 
 int main()
@@ -656,6 +1101,9 @@ int main()
             window_operation_result::error ||
         g_choice_string_calls != choice_string_calls_before_invalid + 1)
         return 69;
+
+    if (const int extended_result = exercise_extended_window_client(client, windows, *child); extended_result != 0)
+        return extended_result;
 
     host.abi_version = 0;
     window_client wrong_version(&host);

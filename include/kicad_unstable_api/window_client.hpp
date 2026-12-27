@@ -3,7 +3,7 @@
 
 /**
  * @file window_client.hpp
- * @brief Small header-only C++ client for common KUA native-window operations.
+ * @brief Header-only C++ client for KUA native windows, sizers and notebooks.
  *
  * @details This facade wraps existing C ABI members. It does not own the host
  * table or native windows, dispatch work to the GUI thread, or bypass the
@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace kua
 {
@@ -49,6 +50,32 @@ namespace detail
         return window_operation_result::error;
     }
 }
+
+template <typename Read>
+[[nodiscard]] inline std::optional<std::vector<window_handle>> read_window_handle_snapshot(Read read)
+{
+    const std::int32_t count = read(nullptr, 0);
+    if (count < 0)
+        return std::nullopt;
+    if (count == 0)
+        return std::vector<window_handle>{};
+
+    const auto capacity = static_cast<std::uint32_t>(count);
+    std::vector<std::uint64_t> raw(capacity);
+    const std::int32_t copied_count = read(raw.data(), capacity);
+    if (copied_count != count)
+        return std::nullopt;
+
+    std::vector<window_handle> handles;
+    handles.reserve(raw.size());
+    for (const auto token : raw) {
+        if (token == 0)
+            return std::nullopt;
+        handles.emplace_back(token);
+    }
+    return handles;
+}
+
 } // namespace detail
 
 /**
@@ -62,7 +89,10 @@ namespace detail
  *
  * Every method is subject to the KUA GUI-thread and editor-context rules.
  * The client does not queue calls. Call methods only from the context
- * permitted by the corresponding C ABI operation.
+ * permitted by the corresponding C ABI operation. Hierarchy queries return
+ * owned token snapshots and reject a count that changes between the query
+ * and copy calls. Sizer and notebook methods retain the native ABI's
+ * operation-specific result mapping.
  */
 class window_client final
 {
@@ -507,6 +537,390 @@ class window_client final
 
         return m_windows->ui_window_get_position(window.value(), x, y) == 1 ? window_operation_result::applied
                                                                             : window_operation_result::error;
+    }
+
+    /**
+     * @brief Copy the current direct children of a native window.
+     * @param parent Live editor-scoped parent window handle.
+     * @return An owned vector of child window handles (empty when there are no children), or nullopt when the
+     * capability/function/handle is invalid or the count changes while the child list is copied.
+     * @details The host is queried for the total count, then asked to fill an exactly-sized caller-owned array.
+     * The client rejects a changed count or a zero token instead of returning a partial/stale list.
+     * @see KUA_WindowsApi::ui_window_get_children
+     */
+    [[nodiscard]] std::optional<std::vector<window_handle>> children(window_handle parent) const
+    {
+        if (!m_windows || !m_windows->ui_window_get_children || !parent)
+            return std::nullopt;
+
+        return detail::read_window_handle_snapshot([&](std::uint64_t* handles, std::uint32_t capacity) {
+            return m_windows->ui_window_get_children(parent.value(), handles, capacity);
+        });
+    }
+
+    /**
+     * @brief Copy all currently associated top-level windows for one editor.
+     * @param editor_frame Live primary editor-frame handle.
+     * @return An owned vector of top-level window handles, including an empty vector when none exist, or nullopt when
+     * the capability/function/frame is invalid or the count changes while the handles are copied.
+     * @details The method uses a count query followed by a bounded copy and rejects a changing count or zero token.
+     * @see KUA_WindowsApi::ui_window_get_top_level_windows
+     */
+    [[nodiscard]] std::optional<std::vector<window_handle>> top_level_windows(editor_frame_handle editor_frame) const
+    {
+        if (!m_windows || !m_windows->ui_window_get_top_level_windows || !editor_frame)
+            return std::nullopt;
+
+        return detail::read_window_handle_snapshot([&](std::uint64_t* handles, std::uint32_t capacity) {
+            return m_windows->ui_window_get_top_level_windows(editor_frame.value(), handles, capacity);
+        });
+    }
+
+    /**
+     * @brief Copy a native wxWidgets runtime class name into caller-owned storage.
+     * @param window Live editor-scoped window handle.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied when the host writes the NUL-terminated name (possibly truncated); error when the capability,
+     * callback, handle or buffer is invalid or the host rejects the operation.
+     * @details This C ABI member has no length-query form. The caller retains ownership of the buffer.
+     * @see KUA_WindowsApi::ui_window_get_class_name
+     */
+    [[nodiscard]] window_operation_result class_name(window_handle window, char* buffer,
+                                                     std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_get_class_name || !window || !buffer || capacity == 0)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_get_class_name(window.value(), buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Create a detached native box or flexible-grid sizer.
+     * @param kind KUA_UI_SIZER_BOX or KUA_UI_SIZER_FLEX_GRID.
+     * @param orientation wxHORIZONTAL or wxVERTICAL for a box sizer; ignored for a flex-grid sizer.
+     * @param rows Fixed flex-grid row count, or zero to derive it from a positive column count.
+     * @param cols Fixed flex-grid column count, or zero to derive it from a positive row count.
+     * @param vgap Non-negative flex-grid vertical gap in pixels; ignored for a box sizer.
+     * @param hgap Non-negative flex-grid horizontal gap in pixels; ignored for a box sizer.
+     * @return A nonzero sizer handle when native creation/registration succeeds; nullopt for invalid parameters,
+     * missing capability/callback or native creation failure.
+     * @details The client does not own the sizer and does not duplicate host-side kind, dimension or GUI-thread checks.
+     * @see KUA_WindowsApi::ui_sizer_create
+     */
+    [[nodiscard]] std::optional<sizer_handle> create_sizer(std::uint32_t kind, std::int32_t orientation,
+                                                           std::int32_t rows, std::int32_t cols,
+                                                           std::int32_t vgap, std::int32_t hgap) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_sizer_create)
+            return std::nullopt;
+
+        const auto token = m_windows->ui_sizer_create(kind, orientation, rows, cols, vgap, hgap);
+        if (token == 0)
+            return std::nullopt;
+        return sizer_handle(token);
+    }
+
+    /**
+     * @brief Add a window to a sizer with native proportion, flags and border.
+     * @param sizer Live sizer handle.
+     * @param child Live child window handle in the same editor context.
+     * @param proportion Non-negative native wxSizer growth proportion.
+     * @param flags Native wxSizer flags compatible with KiCad's wxWidgets build.
+     * @param border Non-negative border width in pixels.
+     * @return applied only when the host returns 1; error for invalid handles/arguments, unsupported ownership,
+     * invalid sizer topology or native failure. The operation has a strict 1/-1 contract.
+     * @see KUA_WindowsApi::ui_sizer_add
+     */
+    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, window_handle child,
+                                                       std::int32_t proportion, std::int32_t flags,
+                                                       std::int32_t border) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
+            return window_operation_result::error;
+
+        return m_windows->ui_sizer_add(sizer.value(), child.value(), proportion, flags, border) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Add a nested sizer to a parent sizer with native proportion, flags and border.
+     * @param sizer Live parent sizer handle.
+     * @param child Live child sizer handle in the same editor context.
+     * @param proportion Non-negative native wxSizer growth proportion.
+     * @param flags Native wxSizer flags compatible with KiCad's wxWidgets build.
+     * @param border Non-negative border width in pixels.
+     * @return applied only when the host returns 1; error for invalid handles/arguments, an already-owned/cyclic
+     * topology or native failure. The operation has a strict 1/-1 contract.
+     * @see KUA_WindowsApi::ui_sizer_add
+     */
+    [[nodiscard]] window_operation_result add_to_sizer(sizer_handle sizer, sizer_handle child,
+                                                       std::int32_t proportion, std::int32_t flags,
+                                                       std::int32_t border) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
+            return window_operation_result::error;
+
+        return m_windows->ui_sizer_add(sizer.value(), child.value(), proportion, flags, border) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Install a sizer as a window's root layout sizer.
+     * @param window Live window handle that will own the root sizer.
+     * @param sizer Detached sizer handle in the same editor context.
+     * @return applied only when the host returns 1; error for invalid handles, incompatible ownership/topology or
+     * native failure. The operation has a strict 1/-1 contract.
+     * @details Replacing the root sizer destroys the previous native tree and invalidates handles for that tree.
+     * @see KUA_WindowsApi::ui_window_set_sizer
+     */
+    [[nodiscard]] window_operation_result set_sizer(window_handle window, sizer_handle sizer) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_sizer || !window || !sizer)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_sizer(window.value(), sizer.value()) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
+     * @brief Run the native wxWindow layout operation.
+     * @param window Live window handle.
+     * @return applied when wxWindow::Layout() returns true, not_applied when it returns false for a valid window,
+     * or error when the capability/function/handle/type/thread is invalid.
+     * @see KUA_WindowsApi::ui_window_layout
+     */
+    [[nodiscard]] window_operation_result layout(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_layout || !window)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(m_windows->ui_window_layout(window.value()));
+    }
+
+    /**
+     * @brief Append a page window to a native wxNotebook.
+     * @param notebook Live notebook handle.
+     * @param page Live direct-child page window handle in the same editor.
+     * @param label Non-null UTF-8 page label, consumed synchronously by the host.
+     * @param select True to select the appended page; false to leave current selection unchanged.
+     * @return The native AddPage result: applied for 1, not_applied for 0, error for -1/unexpected.
+     * @see KUA_WindowsApi::ui_notebook_add_page
+     */
+    [[nodiscard]] window_operation_result notebook_add_page(window_handle notebook, window_handle page,
+                                                            const char* label, bool select) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_add_page || !notebook || !page || !label)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(
+            m_windows->ui_notebook_add_page(notebook.value(), page.value(), label, select ? 1 : 0));
+    }
+
+    /**
+     * @brief Insert a page window at a specific wxNotebook index.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based insertion index in the inclusive range 0..page_count.
+     * @param page Live direct-child page window handle in the same editor.
+     * @param label Non-null UTF-8 page label, consumed synchronously by the host.
+     * @param select True to select the inserted page; false to leave current selection unchanged.
+     * @return The native InsertPage result: applied for 1, not_applied for 0, error for -1/unexpected.
+     * @see KUA_WindowsApi::ui_notebook_insert_page
+     */
+    [[nodiscard]] window_operation_result notebook_insert_page(window_handle notebook, std::uint32_t index,
+                                                               window_handle page, const char* label,
+                                                               bool select) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_insert_page || !notebook || !page || !label)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(
+            m_windows->ui_notebook_insert_page(notebook.value(), index, page.value(), label, select ? 1 : 0));
+    }
+
+    /**
+     * @brief Detach a page from a notebook without destroying its native window.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index in the current notebook.
+     * @return The native RemovePage result: applied for 1, not_applied for 0, error for -1/unexpected.
+     * @details The page remains alive and retains its KUA window handle after a successful detach.
+     * @see KUA_WindowsApi::ui_notebook_remove_page
+     */
+    [[nodiscard]] window_operation_result notebook_remove_page(window_handle notebook, std::uint32_t index) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_remove_page || !notebook)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(m_windows->ui_notebook_remove_page(notebook.value(), index));
+    }
+
+    /**
+     * @brief Delete a page from a notebook and destroy its native window.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index in the current notebook.
+     * @return The native DeletePage result: applied for 1, not_applied for 0, error for -1/unexpected.
+     * @details Successful deletion invalidates KUA handles for the destroyed page window tree.
+     * @see KUA_WindowsApi::ui_notebook_delete_page
+     */
+    [[nodiscard]] window_operation_result notebook_delete_page(window_handle notebook, std::uint32_t index) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_delete_page || !notebook)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(m_windows->ui_notebook_delete_page(notebook.value(), index));
+    }
+
+    /**
+     * @brief Get the number of pages in a wxNotebook.
+     * @param notebook Live notebook handle.
+     * @return The page count, including zero for an empty notebook; nullopt when the handle is invalid or not a
+     * wxNotebook.
+     * @see KUA_WindowsApi::ui_notebook_get_page_count
+     */
+    [[nodiscard]] std::optional<std::uint32_t> notebook_page_count(window_handle notebook) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_get_page_count || !notebook)
+            return std::nullopt;
+
+        const std::int32_t count = m_windows->ui_notebook_get_page_count(notebook.value());
+        if (count < 0)
+            return std::nullopt;
+        return static_cast<std::uint32_t>(count);
+    }
+
+    /**
+     * @brief Set the selected page of a wxNotebook.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index; the host validates it against the current count.
+     * @return applied only when the host returns 1; error for a missing callback, invalid handle/index, native type or
+     * thread error. This native operation uses 1/-1 and does not use 0.
+     * @see KUA_WindowsApi::ui_notebook_set_selection
+     */
+    [[nodiscard]] window_operation_result notebook_set_selection(window_handle notebook, std::int32_t index) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_set_selection || !notebook)
+            return window_operation_result::error;
+
+        return m_windows->ui_notebook_set_selection(notebook.value(), index) == 1 ? window_operation_result::applied
+                                                                                  : window_operation_result::error;
+    }
+
+    /**
+     * @brief Copy a notebook page label into caller-owned UTF-8 storage.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied after the host writes the NUL-terminated label (possibly truncated); error when the capability,
+     * callback, handle, index, buffer or thread is invalid.
+     * @details This callback has no length-query form; the caller retains ownership of the output buffer.
+     * @see KUA_WindowsApi::ui_notebook_get_page_text
+     */
+    [[nodiscard]] window_operation_result notebook_page_text(window_handle notebook, std::uint32_t index,
+                                                             char* buffer, std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_get_page_text || !notebook || !buffer || capacity == 0)
+            return window_operation_result::error;
+
+        return m_windows->ui_notebook_get_page_text(notebook.value(), index, buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Resolve a borrowed notebook page window by its current zero-based index.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index.
+     * @return The editor-scoped page window handle or nullopt when not found, invalid or unavailable.
+     * @details The returned token is non-owning and can become stale after page deletion.
+     * @see KUA_WindowsApi::ui_notebook_get_page
+     */
+    [[nodiscard]] std::optional<window_handle> notebook_page(window_handle notebook, std::uint32_t index) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_get_page || !notebook)
+            return std::nullopt;
+
+        const auto token = m_windows->ui_notebook_get_page(notebook.value(), index);
+        if (token == 0)
+            return std::nullopt;
+        return window_handle(token);
+    }
+
+    /**
+     * @brief Read the selected zero-based page index from a wxNotebook.
+     * @param notebook Live notebook handle.
+     * @return The selected index, or -1. The native ABI uses -1 both when no page is selected and when the notebook
+     * handle/type is invalid; the wrapper preserves that ambiguity.
+     * @see KUA_WindowsApi::ui_notebook_get_selection
+     */
+    [[nodiscard]] std::int32_t notebook_selection(window_handle notebook) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_get_selection || !notebook)
+            return -1;
+
+        return m_windows->ui_notebook_get_selection(notebook.value());
+    }
+
+    /**
+     * @brief Change a notebook page label.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based page index.
+     * @param text Non-null UTF-8 page label, consumed synchronously by the host.
+     * @return The native SetPageText result: applied for 1, not_applied for 0, error for -1/unexpected.
+     * @see KUA_WindowsApi::ui_notebook_set_page_text
+     */
+    [[nodiscard]] window_operation_result notebook_set_page_text(window_handle notebook, std::uint32_t index,
+                                                                 const char* text) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_notebook_set_page_text || !notebook || !text)
+            return window_operation_result::error;
+
+        return detail::map_window_operation_result(
+            m_windows->ui_notebook_set_page_text(notebook.value(), index, text));
+    }
+
+    /**
+     * @brief Subscribe to shown, hidden and destroying notifications for one editor's native windows.
+     * @param editor_frame Live primary editor-frame handle.
+     * @param callback Non-null callback invoked synchronously on the GUI thread.
+     * @param user_data Extension-owned context passed unchanged to each notification.
+     * @return An opaque observer token, or nullopt when the callback/table/frame is unavailable or rejected.
+     * @details This is an explicit token, not an RAII subscription. Keep user_data alive until unobserve succeeds and
+     * any callback already in progress has returned, or until the owning frame is destroyed. The DESTROYING event's
+     * window handle is callback-scoped and must not be retained.
+     * @see KUA_WindowsApi::ui_window_observe
+     */
+    [[nodiscard]] std::optional<window_observer_token> observe_windows(editor_frame_handle editor_frame,
+                                                                       KUA_UiWindowEventCallback callback,
+                                                                       void* user_data) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_observe || !editor_frame || !callback)
+            return std::nullopt;
+
+        const auto token = m_windows->ui_window_observe(editor_frame.value(), callback, user_data);
+        if (token == 0)
+            return std::nullopt;
+        return window_observer_token(token);
+    }
+
+    /**
+     * @brief Remove an explicit window observer token.
+     * @param observer Token returned by observe_windows().
+     * @return applied only when the host returns 1; error for an invalid token, unavailable callback or host rejection.
+     * @details Successful removal suppresses future notifications but does not wait for a callback already in progress.
+     * @see KUA_WindowsApi::ui_window_unobserve
+     */
+    [[nodiscard]] window_operation_result unobserve_window(window_observer_token observer) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_unobserve || !observer)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_unobserve(observer.value()) == 1 ? window_operation_result::applied
+                                                                      : window_operation_result::error;
     }
 
   private:
