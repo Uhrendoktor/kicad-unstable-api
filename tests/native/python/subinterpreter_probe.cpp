@@ -919,28 +919,10 @@ void verify_example_plugins()
     const auto action_snapshot = std::string("selection-symbol-001|SCH_SYMBOL|schematic-root-001|/root/1;"
                                              "selection-text-002|SCH_TEXT|schematic-root-001|/root/1");
     const auto sheet_snapshot = std::string("selection-track-001|PCB_TRACK|board-root-001|");
-    const auto joined_events = [](const std::vector<std::string>& values) {
-        std::string result;
-        for (const auto& value : values) {
-            if (!result.empty())
-                result += ", ";
-            result += value;
-        }
-        return result;
-    };
-    const auto action_selection_count = runtime.call<std::int32_t>(kActionPluginId, "selection_count");
-    const auto sheet_selection_count = runtime.call<std::int32_t>(kSheetPluginId, "selection_count");
     require(action_subscription_events ==
-                std::vector<std::string>{
-                    "first:" + action_snapshot,
-                    "second:" + action_snapshot,
-                    "throws:" + action_snapshot,
-                    "self:" + action_snapshot},
-            "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe; "
-            "action_count=" + std::to_string(action_selection_count) +
-                "; sheet_count=" + std::to_string(sheet_selection_count) +
-                "; action_events=[" + joined_events(action_subscription_events) +
-                "]; sheet_events=[" + joined_events(sheet_subscription_events) + "]");
+                std::vector<std::string>{"first:" + action_snapshot, "second:" + action_snapshot,
+                                         "throws:" + action_snapshot, "self:" + action_snapshot},
+            "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe");
     require(sheet_subscription_events == std::vector<std::string>{"sheet:" + sheet_snapshot},
             "selection snapshot was routed into the wrong plugin subinterpreter");
     require(!runtime.call<bool>(kActionPluginId, "selection_subscription_active", "self"),
