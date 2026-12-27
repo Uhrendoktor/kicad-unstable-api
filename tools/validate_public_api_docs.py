@@ -27,7 +27,7 @@ CAPABILITY_TABLES = (
     ("KUA_PropertiesApi", "properties"),
     ("KUA_GraphicsApi", "graphics"),
 )
-EXPECTED_OPERATION_COUNT = 192
+EXPECTED_OPERATION_COUNT = 195
 
 C_TYPE_PRELUDE = """\
 typedef signed char int8_t;
@@ -412,7 +412,7 @@ def _parse_operations(header_path: Path) -> list[ApiOperation]:
 
 
 PUBLIC_STRUCT_COUNT = 17
-PUBLIC_DATA_FIELD_COUNT = 104
+PUBLIC_DATA_FIELD_COUNT = 107
 PUBLIC_NAMED_ENUM_COUNT = 17
 PUBLIC_ANONYMOUS_ENUM_COUNT = 1
 PUBLIC_ENUM_VALUE_COUNT = 103

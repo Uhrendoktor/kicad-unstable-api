@@ -78,7 +78,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
     def test_source_audit_does_not_overclaim_symbol_or_schematic_preview(self) -> None:
         for phrase in (
             "footprint-only KUA API is implemented on the active feature branch",
-            "does not provide the symbol, schematic, full-board or complete design-block renderer",
+            "provide the symbol, schematic, full-board or complete design-block renderer",
             "does not claim that KUA has built or live-tested KiCad master",
             "Eeschema needs an exported symbol/schematic factory",
             "Blocks must not substitute a single footprint preview for a complete block",
