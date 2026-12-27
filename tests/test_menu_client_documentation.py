@@ -40,6 +40,16 @@ class MenuClientDocumentationTests(unittest.TestCase):
             self.assertIn("@return", comment, declaration)
             self.assertIn(f"@see KUA_MenusApi::{member}", comment, declaration)
 
+    def test_page_summarizes_menu_ownership_and_snapshot_lifetimes(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        page = source.split("@page kua_cpp_menu_client", 1)[1].split("namespace kua", 1)[0]
+        for contract in (
+            "remove_menu_at()", "menu_bar_menu_at()", "replace_menu()",
+            "item_details()", "caller-owned, non-overlapping buffers",
+            "string views into", "separator kind",
+        ):
+            self.assertIn(contract, page)
+
     def test_menu_composition_methods_document_ownership_and_native_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = (

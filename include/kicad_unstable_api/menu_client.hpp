@@ -51,6 +51,17 @@
  * handle. Item-detail queries copy metadata into caller-owned label/help
  * buffers and return non-owning string views into those buffers.
  *
+ * append_menu(), insert_menu(), append_submenu() and insert_submenu() transfer
+ * a detached menu to its native parent only on an applied result. remove_menu_at()
+ * detaches the existing menu and preserves the handle previously obtained from
+ * menu_bar_menu_at(). replace_menu() transfers the replacement and writes the
+ * displaced menu's detached handle to the caller's output only on success.
+ *
+ * item_details() requires two caller-owned, non-overlapping buffers that fit the
+ * complete UTF-8 label and help strings. Its snapshot contains string views into
+ * those buffers, not owned copies; the buffers must outlive the snapshot. The
+ * separator kind is reported by snapshots but cannot be used to create items.
+ *
  * Label input strings are consumed during the call. Label output uses a
  * caller-owned, non-empty buffer, writes a NUL-terminated UTF-8 string and
  * truncates to fit; these functions do not provide a length-query form.
