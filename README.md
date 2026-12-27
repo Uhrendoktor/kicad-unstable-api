@@ -147,6 +147,8 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 - [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
 - [C++ convenience header](include/kicad_unstable_api/kua.hpp)
 
+The native canvas-input C++ client wraps the existing pointer/keyboard subscription API with a move-only, GUI-thread-affine RAII owner and copied event snapshots. It adds no C ABI entries and exposes no KiCad or GAL pointers.
+
 Start with the compiled [C examples](examples/c/) or [C++ examples](examples/cpp/). Their source comments and the public declarations are the API documentation source of truth; this README is a project overview, not a replacement API reference.
 
 ### Generate the Doxygen reference locally
