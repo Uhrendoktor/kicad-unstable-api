@@ -138,6 +138,22 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
 
         self.assertIn('CMAKE_CXX_VISIBILITY_PRESET "hidden"', current)
 
+    def test_native_symbol_chooser_uses_the_preview_widget_blocks_should_embed(self) -> None:
+        current = self.document.split(
+            "### Current KiCad master re-verification — b221dae (2026-12-27)", 1
+        )[1]
+
+        for phrase in (
+            "PANEL_SYMBOL_CHOOSER",
+            "constructs SYMBOL_PREVIEW_WIDGET directly",
+            "DisplaySymbol()",
+            "selected library ID, unit and body style",
+            "panel_symbol_chooser.cpp#L508-L534",
+            "panel_symbol_chooser.cpp#L698-L699",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
             ROOT / "docs" / "api-capability-catalog.md"
