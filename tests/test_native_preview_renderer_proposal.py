@@ -75,16 +75,112 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
 
-    def test_source_audit_does_not_overclaim_symbol_or_schematic_preview(self) -> None:
+    def test_pinned_source_audit_separates_widget_visibility_from_exported_factory(self) -> None:
         for phrase in (
-            "footprint-only KUA API is implemented on the active feature branch",
-            "provide the symbol, schematic, full-board or complete design-block renderer",
-            "does not claim that KUA has built or live-tested KiCad master",
-            "Eeschema needs an exported symbol/schematic factory",
-            "Blocks must not substitute a single footprint preview for a complete block",
+            "SYMBOL_PREVIEW_WIDGET",
+            "unannotated wxPanel subclass",
+            "SCH_PREVIEW_PANEL",
+            "unannotated EDA_DRAW_PANEL_GAL subclass",
+            "KiCad global C++ visibility remains hidden",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
+
+    def test_kua_native_preview_source_overlay_covers_all_four_renderers(self) -> None:
+        audit = self.document.split(
+            "## 10. Native preview factories through a KUA CMake source overlay", 1
+        )[1]
+
+        for phrase in (
+            "CMAKE_PROJECT_INCLUDE",
+            "eeschema_kiface_objects",
+            "pcbnew_kiface_objects",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
+            "FOOTPRINT_PREVIEW_PANEL::New",
+            "BOARD_LOADER::Load",
+            "KUA_GetNativePreviewBridgeV1",
+            "wxDynamicLibrary::GetModuleFromAddress",
+            "stock prebuilt KIFACE",
+            "exact-source KIFACE build and live interaction validation are pending",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, audit)
+
+    def test_proxy_uses_only_the_opaque_in_module_preview_bridge(self) -> None:
+        proxy = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        adapter = (ROOT / "src" / "kiface_adapter.cpp").read_text(encoding="utf-8")
+        bridge_header = (ROOT / "src" / "native_preview_bridge.h").read_text(encoding="utf-8")
+        eeschema_bridge = (ROOT / "src" / "native_preview_bridge_eeschema.cpp").read_text(encoding="utf-8")
+        pcbnew_bridge = (ROOT / "src" / "native_preview_bridge_pcbnew.cpp").read_text(encoding="utf-8")
+        overlay = (ROOT / "cmake" / "kicad-native-preview-inject.cmake").read_text(encoding="utf-8")
+
+        for phrase in (
+            "native_preview_bridge_for",
+            "KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID",
+            "bridge->create",
+            "bridge->load_symbol",
+            "bridge->load_schematic",
+            "bridge->load_footprint",
+            "bridge->load_pcb_layout",
+            "bridge->get_viewport",
+            "bridge->set_viewport",
+            "bridge->destroy",
+            "window_belongs_to_editor",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, proxy)
+
+        for phrase in (
+            "wxDynamicLibrary::GetModuleFromAddress",
+            "KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL",
+            "KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION",
+            "KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, adapter)
+
+        for phrase in (
+            "KUA_NativePreviewBridgeV1",
+            "void* state",
+            "void* window",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, bridge_header)
+
+        for phrase in (
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
+            "EESCHEMA_HELPERS::LoadSchematic",
+            "BuildSheetListSortedByPageNumbers",
+            "SetCurrentSheet",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, eeschema_bridge)
+
+        for phrase in (
+            "FOOTPRINT_PREVIEW_PANEL::New",
+            "BOARD_LOADER::Load",
+            "SyncLayersVisibility",
+            "DisplayBoard",
+            "std::unique_ptr<BOARD>",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, pcbnew_bridge)
+
+        for phrase in (
+            "CMAKE_PROJECT_INCLUDE",
+            "cmake_language(DEFER",
+            "target_sources(eeschema_kiface_objects",
+            "target_sources(pcbnew_kiface_objects",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, overlay)
+
+        self.assertNotIn("FOOTPRINT_PREVIEW_PANEL_BASE::Create", proxy)
+        self.assertNotIn("SYMBOL_PREVIEW_WIDGET", proxy)
+        self.assertNotIn("SCH_DESIGN_BLOCK_PREVIEW_WIDGET", proxy)
+        self.assertNotIn("BOARD_LOADER", proxy)
 
 
     def test_latest_3d_preview_changes_do_not_create_an_eda_preview_api(self) -> None:
@@ -191,7 +287,12 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         for phrase in (
             "b221dae1030be378ecad4850ce568f31275511ba",
             "wheel zoom, drag panning/zooming and platform pan gestures",
-            "Implemented narrow footprint-only slice on [KUA PR #530]",
+            "Generic host callback and typed C++ facade implemented",
+            "in-module factory routing added on the feature branch",
+            "exact-source compilation, runtime interaction and multi-platform acceptance are still pending",
+            "FOOTPRINT_PREVIEW_PANEL",
+            "BOARD_LOADER",
+            "CMAKE_PROJECT_INCLUDE",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)
