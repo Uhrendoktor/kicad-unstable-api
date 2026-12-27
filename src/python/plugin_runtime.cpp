@@ -5,7 +5,9 @@
 
 #include <kicad_unstable_api/editor_client.hpp>
 #include <kicad_unstable_api/gui_callback_adapter.hpp>
+#include <kicad_unstable_api/kua.hpp>
 #include <deque>
+#include <map>
 
 #include <pybind11/embed.h>
 #include <pybind11/subinterpreter.h>
@@ -152,16 +154,92 @@ struct editor_session
     const KUA_HostApi* host;
     std::string module;
     editor_client editor;
-    std::optional<selection_observer_token> observer;
+    std::optional<kua::selection_subscription> observer;
     std::uint64_t canvas_token{};
     std::thread::id owner_thread{std::this_thread::get_id()};
     std::mutex pending_mutex;
     bool accepting_work{true};
     std::deque<std::function<void()>> pending;
+    using selection_callback = std::function<void(std::vector<python_sdk::SelectionItem>)>;
+    mutable std::mutex selection_mutex;
+    std::map<std::uint64_t, selection_callback> selection_callbacks;
+    std::uint64_t next_selection_subscription{1};
+    bool legacy_selection_hook{};
 
     editor_session(py::subinterpreter& owner, const KUA_HostApi* api, const std::string& name, std::uint64_t frame)
         : interpreter(owner), host(api), module(name), editor(api, editor_frame_handle(frame))
     {}
+
+    void ensure_selection_observer()
+    {
+        if (observer && static_cast<bool>(*observer))
+            return;
+        if (std::this_thread::get_id() != owner_thread)
+            throw std::runtime_error("KUA selection subscription registration requires the GUI thread");
+
+        auto subscription =
+            kua::observe_selection(host, editor.frame().value(), &editor_session::selection_changed, cookie);
+        if (!subscription)
+            throw std::runtime_error("KUA native selection observation is unavailable");
+        observer.emplace(std::move(subscription));
+    }
+
+    std::uint64_t add_selection_callback(selection_callback callback)
+    {
+        if (!callback)
+            throw std::invalid_argument("KUA selection callback must not be empty");
+        if (std::this_thread::get_id() != owner_thread)
+            throw std::runtime_error("KUA selection subscription registration requires the GUI thread");
+        {
+            std::lock_guard lock(pending_mutex);
+            if (!accepting_work)
+                throw std::runtime_error("KUA editor context is no longer active");
+        }
+
+        // Register the shared native observer lazily when no legacy
+        // on_selection_changed hook was present at editor creation.
+        ensure_selection_observer();
+
+        std::lock_guard lock(selection_mutex);
+        if (next_selection_subscription == 0 ||
+            next_selection_subscription == std::numeric_limits<std::uint64_t>::max())
+            throw std::runtime_error("KUA selection subscription identifier space is exhausted");
+        const auto token = next_selection_subscription++;
+        selection_callbacks.emplace(token, std::move(callback));
+        return token;
+    }
+
+    bool remove_selection_callback(std::uint64_t token) noexcept
+    {
+        if (!token)
+            return true;
+        selection_callback removed;
+        try {
+            {
+                std::lock_guard lock(selection_mutex);
+                const auto it = selection_callbacks.find(token);
+                if (it == selection_callbacks.end())
+                    return true;
+                removed = std::move(it->second);
+                selection_callbacks.erase(it);
+            }
+            // Destroy the Python callable after unlocking: its finalizer may
+            // re-enter SelectionSubscription.reset().
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    bool has_selection_callback(std::uint64_t token) const noexcept
+    {
+        try {
+            std::lock_guard lock(selection_mutex);
+            return token != 0 && selection_callbacks.find(token) != selection_callbacks.end();
+        } catch (...) {
+            return false;
+        }
+    }
 
     // Revoke on the GUI/owner thread before dropping the plugin's owning
     // reference. A concurrent post_to_gui() may temporarily keep this object
@@ -189,8 +267,15 @@ struct editor_session
             canvas_token = 0;
         }
         if (observer) {
-            (void)editor.unobserve(*observer);
+            if (!observer->reset())
+                (void)observer->release();
             observer.reset();
+        }
+
+        std::map<std::uint64_t, selection_callback> abandoned_selection_callbacks;
+        {
+            std::lock_guard lock(selection_mutex);
+            abandoned_selection_callbacks.swap(selection_callbacks);
         }
     }
 
@@ -220,8 +305,65 @@ struct editor_session
     static void selection_changed(std::uint64_t frame, std::uint32_t event, std::int32_t, void* key) noexcept
     {
         deliver(key, [&](editor_session& session) {
-            if (event == KUA_UI_SELECTION_CHANGED && session.editor.frame().value() == frame)
-                py::module_::import(session.module.c_str()).attr("plugin").attr("on_selection_changed")();
+            if (event != KUA_UI_SELECTION_CHANGED || session.editor.frame().value() != frame)
+                return;
+
+            const auto report = [&](const std::string& message) {
+                if (session.host && session.host->core && session.host->core->log)
+                    session.host->core->log(3, message.c_str());
+            };
+
+            if (session.legacy_selection_hook) {
+                try {
+                    py::module_::import(session.module.c_str()).attr("plugin").attr("on_selection_changed")();
+                } catch (const std::exception& error) {
+                    report(std::string("KUA legacy selection callback failed: ") + error.what());
+                } catch (...) {
+                    report("KUA legacy selection callback failed with an unknown exception");
+                }
+            }
+
+            std::vector<std::pair<std::uint64_t, selection_callback>> callbacks;
+            {
+                std::lock_guard lock(session.selection_mutex);
+                callbacks.reserve(session.selection_callbacks.size());
+                for (const auto& entry : session.selection_callbacks)
+                    callbacks.push_back(entry);
+            }
+            if (callbacks.empty())
+                return;
+
+            const auto selected = session.editor.selection();
+            if (!selected) {
+                report("KUA could not copy the selection snapshot for Python subscribers");
+                return;
+            }
+
+            std::vector<python_sdk::SelectionItem> snapshot;
+            snapshot.reserve(selected->size());
+            for (const auto& item : *selected) {
+                const auto& address = item.item;
+                snapshot.push_back({address.uuid, item.class_name, address.scope.document_uuid,
+                                    address.scope.sheet_path});
+            }
+
+            for (auto& entry : callbacks) {
+                bool still_registered = false;
+                {
+                    std::lock_guard lock(session.selection_mutex);
+                    still_registered = session.selection_callbacks.find(entry.first) !=
+                                       session.selection_callbacks.end();
+                }
+                if (!still_registered)
+                    continue;
+                try {
+                    entry.second(snapshot);
+                } catch (const std::exception& error) {
+                    report(std::string("KUA Python selection subscriber failed: ") + error.what());
+                } catch (...) {
+                    report("KUA Python selection subscriber failed with an unknown exception");
+                }
+            }
         });
     }
 
@@ -266,6 +408,68 @@ struct editor_session
 };
 
 } // namespace kua::embedded_python
+
+kua::python_sdk::SelectionSubscription::SelectionSubscription(
+    const std::weak_ptr<kua::embedded_python::editor_session>& lifetime, std::uint64_t subscription) noexcept
+    : m_lifetime(lifetime), m_subscription(subscription)
+{}
+
+kua::python_sdk::SelectionSubscription::SelectionSubscription(SelectionSubscription&& other) noexcept
+    : m_lifetime(std::move(other.m_lifetime)), m_subscription(other.m_subscription)
+{
+    other.m_subscription = 0;
+}
+
+kua::python_sdk::SelectionSubscription&
+kua::python_sdk::SelectionSubscription::operator=(SelectionSubscription&& other) noexcept
+{
+    if (this == &other || !reset())
+        return *this;
+    m_lifetime = std::move(other.m_lifetime);
+    m_subscription = other.m_subscription;
+    other.m_subscription = 0;
+    return *this;
+}
+
+kua::python_sdk::SelectionSubscription::~SelectionSubscription() noexcept { (void)reset(); }
+
+bool kua::python_sdk::SelectionSubscription::reset() noexcept
+{
+    if (!m_subscription) {
+        m_lifetime.reset();
+        return true;
+    }
+    const auto session = m_lifetime.lock();
+    if (!session) {
+        m_subscription = 0;
+        m_lifetime.reset();
+        return true;
+    }
+    if (!session->remove_selection_callback(m_subscription))
+        return false;
+    m_subscription = 0;
+    m_lifetime.reset();
+    return true;
+}
+
+bool kua::python_sdk::SelectionSubscription::active() const noexcept
+{
+    const auto session = m_lifetime.lock();
+    return session && session->has_selection_callback(m_subscription);
+}
+
+kua::python_sdk::SelectionSubscription kua::python_sdk::EditorContext::subscribe_selection(
+    std::function<void(std::vector<SelectionItem>)> callback) const
+{
+    (void)host();
+    if (!callback)
+        throw std::invalid_argument("KUA selection callback must not be empty");
+    const auto session = m_lifetime.lock();
+    if (!session)
+        throw std::runtime_error("KUA editor context is no longer active");
+    const auto token = session->add_selection_callback(std::move(callback));
+    return SelectionSubscription(session, token);
+}
 
 bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback) const
 {
@@ -683,11 +887,9 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
             auto session =
                 std::make_shared<editor_session>(plugin.interpreter, host, plugin.python_module, context.editor_window);
             editor_session::active.emplace(session->cookie, session);
-            if (observe_selection) {
-                session->observer = session->editor.observe(&editor_session::selection_changed, session->cookie);
-                if (!session->observer)
-                    throw std::runtime_error("KUA selection observation unavailable for " + extension_id);
-            }
+            session->legacy_selection_hook = observe_selection;
+            if (observe_selection)
+                session->ensure_selection_observer();
             if (observe_canvas) {
                 const auto* api = host ? host->graphics : nullptr;
                 if (api && api->ui_canvas_input_subscribe && api->ui_canvas_input_unsubscribe)

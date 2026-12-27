@@ -112,6 +112,46 @@ struct SelectionItemResult final
     SelectionItem item;
 };
 
+/**
+ * @brief Move-only handle for one Python selection-change callback.
+ *
+ * The native observer is owned by the editor's KUA runtime session. This
+ * Python-visible handle identifies only this listener; it exposes no native
+ * observer token, pointer or user data. The callback receives a fresh list of
+ * copied SelectionItem values on the owning editor's GUI thread and inside
+ * this plugin's own CPython subinterpreter.
+ *
+ * Reset is idempotent and can be called from any thread while the owning
+ * plugin interpreter is active. It removes this listener without calling
+ * KiCad from the caller's thread. A callback already in progress may finish;
+ * editor reset or plugin unload revokes all listeners before the interpreter
+ * is destroyed.
+ */
+class SelectionSubscription final
+{
+  public:
+    SelectionSubscription(SelectionSubscription&& other) noexcept;
+    SelectionSubscription& operator=(SelectionSubscription&& other) noexcept;
+    ~SelectionSubscription() noexcept;
+
+    SelectionSubscription(const SelectionSubscription&) = delete;
+    SelectionSubscription& operator=(const SelectionSubscription&) = delete;
+
+    /** @brief Remove this callback; return true when it is inactive afterward. */
+    bool reset() noexcept;
+
+    /** @brief Return whether this callback is still registered with its editor session. */
+    bool active() const noexcept;
+
+  private:
+    SelectionSubscription(const std::weak_ptr<embedded_python::editor_session>& lifetime,
+                          std::uint64_t subscription) noexcept;
+    friend class EditorContext;
+
+    std::weak_ptr<embedded_python::editor_session> m_lifetime;
+    std::uint64_t m_subscription{};
+};
+
 /** @brief An owned schematic symbol snapshot. No IPC client or visible Properties grid is needed. */
 struct SchematicSymbol
 {
@@ -241,6 +281,27 @@ class EditorContext final
 
     /** @brief Return the copied opaque editor-window token. */
     WindowHandle window() const noexcept;
+
+    /**
+     * @brief Subscribe to copied selection snapshots in this editor.
+     *
+     * @param callback Callable receiving a fresh vector of SelectionItem values.
+     * @return A move-only handle that removes only this listener when reset or
+     * destroyed. Multiple listeners share one native observer per plugin/editor.
+     * @details Registration is restricted to the owning editor GUI thread.
+     * Delivery runs on that same GUI thread after the runtime activates this
+     * plugin's own CPython subinterpreter. Each callback receives copied UUID,
+     * item-class, root-document and sheet-path strings; no KiCad object or
+     * selection index is retained. Callback exceptions are logged and do not
+     * prevent other listeners from running. Call SelectionSubscription.reset()
+     * from any thread to stop future delivery; a callback already in progress
+     * may complete. Editor reset and plugin unload revoke every listener before
+     * the subinterpreter is destroyed.
+     * @throws RuntimeError If the editor context is stale, registration is
+     * attempted off the GUI thread, or native selection observation is unavailable.
+     */
+    SelectionSubscription subscribe_selection(
+        std::function<void(std::vector<SelectionItem>)> callback) const;
 
     /**
      * @brief Defer a no-argument Python callable to this editor's GUI thread.
