@@ -124,7 +124,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         prior_document_matches_fresh = document_uuid && expected_document_snapshot == document_uuid;
         prior_sheet_matches_fresh = expected_sheet_path && expected_sheet_snapshot == expected_sheet_path;
         const int32_t selection_before = state.host->editor->ui_selection_get_count(editor_frame);
-        const int32_t modified_before = state.host->editor->ui_document_is_modified(editor_frame);
+        const int32_t modified_before = read_document_modified_state(state.host->editor, editor_frame);
         double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
         const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_before);
         const int32_t center_before_read =
@@ -350,7 +350,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         }
 
         const int32_t selection_after = state.host->editor->ui_selection_get_count(editor_frame);
-        const int32_t modified_after = state.host->editor->ui_document_is_modified(editor_frame);
+        const int32_t modified_after = read_document_modified_state(state.host->editor, editor_frame);
         double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
         const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_after);
         const int32_t center_after_read =

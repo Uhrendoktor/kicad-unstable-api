@@ -13,6 +13,8 @@ using namespace kua;
 constexpr std::uint64_t frame = UINT64_C(0x100000077);
 constexpr editor_frame_handle token(frame);
 std::int32_t status = 1;
+KUA_Status modified_status = KUA_STATUS_OK;
+std::int32_t modified_value = 1;
 int mutations{};
 bool fail_second{};
 int path_calls{};
@@ -52,15 +54,28 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     assert(!client.path());
     api.ui_document_get_path = [](std::uint64_t, char*, std::uint32_t) { return 0; };
     assert(client.path() == "");
-    api.ui_document_is_modified = [](std::uint64_t) { return status; };
-    for (auto v : {0, 1, -1, 2}) {
-        status = v;
+    api.ui_document_is_modified = [](std::uint64_t f, std::int32_t* output) -> KUA_Status {
+        if (f != frame || !output)
+            return KUA_STATUS_INVALID_ARGUMENT;
+        if (modified_status != KUA_STATUS_OK)
+            return modified_status;
+        *output = modified_value;
+        return KUA_STATUS_OK;
+    };
+    for (auto v : {0, 1}) {
+        modified_status = KUA_STATUS_OK;
+        modified_value = v;
         const auto modified = client.modified();
-        if (v == 0 || v == 1)
-            assert(modified && *modified == (v == 1));
-        else
-            assert(!modified);
+        assert(modified && *modified == (v == 1));
     }
+    modified_value = 2;
+    assert(!client.modified());
+    modified_status = KUA_STATUS_UNAVAILABLE;
+    modified_value = 1;
+    assert(!client.modified());
+    std::int32_t unchanged = 0x12345678;
+    assert(api.ui_document_is_modified(frame, &unchanged) == KUA_STATUS_UNAVAILABLE && unchanged == 0x12345678);
+    assert(api.ui_document_is_modified(frame, nullptr) == KUA_STATUS_INVALID_ARGUMENT);
 
     api.ui_document_get_identity = [](std::uint64_t, char* p, std::uint32_t n) { return copy("root", p, n); };
     assert(!client.active_scope());

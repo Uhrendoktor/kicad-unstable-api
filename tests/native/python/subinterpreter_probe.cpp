@@ -215,15 +215,19 @@ std::int32_t fake_document_get_path(std::uint64_t editor_frame, char* buffer, st
     return static_cast<std::int32_t>(path.size());
 }
 
-std::int32_t fake_document_is_modified(std::uint64_t editor_frame)
+KUA_Status fake_document_is_modified(std::uint64_t editor_frame, std::int32_t* modified)
 {
+    if (!modified)
+        return KUA_STATUS_INVALID_ARGUMENT;
     if (std::this_thread::get_id() != g_gui_thread)
-        return -1;
+        return KUA_STATUS_WRONG_THREAD;
     if (editor_frame == 101)
-        return 1;
-    if (editor_frame == 202)
-        return 0;
-    return -1;
+        *modified = 1;
+    else if (editor_frame == 202)
+        *modified = 0;
+    else
+        return KUA_STATUS_INVALID_HANDLE;
+    return KUA_STATUS_OK;
 }
 
 std::int32_t fake_selection_get_count(std::uint64_t editor_frame)

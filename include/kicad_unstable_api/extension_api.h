@@ -96,10 +96,10 @@
  *
  * KUA_Status is the standard fixed-width host-operation result type: zero means
  * success and the negative KUA_STATUS_* values identify stable failures. The
- * Dispatch operation below is the first capability member migrated to this
- * type. Other ABI-v1 operations that still declare int32_t retain their
- * operation-specific result domains until migrated. Do not cast every integer
- * result to Boolean or assume every nonzero value means success. Common legacy
+ * Dispatch and document modified-state operations use this type. Other ABI-v1
+ * operations that still declare int32_t retain their operation-specific result
+ * domains until migrated. Do not cast every integer result to Boolean or assume
+ * every nonzero value means success. Common legacy
  * patterns are:
  *
  * - Status operations commonly return 1 for an applied native operation, 0
@@ -1115,13 +1115,16 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
      * @brief Query the active editor document's modified state.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
-     * frame/screen cannot be resolved or the call is made from the wrong thread.
+     * @details This operation writes the output only on success. The modified flag is data, not an operation result;
+     * callers must inspect KUA_Status before reading it.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param modified Required output pointer receiving 1 when the document has unsaved changes or 0 when clean.
+     *        It is unchanged on failure.
+     * @return KUA_STATUS_OK on success; otherwise KUA_STATUS_INVALID_ARGUMENT, KUA_STATUS_WRONG_THREAD,
+     * KUA_STATUS_INVALID_HANDLE, KUA_STATUS_SHUTTING_DOWN or KUA_STATUS_UNAVAILABLE.
      * @see examples/c/schematic-sheet-paths/sheet_paths.c
      */
-    int32_t (*ui_document_is_modified)(uint64_t editor_frame);
+    KUA_Status (*ui_document_is_modified)(uint64_t editor_frame, int32_t* modified);
     /**
      * @brief Copy the active schematic sheet-instance path to a UTF-8 buffer.
      * @details Uses the same live full KIID path as selection, even for instances that share one screen.

@@ -319,15 +319,16 @@ class editor_client final
         return text(m_api ? m_api->ui_document_get_path : nullptr);
     }
 
-    /** @brief Read the active screen's unsaved flag. @return False for clean, true for dirty, nullopt on error. */
+    /** @brief Read the active screen's unsaved flag; return nullopt when the typed host query fails. */
     [[nodiscard]] std::optional<bool> modified() const noexcept
     {
         if (!m_api || !m_api->ui_document_is_modified)
             return std::nullopt;
-        const auto value = m_api->ui_document_is_modified(m_frame.value());
-        if (value != 0 && value != 1)
+        std::int32_t modified = -1;
+        if (m_api->ui_document_is_modified(m_frame.value(), &modified) != KUA_STATUS_OK ||
+            (modified != 0 && modified != 1))
             return std::nullopt;
-        return value == 1;
+        return modified == 1;
     }
 
     /** @brief Read the root identity without requiring a selection. @return Nonempty UUID or nullopt. */

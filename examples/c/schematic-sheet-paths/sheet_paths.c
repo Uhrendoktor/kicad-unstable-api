@@ -37,7 +37,8 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
     char message[256];
     char document_path[1024] = {0};
     int32_t document_path_length;
-    int32_t document_modified;
+    int32_t document_modified = -1;
+    KUA_Status document_modified_status;
 
     document_path_length =
         g_host->editor->ui_document_get_path(editor_frame, document_path, (uint32_t)sizeof(document_path));
@@ -53,14 +54,14 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
         log_message(2, message);
     }
 
-    document_modified = g_host->editor->ui_document_is_modified(editor_frame);
-    if (document_modified >= 0) {
+    document_modified_status = g_host->editor->ui_document_is_modified(editor_frame, &document_modified);
+    if (document_modified_status == KUA_STATUS_OK && (document_modified == 0 || document_modified == 1)) {
         (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d", (unsigned int)editor_kind,
                        (int)document_modified);
         log_message(1, message);
     } else {
-        (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (result=%d)",
-                       (int)document_modified);
+        (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (status=%d)",
+                       (int)document_modified_status);
         log_message(2, message);
     }
 
