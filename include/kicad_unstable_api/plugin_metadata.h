@@ -27,7 +27,7 @@
  * current platform's native module suffix is selected. kua-version is optional
  * metadata used by the Python registration transaction. python-entry is
  * optional for native-only plugins and is required for mixed C++/Python plugins;
- * it names the importable module and is validated against the CMake ENTRY and
+ * it names an ASCII importable module and is validated against the CMake ENTRY and
  * packaged Python archive before the entry module is imported.
  *
  * @section kua_manifest_cmake Build the native module
