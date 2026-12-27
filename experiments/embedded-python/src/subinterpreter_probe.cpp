@@ -556,7 +556,8 @@ void verify_example_plugins()
 
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
-    // Confirm each Python extension module is the same dual-entry-point binary
+    // Confirm the SDK facade is generated and exercised in each plugin's own-GIL subinterpreter.
+    // Also confirm each Python extension module is the same dual-entry-point binary
     // whose KUA_GetExtension descriptor was loaded first by the native loader.
     require(runtime.call<std::string>(kActionPluginId, "plugin_id") == kActionPluginId,
             "action-inventory example reported a different extension identity");
