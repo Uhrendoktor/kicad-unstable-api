@@ -221,7 +221,6 @@ class PythonPackageTests(unittest.TestCase):
             package(self.output, [self.entry], self.root / "pyproject.toml")
 
     @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
-    @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
     def test_incompatible_requires_python_is_rejected_without_replacing_archive(self):
         uv = shutil.which("uv")
         if not uv or subprocess.check_output([uv, "--version"], text=True).split()[1] != UV_VERSION:
@@ -246,6 +245,7 @@ class PythonPackageTests(unittest.TestCase):
             package(self.output, [self.entry], plugin_project=project, entry="blocks")
         self.assertEqual(self.output.read_bytes(), previous)
 
+    @patch.dict(os.environ, UV_OFFLINE="1", UV_LINK_MODE="copy")
     def test_plugin_extras_respect_pep508_platform_markers(self):
         try:
             uv = _builder["_uv_executable"]()
