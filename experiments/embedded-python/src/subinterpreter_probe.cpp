@@ -884,6 +884,7 @@ void verify_example_plugins()
     require(g_sizer_root_history == std::vector<sizer_root_record>{{1101, UINT64_C(0x5002)}, {1202, UINT64_C(0x5004)}},
             "Python sizer client did not attach each root sizer to the matching panel");
 
+    // Exercise native notebook ownership and page lifecycle in each editor's own subinterpreter.
     require(runtime.call<bool>(kActionPluginId, "sdk_notebook_operations"),
             "action-inventory Python notebook client did not preserve page lifecycle semantics");
     require(runtime.call<bool>(kSheetPluginId, "sdk_notebook_operations"),
