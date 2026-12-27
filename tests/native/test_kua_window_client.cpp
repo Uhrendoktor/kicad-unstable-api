@@ -502,6 +502,7 @@ int exercise_extended_window_client(kua::window_client& client, KUA_WindowsApi& 
 {
     using kua::sizer_handle;
     using kua::window_handle;
+    using kua::window_observer_token;
     using kua::window_operation_result;
 
     windows.ui_window_get_children = fake_children;
