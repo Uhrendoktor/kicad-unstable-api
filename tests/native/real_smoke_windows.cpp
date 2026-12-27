@@ -1,6 +1,8 @@
 #include "real_smoke_test_support.h"
 
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
