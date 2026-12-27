@@ -643,8 +643,7 @@ void verify_example_plugins()
     reentrant_capture->state = reentrant_state;
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
-    const bool reentrant_outer_accepted =
-        editor_context.post_to_gui([capture = std::move(reentrant_capture)] {});
+    const bool reentrant_outer_accepted = editor_context.post_to_gui([capture = std::move(reentrant_capture)] {});
     if (reentrant_state->worker.joinable())
         reentrant_state->worker.join();
 
