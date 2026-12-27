@@ -581,7 +581,17 @@ def _validate_cross_probe_preflight(diagnostics_dir: Path) -> list[str]:
     order_text = order_path.read_text(errors="replace")
     if "stage=after-eeschema-native-ui-ready-before-pcb-launch" not in order_text:
         raise DiagnosticsValidationError("Live netlist probe did not run between Eeschema and PCB startup.")
-    if "exit_code=0" not in order_text or "|present=1|" not in order_text:
+    order_records = [line for line in order_text.splitlines() if line.startswith("stage=")]
+    if not order_records:
+        raise DiagnosticsValidationError(
+            f"Live Eeschema netlist probe emitted no connectivity-order record: {order_text}"
+        )
+    order_values = _key_values(order_records[-1])
+    if (
+        order_values.get("stage") != "after-eeschema-native-ui-ready-before-pcb-launch"
+        or order_values.get("exit_code") != "0"
+        or order_values.get("present") != "1"
+    ):
         raise DiagnosticsValidationError(
             f"Live Eeschema netlist probe failed to find KUA_XPROBE_NET: {order_text}"
         )

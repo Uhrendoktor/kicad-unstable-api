@@ -160,8 +160,8 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             check=True,
         )
         self.assertEqual(include_dir, generated)
-        self.assertEqual(library, library_dir / "libkiapi.so")
-        self.assertEqual(common_library, common_dir / "libkicommon.so")
+        self.assertEqual(library, (library_dir / "libkiapi.so").resolve())
+        self.assertEqual(common_library, (common_dir / "libkicommon.so").resolve())
 
     def test_schematic_symbol_snapshot_uses_explicit_editor_kind_guard(self) -> None:
         source = (ROOT / "src" / "editor_api.cpp").read_text(encoding="utf-8")
