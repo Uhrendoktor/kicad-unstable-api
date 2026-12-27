@@ -359,7 +359,6 @@ class editor_client final
      * @return A snapshot with found=false for a missing/inapplicable item or field; nullopt for invalid scope,
      * unavailable API, wrong thread, or inconsistent host output.
      * @see KUA_UiDocumentFieldKind
-     * @example tests/native/test_kua_editor_client.cpp
      */
     [[nodiscard]] std::optional<builtin_field_snapshot> builtin_field(const item_ref& item,
                                                                        builtin_field_kind kind) const
