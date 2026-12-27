@@ -44,7 +44,7 @@
  * - `api-version = 1` identifies the KUA Python SDK surface required by the
  *   plugin. It is separate from the native KUA ABI version and the native
  *   extension's existing `kua-version` manifest field.
- * - `python-entry = "module_name"` identifies the importable Python entry
+ * - `python-entry = "module_name"` identifies the ASCII importable Python entry
  *   module. It must match both `python-entry` in the canonical
  *   `[tool.kicad-unstable-api]` table of `kua-plugin.toml` and the CMake
  *   `ENTRY` value compiled into the native extension.
