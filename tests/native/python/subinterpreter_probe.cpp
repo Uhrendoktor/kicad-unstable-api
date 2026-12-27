@@ -233,9 +233,8 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
         // lets the second post succeed before the first failure pops the
         // wrong deque element.
         std::unique_lock lock(g_dispatch_mutex);
-        (void)g_dispatch_condition.wait_for(lock, std::chrono::milliseconds(150), [] {
-            return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2;
-        });
+        (void)g_dispatch_condition.wait_for(lock, std::chrono::milliseconds(150),
+                                            [] { return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2; });
         return 0;
     }
 
@@ -244,9 +243,8 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
         g_queued_gui_callbacks.emplace_back(callback, data);
         g_dispatch_waiting = true;
         g_dispatch_condition.notify_all();
-        const bool released = g_dispatch_condition.wait_for(lock, std::chrono::seconds(2), [] {
-            return g_release_blocked_dispatch;
-        });
+        const bool released =
+            g_dispatch_condition.wait_for(lock, std::chrono::seconds(2), [] { return g_release_blocked_dispatch; });
         g_dispatch_waiting = false;
         g_release_blocked_dispatch = false;
         return released ? 1 : 0;
@@ -553,14 +551,12 @@ void verify_example_plugins()
     // the accepted worker's callback must remain the one that is executed.
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
-    const auto accepted_posts =
-        runtime.call<std::pair<int, int>>(kActionPluginId, "post_competing_gui_callbacks");
+    const auto accepted_posts = runtime.call<std::pair<int, int>>(kActionPluginId, "post_competing_gui_callbacks");
     require((accepted_posts.first == 1 && accepted_posts.second == 0) ||
                 (accepted_posts.first == 0 && accepted_posts.second == 1),
             "exactly one concurrent GUI post should be accepted by the controlled dispatcher");
     pump_one_queued_gui_callback();
-    const auto callback_results =
-        runtime.call<std::tuple<int, int, int, int>>(kActionPluginId, "gui_callback_results");
+    const auto callback_results = runtime.call<std::tuple<int, int, int, int>>(kActionPluginId, "gui_callback_results");
     require(std::get<0>(callback_results) == accepted_posts.first &&
                 std::get<1>(callback_results) == accepted_posts.second &&
                 std::get<2>(callback_results) == accepted_posts.first &&
@@ -579,9 +575,7 @@ void verify_example_plugins()
     smoke(kActionPluginId, "start_blocked_gui_post");
     {
         std::unique_lock lock(g_dispatch_mutex);
-        require(g_dispatch_condition.wait_for(lock, std::chrono::seconds(1), [] {
-                    return g_dispatch_waiting;
-                }),
+        require(g_dispatch_condition.wait_for(lock, std::chrono::seconds(1), [] { return g_dispatch_waiting; }),
                 "worker did not enter the deliberately blocked GUI dispatch");
     }
     std::thread release_dispatch([] {

@@ -46,9 +46,8 @@ void kua_bind_plugin(py::module_& module)
         blocked_post->accepted.store(-1, std::memory_order_relaxed);
         blocked_post->invoked.store(0, std::memory_order_relaxed);
         blocked_post->worker = std::thread([blocked_post, context] {
-            const bool accepted = context.post_to_gui([blocked_post] {
-                blocked_post->invoked.fetch_add(1, std::memory_order_relaxed);
-            });
+            const bool accepted =
+                context.post_to_gui([blocked_post] { blocked_post->invoked.fetch_add(1, std::memory_order_relaxed); });
             blocked_post->accepted.store(accepted ? 1 : 0, std::memory_order_release);
         });
     });
@@ -63,8 +62,7 @@ void kua_bind_plugin(py::module_& module)
     // Exercise EditorContext::post_to_gui from two native worker threads.
     // The host fixture deliberately rejects the first dispatch attempt while
     // the second worker is already trying to enqueue its callback.
-    module.def("post_competing_gui_callbacks",
-               [first_accepted, second_accepted, first_called, second_called]() {
+    module.def("post_competing_gui_callbacks", [first_accepted, second_accepted, first_called, second_called]() {
         auto context = py::module_::import("kua").attr("current_editor").cast<kua::python_sdk::EditorContext>();
         first_accepted->store(-1, std::memory_order_relaxed);
         second_accepted->store(-1, std::memory_order_relaxed);
@@ -75,15 +73,13 @@ void kua_bind_plugin(py::module_& module)
         // dispatcher. Its short delay makes the insertion order deterministic.
         std::thread second([context, second_accepted, second_called] {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            const bool accepted = context.post_to_gui([second_called] {
-                second_called->fetch_add(1, std::memory_order_relaxed);
-            });
+            const bool accepted =
+                context.post_to_gui([second_called] { second_called->fetch_add(1, std::memory_order_relaxed); });
             second_accepted->store(accepted ? 1 : 0, std::memory_order_release);
         });
 
-        const bool accepted = context.post_to_gui([first_called] {
-            first_called->fetch_add(1, std::memory_order_relaxed);
-        });
+        const bool accepted =
+            context.post_to_gui([first_called] { first_called->fetch_add(1, std::memory_order_relaxed); });
         first_accepted->store(accepted ? 1 : 0, std::memory_order_release);
         second.join();
 
@@ -92,10 +88,9 @@ void kua_bind_plugin(py::module_& module)
     });
 
     module.def("gui_callback_results", [first_accepted, second_accepted, first_called, second_called] {
-        return std::make_tuple(first_accepted->load(std::memory_order_acquire),
-                               second_accepted->load(std::memory_order_acquire),
-                               first_called->load(std::memory_order_acquire),
-                               second_called->load(std::memory_order_acquire));
+        return std::make_tuple(
+            first_accepted->load(std::memory_order_acquire), second_accepted->load(std::memory_order_acquire),
+            first_called->load(std::memory_order_acquire), second_called->load(std::memory_order_acquire));
     });
 
     module.def("make_handler", [](const py::function& function) {
