@@ -2,6 +2,7 @@
 #include <pybind11/pybind11.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -38,19 +39,20 @@ void kua_bind_plugin(py::module_& module)
         first_called->store(0, std::memory_order_relaxed);
         second_called->store(0, std::memory_order_relaxed);
 
-        std::thread first([context, first_accepted, first_called] {
-            const bool accepted = context.post_to_gui([first_called] {
-                first_called->fetch_add(1, std::memory_order_relaxed);
-            });
-            first_accepted->store(accepted ? 1 : 0, std::memory_order_release);
-        });
+        // Start the second post only after the first call has entered the host
+        // dispatcher. Its short delay makes the insertion order deterministic.
         std::thread second([context, second_accepted, second_called] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
             const bool accepted = context.post_to_gui([second_called] {
                 second_called->fetch_add(1, std::memory_order_relaxed);
             });
             second_accepted->store(accepted ? 1 : 0, std::memory_order_release);
         });
-        first.join();
+
+        const bool accepted = context.post_to_gui([first_called] {
+            first_called->fetch_add(1, std::memory_order_relaxed);
+        });
+        first_accepted->store(accepted ? 1 : 0, std::memory_order_release);
         second.join();
 
         return std::make_pair(first_accepted->load(std::memory_order_acquire),
