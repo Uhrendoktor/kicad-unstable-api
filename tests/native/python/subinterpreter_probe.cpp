@@ -919,10 +919,9 @@ void verify_example_plugins()
     const auto action_snapshot = std::string("selection-symbol-001|SCH_SYMBOL|schematic-root-001|/root/1;"
                                              "selection-text-002|SCH_TEXT|schematic-root-001|/root/1");
     const auto sheet_snapshot = std::string("selection-track-001|PCB_TRACK|board-root-001|");
-    require(action_subscription_events == std::vector<std::string>{"first:" + action_snapshot,
-                                                                   "second:" + action_snapshot,
-                                                                   "throws:" + action_snapshot,
-                                                                   "self:" + action_snapshot},
+    require(action_subscription_events ==
+                std::vector<std::string>{"first:" + action_snapshot, "second:" + action_snapshot,
+                                         "throws:" + action_snapshot, "self:" + action_snapshot},
             "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe");
     require(sheet_subscription_events == std::vector<std::string>{"sheet:" + sheet_snapshot},
             "selection snapshot was routed into the wrong plugin subinterpreter");
