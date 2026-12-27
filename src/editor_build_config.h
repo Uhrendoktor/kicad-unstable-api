@@ -1,8 +1,10 @@
 #pragma once
 
 // Each production KIFACE module is compiled against one editor's native KiCad
-// model. The same proxy translation units are built for both editors, but their
-// editor-specific types and operations must never be mixed in one module.
+// model. The real proxy builder selects the kind from the matching editor entry
+// in KiCad's compile_commands.json. The same proxy translation units are built
+// for both editors, but their editor-specific types and operations must never
+// be mixed in one module.
 #define KUA_EDITOR_KIND_PCB 1
 #define KUA_EDITOR_KIND_SCHEMATIC 2
 
