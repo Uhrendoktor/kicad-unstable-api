@@ -2,8 +2,8 @@
 
 /*
  * Private bridge between KUA's C proxy and the native Eeschema/PCBNew KIFACE
- * modules.  This is compiled into the owning KIFACE modules by the optional
- * CMake source overlay.  No KiCad C++ object crosses the public extension ABI.
+ * modules. This is compiled into the owning KIFACE modules by the optional
+ * CMake source overlay. No KiCad C++ object crosses the public extension ABI.
  */
 #include "kicad_unstable_api/extension_api.h"
 
@@ -43,13 +43,3 @@ struct KUA_NativePreviewBridgeV1
 };
 
 using KUA_GetNativePreviewBridgeV1 = const KUA_NativePreviewBridgeV1* (*)();
-
-#if defined(__cplusplus)
-extern "C" {
-#endif
-
-KUA_NATIVE_PREVIEW_EXPORT const KUA_NativePreviewBridgeV1* KUA_GetNativePreviewBridgeV1();
-
-#if defined(__cplusplus)
-}
-#endif
