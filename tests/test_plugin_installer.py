@@ -16,7 +16,7 @@ from kicad_unstable_api import (
     write_plugin_metadata_header,
 )
 from kicad_unstable_api import plugin
-from kicad_unstable_api import _plugin_process
+from kicad_unstable_api import _plugin_process, _plugin_installation
 from kicad_unstable_api._plugin_process import HostProcessSet, wait_for_hosts
 from kicad_unstable_api._plugin_installation import (
     _read_json_object,
@@ -112,6 +112,49 @@ class PluginInstallerTests(unittest.TestCase):
         self.assertEqual((directory / host.name).read_bytes(), b"runtime")
         uninstall_extension_modules(directory, "org.example.second")
         self.assertFalse((directory / host.name).exists())
+
+    def test_python_archive_install_transaction_rolls_back_after_later_file_failure(self) -> None:
+        host = self.extensions_source / ("kua_python_host" + self.extension_suffix)
+        archive = self.extension_path.with_suffix(".python.zip")
+        host.write_bytes(b"host-v1")
+        archive.write_bytes(b"dependency-v1")
+        self.install()
+
+        directory = (self.install_dir / "kicad-unstable-api" / "extensions").resolve()
+        installed_extension = directory / self.extension_path.name
+        installed_archive = directory / archive.name
+        installed_host = directory / host.name
+        ownership_manifest = directory / ".kua-plugin-org.example.demo.json"
+        previous_manifest = json.loads(ownership_manifest.read_text(encoding="utf-8"))
+        self.assertEqual(installed_archive.read_bytes(), b"dependency-v1")
+        self.assertEqual(installed_host.read_bytes(), b"host-v1")
+
+        self.extension_path.write_bytes(b"extension-v2")
+        archive.write_bytes(b"dependency-v2")
+        host.write_bytes(b"host-v2")
+        original_replace = _plugin_installation.os.replace
+        failed = False
+
+        def fail_once(source: os.PathLike[str] | str, target: os.PathLike[str] | str) -> None:
+            nonlocal failed
+            if Path(target).resolve() == ownership_manifest.resolve() and not failed:
+                self.assertEqual(installed_extension.read_bytes(), b"extension-v2")
+                self.assertEqual(installed_archive.read_bytes(), b"dependency-v2")
+                failed = True
+                raise OSError("injected final ownership-manifest commit failure")
+            original_replace(source, target)
+
+        with mock.patch.object(_plugin_installation.os, "replace", side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, "injected final ownership-manifest commit failure"):
+                self.install(plugin_version="1.1.0")
+
+        self.assertTrue(failed)
+        self.assertEqual(installed_extension.read_bytes(), b"extension-v1")
+        self.assertEqual(installed_archive.read_bytes(), b"dependency-v1")
+        self.assertEqual(installed_host.read_bytes(), b"host-v1")
+        current_manifest = json.loads(ownership_manifest.read_text(encoding="utf-8"))
+        self.assertEqual(current_manifest, previous_manifest)
+        self.assertEqual(current_manifest["plugin_version"], "1.0.0")
 
     def test_python_archive_tracks_module_through_upgrade_and_uninstall(self) -> None:
         archive = self.extension_path.with_suffix(".python.zip")
