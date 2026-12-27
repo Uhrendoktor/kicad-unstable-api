@@ -15,6 +15,7 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/kua.hpp \
                          include/kicad_unstable_api/typed_handles.hpp \
                          include/kicad_unstable_api/core_client.hpp \
+                         include/kicad_unstable_api/editor_client.hpp \
                          include/kicad_unstable_api/window_client.hpp \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
@@ -22,13 +23,18 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/gui_callback_adapter.hpp \
                          include/kicad_unstable_api/canvas_client.hpp \
                          include/kicad_unstable_api/graphics_client.hpp \
+                         include/kicad_unstable_api/python_sdk.hpp \
                          kicad_unstable_api/manifest.py \
                          examples \
                          src/kiface_proxy.cpp \
                          src/extension_runtime.cpp \
+                         src/python/python_host.cpp \
+                         cmake/python_module.cpp \
+                         include/kicad_unstable_api/native_editor.hpp \
+                         build/docs/python-sdk-generated/kua.pyi \
                          build/plugin-api-fields.dox
 INPUT_ENCODING         = UTF-8
-FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.py *.dox
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.py *.pyi *.dox
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */.git/*
 
@@ -36,7 +42,7 @@ EXAMPLE_PATH           = .
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
 
-EXTENSION_MAPPING      = h=C hpp=C++
+EXTENSION_MAPPING      = h=C hpp=C++ py=Python pyi=Python
 MARKDOWN_SUPPORT       = YES
 AUTOLINK_SUPPORT       = YES
 

@@ -137,3 +137,11 @@ Acceptance status is live in Issues [#3](https://github.com/Uhrendoktor/kicad-un
 [#117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). Do not
 copy static checklist counts into this instruction file; read the current
 issue bodies before reporting status.
+
+## Optional mixed C++/Python runtime validation
+
+Use the [mixed runtime build and tests](README.md#build-and-test-the-optional-mixed-cpython-runtime)
+to verify the generated SDK in both interpreters and build an external plugin.
+Maintain the SDK declarations in `include/kicad_unstable_api/python_sdk.hpp`.
+The generated bindings and `kua.pyi` are build outputs. Live editor validation
+requires a separate exact-source run.

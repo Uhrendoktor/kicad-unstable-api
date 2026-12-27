@@ -1,0 +1,741 @@
+#include "plugin_runtime.hpp"
+#include <kicad_unstable_api/python_sdk.hpp>
+
+#include <pybind11/stl.h>
+
+#include <algorithm>
+
+#include <atomic>
+#include <cstdint>
+#include <exception>
+#include <iostream>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#ifndef KUA_ACTION_PLUGIN_PATH
+#error "KUA_ACTION_PLUGIN_PATH must identify the action-inventory example KUA extension."
+#endif
+
+#ifndef KUA_SHEET_PLUGIN_PATH
+#error "KUA_SHEET_PLUGIN_PATH must identify the schematic-sheet-paths example KUA extension."
+#endif
+#ifndef KUA_PYTHON_SDK_STUB_PATH
+#error "KUA_PYTHON_SDK_STUB_PATH must identify the generated kua.pyi file."
+#endif
+
+namespace
+{
+
+constexpr const char* kActionPluginId = "org.kicad-unstable-api.action-inventory";
+constexpr const char* kActionModuleName = "kua_action_inventory_python";
+constexpr const char* kSheetPluginId = "org.kicad-unstable-api.schematic-sheet-paths";
+constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths_python";
+
+std::thread::id g_gui_thread;
+struct Observer
+{
+    KUA_UiSelectionEventCallback callback{};
+    void* data{};
+};
+Observer observers[2];
+KUA_UiCanvasInputCallback canvas_input{};
+void* canvas_data{};
+KUA_GuiCallback queued{};
+void* queued_data{};
+std::mutex g_log_mutex;
+std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
+
+std::uint64_t g_window_parent{};
+std::uint64_t g_window_token{};
+std::uint32_t g_window_kind{};
+std::int32_t g_window_id{};
+std::int32_t g_window_style{};
+std::string g_window_create_text;
+std::string g_window_set_text;
+bool g_window_destroyed{};
+std::uint32_t g_window_create_calls{};
+std::uint32_t g_window_show_calls{};
+std::uint32_t g_window_destroy_calls{};
+std::uint32_t g_window_set_text_calls{};
+
+void fake_core_log(std::int32_t level, const char* message)
+{
+    std::lock_guard lock(g_log_mutex);
+    g_log_messages.emplace_back(level, message ? message : "");
+}
+
+std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
+                                 std::int32_t style)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !text || (parent != 101 && parent != 202))
+        return 0;
+    ++g_window_create_calls;
+    g_window_parent = parent;
+    g_window_kind = kind;
+    g_window_id = id;
+    g_window_style = style;
+    g_window_create_text = text;
+    g_window_token = parent + 1000;
+    g_window_destroyed = false;
+    return g_window_token;
+}
+
+std::int32_t fake_window_show(std::uint64_t window, std::int32_t visible)
+{
+    ++g_window_show_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+        return -1;
+    return visible != 0 ? 1 : 0;
+}
+
+std::int32_t fake_window_destroy(std::uint64_t window)
+{
+    ++g_window_destroy_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+        return -1;
+    g_window_destroyed = true;
+    return 1;
+}
+
+std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
+{
+    ++g_window_set_text_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed || !text)
+        return -1;
+    g_window_set_text = text;
+    return 1;
+}
+
+std::string fake_document_path(std::uint64_t editor_frame)
+{
+    if (editor_frame == 101)
+        return "/project/action-"
+               "\xCE\xA9"
+               ".kicad_sch";
+    if (editor_frame == 202)
+        return "/project/board.kicad_pcb";
+    return {};
+}
+
+std::int32_t fake_document_get_path(std::uint64_t editor_frame, char* buffer, std::uint32_t capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    const std::string path = fake_document_path(editor_frame);
+    if (path.empty())
+        return -1;
+    if (!buffer)
+        return capacity == 0 ? static_cast<std::int32_t>(path.size()) : -1;
+    if (capacity == 0)
+        return -1;
+
+    const auto copied = std::min(path.size(), static_cast<std::size_t>(capacity - 1));
+    std::copy_n(path.data(), copied, buffer);
+    buffer[copied] = '\0';
+    return static_cast<std::int32_t>(path.size());
+}
+
+std::int32_t fake_document_is_modified(std::uint64_t editor_frame)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+    if (editor_frame == 101)
+        return 1;
+    if (editor_frame == 202)
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_selection_get_count(std::uint64_t editor_frame)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+    if (editor_frame == 101)
+        return 2;
+    if (editor_frame == 202)
+        return 1;
+    return -1;
+}
+
+std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::uint32_t index, char* item_uuid,
+                                              std::uint32_t item_uuid_capacity, char* item_class,
+                                              std::uint32_t item_class_capacity, char* document_uuid,
+                                              std::uint32_t document_uuid_capacity, char* sheet_path,
+                                              std::uint32_t sheet_path_capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !item_uuid || item_uuid_capacity == 0 || !item_class ||
+        item_class_capacity == 0 || !document_uuid || document_uuid_capacity == 0 || !sheet_path ||
+        sheet_path_capacity == 0)
+        return -1;
+
+    std::string uuid;
+    std::string item_type;
+    std::string document;
+    std::string sheet;
+    if (editor_frame == 101 && index == 0) {
+        uuid = "selection-symbol-001";
+        item_type = "SCH_SYMBOL";
+        document = "schematic-root-001";
+        sheet = "/root/1";
+    } else if (editor_frame == 101 && index == 1) {
+        uuid = "selection-text-002";
+        item_type = "SCH_TEXT";
+        document = "schematic-root-001";
+        sheet = "/root/1";
+    } else if (editor_frame == 202 && index == 0) {
+        uuid = "selection-track-001";
+        item_type = "PCB_TRACK";
+        document = "board-root-001";
+        sheet.clear();
+    } else {
+        return -1;
+    }
+
+    // Validate every output before writing any buffer, matching the C ABI's
+    // all-or-nothing identity copy contract.
+    if (uuid.size() >= item_uuid_capacity || item_type.size() >= item_class_capacity ||
+        document.size() >= document_uuid_capacity || sheet.size() >= sheet_path_capacity)
+        return -1;
+
+    const auto copy = [](const std::string& value, char* buffer) {
+        std::copy(value.begin(), value.end(), buffer);
+        buffer[value.size()] = '\0';
+    };
+    copy(uuid, item_uuid);
+    copy(item_type, item_class);
+    copy(document, document_uuid);
+    copy(sheet, sheet_path);
+    return 1;
+}
+
+void require(bool condition, const std::string& message)
+{
+    if (!condition)
+        throw std::runtime_error(message);
+}
+
+template <typename Callback> void run_worker(Callback&& callback, std::atomic<int>& failures)
+{
+    try {
+        callback();
+    } catch (const std::exception& error) {
+        std::cerr << "worker failed: " << error.what() << '\n';
+        failures.fetch_add(1, std::memory_order_relaxed);
+    } catch (...) {
+        std::cerr << "worker failed with a non-standard exception\n";
+        failures.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
+int copy_text(const std::string& value, char* out, std::uint32_t capacity)
+{
+    if (out && capacity > value.size())
+        std::copy_n(value.c_str(), value.size() + 1, out);
+    return static_cast<int>(value.size());
+}
+
+void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
+{
+    editor.ui_document_get_identity = [](std::uint64_t frame, char* out, std::uint32_t n) {
+        return copy_text(frame == 101 ? "schematic-root-001" : "board-root-001", out, n);
+    };
+    editor.ui_schematic_get_current_sheet_path = [](std::uint64_t frame, char* out, std::uint32_t n) {
+        return frame == 101 ? copy_text("/root/1", out, n) : -1;
+    };
+    editor.ui_schematic_get_sheet_path_count = [](std::uint64_t frame, const char* root, std::uint32_t* count) {
+        *count = 2;
+        return frame == 101 && std::string(root) == "schematic-root-001" ? 1 : -1;
+    };
+    editor.ui_schematic_get_sheet_path_at = [](std::uint64_t, const char*, std::uint32_t index, char* out,
+                                               std::uint32_t n) {
+        return copy_text(index == 0 ? "/root/1" : "/root/2", out, n);
+    };
+    editor.ui_document_get_item_class = [](std::uint64_t, const char*, const char*, const char* id, char* out,
+                                           std::uint32_t n) {
+        return std::string(id) == "absent" ? 0 : copy_text("SCH_SYMBOL", out, n);
+    };
+    editor.ui_document_get_item_bounds = [](std::uint64_t, const char*, const char* sheet, const char*, int* has,
+                                            double* l, double* t, double* r, double* b) {
+        *has = 1;
+        *l = *t = 0;
+        *r = *b = 40;
+        return std::string(sheet) == "/root/2" ? 1 : -1;
+    };
+    editor.ui_document_focus_items = [](std::uint64_t frame, const char*, const char*, const char* const* ids,
+                                        std::uint32_t count, double margin) {
+        return frame == 101 && count == 2 && std::string(ids[1]) == "selection-text-002" && margin == 0.1 ? 1 : -1;
+    };
+    editor.ui_document_focus_item = [](std::uint64_t, const char*, const char*, const char*, double margin) {
+        return margin == 0.2 ? 0 : -1;
+    };
+    editor.ui_selection_clear = [](std::uint64_t, const char* root, const char* sheet) {
+        return std::string(root) == "schematic-root-001" && std::string(sheet) == "/root/1" ? 1 : -1;
+    };
+    editor.ui_selection_set_item_selected = [](std::uint64_t frame, const char*, const char* sheet, const char* id,
+                                               int) {
+        return frame == 101 && std::string(sheet) == "/root/1" && std::string(id) == "selection-symbol-001" ? 1 : -1;
+    };
+    editor.ui_symbol_editor_open = [](std::uint64_t) { return std::uint64_t{303}; };
+    editor.ui_board_get_item_counts = [](std::uint64_t frame, std::uint64_t* f, std::uint64_t* t, std::uint64_t* d,
+                                         std::uint64_t* z) {
+        *f = 1;
+        *t = 2;
+        *d = 3;
+        *z = 4;
+        return frame == 202 ? 1 : -1;
+    };
+    graphics.ui_canvas_input_subscribe = [](std::uint64_t, KUA_UiCanvasInputCallback callback, void* data) {
+        canvas_input = callback;
+        canvas_data = data;
+        return std::uint64_t{15};
+    };
+    graphics.ui_canvas_input_unsubscribe = [](std::uint64_t token) {
+        canvas_input = nullptr;
+        return token == 15 ? 1 : -1;
+    };
+    graphics.ui_canvas_query_unique_item_candidate =
+        [](std::uint64_t frame, double x, double, int, char* id, std::uint32_t ni, char* type, std::uint32_t nt,
+           char* root, std::uint32_t nr, char* path, std::uint32_t np, int* layer, int* has, double*, double*, double*,
+           double*, std::uint32_t* count) {
+            if (x != 1) {
+                *count = x == 0 ? 0 : 2;
+                return static_cast<int>(*count);
+            }
+            *count = 1;
+            *layer = 4;
+            *has = 0;
+            return fake_selection_get_item_identity(frame, 0, id, ni, type, nt, root, nr, path, np);
+        };
+    graphics.ui_view_get_center = [](std::uint64_t, double* x, double* y) {
+        *x = 10;
+        *y = 20;
+        return 1;
+    };
+    graphics.ui_view_get_scale = [](std::uint64_t, double* scale) {
+        *scale = 2;
+        return 1;
+    };
+    graphics.ui_view_get_viewport = [](std::uint64_t, double* l, double* t, double* r, double* b) {
+        *l = *t = 0;
+        *r = *b = 40;
+        return 1;
+    };
+    graphics.ui_view_to_world = [](std::uint64_t, int absolute, double x, double y, double* u, double* v) {
+        *u = x / 2 + absolute;
+        *v = y / 2 + absolute;
+        return 1;
+    };
+    graphics.ui_view_to_screen = [](std::uint64_t, int absolute, double u, double v, double* x, double* y) {
+        *x = (u - absolute) * 2;
+        *y = (v - absolute) * 2;
+        return 1;
+    };
+    graphics.ui_view_set_scale = [](std::uint64_t, double scale) { return scale == 1 ? 1 : -1; };
+    graphics.ui_view_set_center = [](std::uint64_t, double x, double y) { return x == 4 && y == 8 ? 1 : -1; };
+    graphics.ui_view_fit_bounds = [](std::uint64_t, double, double, double r, double b, double margin) {
+        return r == 40 && b == 40 && margin == 0.1 ? 1 : -1;
+    };
+    graphics.ui_view_refresh = [](std::uint64_t frame) { return frame == 101 ? 1 : -1; };
+}
+
+void verify_example_plugins()
+{
+    g_gui_thread = std::this_thread::get_id();
+
+    KUA_CoreApi core_api{};
+    core_api.abi_version = KUA_EXTENSION_ABI_V1;
+    core_api.host_build_tag = "embedded-python-sdk-fixture";
+    core_api.log = &fake_core_log;
+
+    KUA_WindowsApi windows_api{};
+    windows_api.ui_window_create = &fake_window_create;
+    windows_api.ui_window_show = &fake_window_show;
+    windows_api.ui_window_destroy = &fake_window_destroy;
+    windows_api.ui_window_set_text = &fake_window_set_text;
+
+    KUA_EditorApi editor_api{};
+    editor_api.ui_document_get_path = &fake_document_get_path;
+    editor_api.ui_document_is_modified = &fake_document_is_modified;
+    editor_api.ui_selection_get_count = &fake_selection_get_count;
+    editor_api.ui_selection_get_item_identity = &fake_selection_get_item_identity;
+
+    editor_api.ui_selection_observe = [](std::uint64_t frame, KUA_UiSelectionEventCallback callback, void* data) {
+        const auto index = frame == 202 ? 1 : 0;
+        observers[index] = {callback, data};
+        return std::uint64_t(1 + index);
+    };
+    editor_api.ui_selection_unobserve = [](std::uint64_t token) {
+        observers[token - 1] = {};
+        return 1;
+    };
+    KUA_DispatchApi dispatch{};
+    dispatch.post_to_gui = [](KUA_GuiCallback callback, void* data) {
+        queued = callback;
+        queued_data = data;
+        return 1;
+    };
+    KUA_GraphicsApi graphics{};
+    install_editor_fixture(editor_api, graphics);
+    KUA_HostApi action_host{};
+    action_host.graphics = &graphics;
+    action_host.dispatch = &dispatch;
+    action_host.abi_version = KUA_EXTENSION_ABI_V1;
+    action_host.host_build_tag = "embedded-python-sdk-action-host";
+    action_host.editor_kind = KUA_EDITOR_SCHEMATIC;
+    action_host.core = &core_api;
+    action_host.editor = &editor_api;
+    action_host.windows = &windows_api;
+
+    auto& windows = windows_api;
+    windows.ui_window_get_size = [](std::uint64_t, int* w, int* h) {
+        *w = 300;
+        *h = 200;
+        return 1;
+    };
+    windows.ui_window_set_focus = [](std::uint64_t window) { return window == 12 ? 1 : -1; };
+    KUA_DockingApi docking{};
+    docking.ui_aui_get_manager = [](std::uint64_t) { return std::uint64_t{11}; };
+    docking.ui_aui_get_pane_count = [](std::uint64_t) { return 1; };
+    docking.ui_aui_get_pane_window = [](std::uint64_t, std::uint32_t) { return std::uint64_t{12}; };
+    docking.ui_aui_pane_get_caption = [](std::uint64_t, std::uint64_t, char* out, std::uint32_t n) {
+        return copy_text("Blocks", out, n);
+    };
+    docking.ui_aui_pane_show = [](std::uint64_t, std::uint64_t window, int visible) {
+        return window == 12 && visible ? 1 : -1;
+    };
+    docking.ui_aui_update = [](std::uint64_t) { return 1; };
+    action_host.docking = &docking;
+    KUA_MenusApi menus{};
+    menus.ui_menu_bar_get = [](std::uint64_t) { return std::uint64_t{5}; };
+    menus.ui_menu_bar_get_menu_count = [](std::uint64_t) { return 1; };
+    menus.ui_menu_bar_get_menu = [](std::uint64_t, std::uint32_t) { return std::uint64_t{6}; };
+    menus.ui_menu_bar_get_label = [](std::uint64_t, std::uint32_t, char* out, std::uint32_t n) {
+        copy_text("Tools", out, n);
+        return 1;
+    };
+    menus.ui_menu_get_item_count = [](std::uint64_t) { return 3; };
+    action_host.menus = &menus;
+    KUA_PropertiesApi properties{};
+    properties.ui_properties_get_panel = [](std::uint64_t) { return std::uint64_t{12}; };
+    properties.ui_properties_get_grid = [](std::uint64_t) { return std::uint64_t{13}; };
+    properties.ui_property_grid_get_string = [](std::uint64_t, const char*, char* out, std::uint32_t n) {
+        std::fill_n(out, std::min(n - 1, 350u), 'a');
+        out[std::min(n - 1, 350u)] = 0;
+        return 1;
+    };
+    properties.ui_property_grid_get_bool = [](std::uint64_t, const char*, int* out) {
+        *out = 0;
+        return 1;
+    };
+    properties.ui_property_grid_get_int = [](std::uint64_t, const char*, std::int64_t* out) {
+        *out = 1LL << 40;
+        return 1;
+    };
+    properties.ui_property_grid_get_float = [](std::uint64_t, const char*, double* out) {
+        *out = 1.5;
+        return 1;
+    };
+    action_host.properties = &properties;
+
+    KUA_HostApi sheet_host{};
+    sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
+    sheet_host.host_build_tag = "embedded-python-sdk-sheet-host";
+    sheet_host.editor_kind = KUA_EDITOR_PCB;
+    sheet_host.core = &core_api;
+    sheet_host.editor = &editor_api;
+    sheet_host.windows = &windows_api;
+
+    kua::embedded_python::plugin_runtime runtime;
+
+    runtime.load_plugin(kActionPluginId, kActionModuleName, KUA_ACTION_PLUGIN_PATH, &action_host);
+    runtime.load_plugin(kSheetPluginId, kSheetModuleName, KUA_SHEET_PLUGIN_PATH, &sheet_host);
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+    runtime.set_editor_context(kSheetPluginId, KUA_EditorContext{KUA_EDITOR_PCB, 202});
+
+    const auto smoke = [&](const char* id, const char* function) { runtime.call<void>(id, function); };
+    smoke(kActionPluginId, "check_editor");
+    smoke(kSheetPluginId, "check_editor");
+#ifdef KUA_TEST_BLOCKS
+    smoke(kActionPluginId, "check_blocks");
+    smoke(kSheetPluginId, "check_no_blocks");
+#endif
+    const auto previous = observers[0];
+    const auto old_input = canvas_input;
+    auto* old_data = canvas_data;
+    KUA_UiCanvasInputEvent input{};
+    input.event_kind = KUA_UI_CANVAS_LEFT_DOWN;
+    input.world_x = 1;
+    require(old_input && old_input(101, &input, old_data) == 1, "Python failed to consume an explicitly handled input");
+    input.event_kind = KUA_UI_CANVAS_POINTER_MOVE;
+    require(old_input(101, &input, old_data) == 0, "pointer move was consumed without explicit True");
+
+    previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
+    observers[1].callback(202, KUA_UI_SELECTION_CHANGED, 1, observers[1].data);
+    smoke(kActionPluginId, "queue_gui");
+    runtime.set_editor_context(kActionPluginId, {});
+    input.event_kind = KUA_UI_CANVAS_LEFT_DOWN;
+    require(!canvas_input && old_input(101, &input, old_data) == 0, "stale canvas callback remained active");
+    require(!observers[0].callback, "reset did not revoke selection subscription");
+    smoke(kActionPluginId, "check_reset");
+    runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
+
+    previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
+    queued(queued_data);
+    const auto events = [&](const char* id) { return runtime.call<std::vector<int>>(id, "events"); };
+    require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
+    require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
+
+    require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
+
+    // Confirm each Python extension module is the same dual-entry-point binary
+    // whose KUA_GetExtension descriptor was loaded first by the native loader.
+    require(runtime.call<std::string>(kActionPluginId, "plugin_id") == kActionPluginId,
+            "action-inventory example reported a different extension identity");
+    require(runtime.call<std::string>(kSheetPluginId, "plugin_id") == kSheetPluginId,
+            "schematic-sheet-paths example reported a different extension identity");
+
+    require(runtime.call<std::string>(kActionPluginId, "native_api_family") == "native action descriptors",
+            "action-inventory example module returned the wrong KUA API family");
+    require(runtime.call<std::string>(kSheetPluginId, "native_api_family") == "schematic sheet-instance paths",
+            "schematic-sheet-paths example module returned the wrong KUA API family");
+
+    require(runtime.call<std::int64_t>(kActionPluginId, "native_operation", 5, 17) == 22,
+            "action-inventory example native operation returned an incorrect result");
+    require(runtime.call<std::int64_t>(kSheetPluginId, "native_operation", 5, 3) == 15,
+            "schematic-sheet-paths example native operation returned an incorrect result");
+
+    require(runtime.call<std::string>(kActionPluginId, "format_value", "action", 7) == "action:7",
+            "action-inventory module did not convert C++ string and integer arguments");
+    require(runtime.call<std::string>(kSheetPluginId, "format_value", "sheet", 9) == "sheet:9",
+            "schematic-sheet-paths module did not convert C++ string and integer arguments");
+
+    const std::string scoped_family = runtime.with_interpreter(kSheetPluginId, [](pybind11::module_& module) {
+        return module.attr("native_api_family")().cast<std::string>();
+    });
+    require(scoped_family == "schematic sheet-instance paths",
+            "with_interpreter did not expose the selected plugin module in its scope");
+
+    // The common built-in 'kua' module is initialized separately inside both
+    // subinterpreters. The fixture's Python code imports it and exercises only
+    // copied values, opaque tokens and narrow C ABI clients.
+    const auto action_context =
+        runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kActionPluginId, "editor_context");
+    const auto sheet_context = runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kSheetPluginId, "editor_context");
+    require(action_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC), std::uint64_t{101}),
+            "action-inventory Python SDK did not receive a copied typed editor context");
+    require(sheet_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_PCB), std::uint64_t{202}),
+            "schematic-sheet-paths Python SDK did not receive its own editor context");
+
+    const auto sdk_docs = runtime.call<std::pair<std::string, std::string>>(kActionPluginId, "sdk_documentation");
+    require(sdk_docs.first.find("modified") != std::string::npos && sdk_docs.second.find("UTF-8") != std::string::npos,
+            "Doxygen documentation was not carried into the generated Python method docstrings");
+
+    for (const auto* plugin : {kActionPluginId, kSheetPluginId})
+        runtime.call<void>(plugin, "generated_surface_parity", std::string(KUA_PYTHON_SDK_STUB_PATH));
+
+    using sdk_window_result =
+        std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
+    const auto action_windows = runtime.call<sdk_window_result>(kActionPluginId, "sdk_window_operations");
+    require(action_windows == sdk_window_result{true, true, 1101, 1, 0, 1, 1, -1},
+            "action-inventory Python window client returned incorrect handles or operation results");
+    require(g_window_parent == 101 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
+                g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
+                g_window_set_text == "Updated Python child",
+            "action-inventory Python window client did not forward its native construction/text values");
+
+    const auto sheet_windows = runtime.call<sdk_window_result>(kSheetPluginId, "sdk_window_operations");
+    require(sheet_windows == sdk_window_result{true, true, 1202, 1, 0, 1, 1, -1},
+            "schematic-sheet-paths Python window client returned incorrect handles or operation results");
+    require(g_window_parent == 202 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
+                g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
+                g_window_set_text == "Updated Python child",
+            "schematic-sheet-paths Python window client did not forward its native construction/text values");
+
+    const auto action_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "api_versions");
+    const auto sheet_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kSheetPluginId, "api_versions");
+    require(action_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
+            "action plugin Python SDK and host ABI versions were not exposed independently");
+    require(sheet_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
+            "sheet plugin Python SDK version leaked or did not match the host ABI");
+
+    const auto action_metadata =
+        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kActionPluginId, "host_metadata");
+    const auto sheet_metadata =
+        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kSheetPluginId, "host_metadata");
+    require(action_metadata == std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-action-host",
+                                               static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC)),
+            "action-inventory host metadata was not copied into its Python facade");
+    require(sheet_metadata == std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-sheet-host",
+                                              static_cast<std::uint32_t>(KUA_EDITOR_PCB)),
+            "schematic-sheet-paths host metadata leaked from another plugin");
+
+    const auto action_path = runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path");
+    const auto sheet_path = runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "document_path");
+    require(action_path ==
+                std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\xCE\xA9.kicad_sch").size()),
+                               std::string("/project/action-\xCE\xA9.kicad_sch")),
+            "action-inventory Python SDK did not copy the UTF-8 document path or preserve its byte length");
+    require(sheet_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/board.kicad_pcb").size()),
+                                         std::string("/project/board.kicad_pcb")),
+            "schematic-sheet-paths Python SDK did not return its own document path");
+
+    require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == 2,
+            "action plugin Python SDK returned an incorrect native selection count");
+    require(runtime.call<std::int32_t>(kSheetPluginId, "selection_count") == 1,
+            "sheet plugin Python SDK returned an incorrect native selection count");
+
+    using selection_result = kua::python_sdk::SelectionItemResult;
+    const auto action_item = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);
+    require(action_item.status == 1 && action_item.has_item,
+            "action plugin did not return a copied selected-item identity");
+    require(action_item.item.uuid == "selection-symbol-001" && action_item.item.item_class == "SCH_SYMBOL" &&
+                action_item.item.document_uuid == "schematic-root-001" && action_item.item.sheet_path == "/root/1",
+            "action plugin selected-item value did not preserve the four UTF-8 identity fields");
+
+    const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "selection_item_at", 0);
+    require(sheet_item.status == 1 && sheet_item.has_item,
+            "sheet plugin did not return a copied selected-item identity");
+    require(sheet_item.item.uuid == "selection-track-001" && sheet_item.item.item_class == "PCB_TRACK" &&
+                sheet_item.item.document_uuid == "board-root-001" && sheet_item.item.sheet_path.empty(),
+            "sheet plugin selection identity did not preserve PCB document/sheet semantics");
+
+    const auto invalid_selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 99);
+    require(invalid_selection.status == -1 && !invalid_selection.has_item,
+            "invalid selection index did not preserve the C ABI error without returning a partial value");
+
+    require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == 1,
+            "Python editor client did not preserve the modified-state value 1");
+    require(runtime.call<std::int32_t>(kSheetPluginId, "document_is_modified") == 0,
+            "Python editor client coerced the clean-state value 0");
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 999});
+    require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
+            "Python editor client did not preserve the invalid/stale-handle value -1");
+    require(runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path").first == -1,
+            "Python editor client did not preserve an invalid document-path result");
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+
+    runtime.call<void>(kActionPluginId, "log", 2, "action plugin Python SDK log");
+    runtime.call<void>(kSheetPluginId, "log", 3, "sheet plugin Python SDK log");
+    {
+        std::lock_guard lock(g_log_mutex);
+        require(g_log_messages.size() == 2, "Python core client did not forward both log calls");
+        require(g_log_messages[0] == std::make_pair(2, std::string("action plugin Python SDK log")),
+                "action plugin log message or severity was changed");
+        require(g_log_messages[1] == std::make_pair(3, std::string("sheet plugin Python SDK log")),
+                "sheet plugin log message or severity was changed");
+    }
+
+    require(runtime.call<std::int64_t>(kActionPluginId, "increment") == 1,
+            "action plugin Python helper module did not start with a fresh module state");
+    require(runtime.call<std::int64_t>(kSheetPluginId, "increment") == 1,
+            "sheet plugin imported another interpreter's Python helper module state");
+    require(runtime.call<std::int64_t>(kActionPluginId, "increment") == 2,
+            "action plugin Python helper module did not preserve its local state");
+
+    // A void invocation is useful for setters and lifecycle operations; its
+    // Python return object is discarded while the correct interpreter is active.
+    runtime.call<void>(kActionPluginId, "set_counter", 7);
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 8,
+            "void invocation did not execute a Python setter");
+    runtime.call<void>(kActionPluginId, "set_counter", 0);
+
+    // The function object and its captured state are created separately by
+    // PYBIND11_MODULE in each subinterpreter. They must not be shared.
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 1,
+            "action-inventory example did not start with its own module counter");
+    require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == 1,
+            "schematic-sheet-paths example did not start with its own module counter");
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 2,
+            "action-inventory module state did not persist within its interpreter");
+
+    bool python_exception_contained = false;
+    try {
+        (void)runtime.call<std::int64_t>(kSheetPluginId, "raise_error");
+    } catch (const std::runtime_error& error) {
+        python_exception_contained =
+            std::string(error.what()).find("expected schematic-sheet-paths example exception") != std::string::npos;
+    }
+    require(python_exception_contained, "native exception was not translated and contained by the plugin runtime");
+
+    // Exercise both plugin interpreters at once from independent native
+    // worker threads. Each call activates the correct interpreter/GIL;
+    // no Python objects or exception objects cross the thread boundary.
+    std::atomic<int> failures{};
+    constexpr int kCallsPerPlugin = 96;
+    std::thread action_worker([&] {
+        run_worker(
+            [&] {
+                require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
+                        "Python editor client failed to preserve the host's off-GUI-thread rejection");
+                smoke(kActionPluginId, "check_wrong_thread");
+                smoke(kActionPluginId, "queue_gui");
+                require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == -1,
+                        "Python selection client failed to preserve off-GUI-thread rejection");
+                const auto selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);
+                if (selection.status != -1 || selection.has_item)
+                    throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
+                for (int i = 0; i < kCallsPerPlugin; ++i) {
+                    const auto value = runtime.call<std::int64_t>(kActionPluginId, "next_counter");
+                    if (value != static_cast<std::int64_t>(i + 3))
+                        throw std::runtime_error("action-inventory interpreter counter was not sequential");
+                }
+            },
+            failures);
+    });
+    std::thread sheet_worker([&] {
+        run_worker(
+            [&] {
+                require(runtime.call<std::int32_t>(kSheetPluginId, "document_is_modified") == -1,
+                        "sheet Python editor client failed to preserve off-GUI-thread rejection");
+                for (int i = 0; i < kCallsPerPlugin; ++i) {
+                    const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
+                    if (value != static_cast<std::int64_t>(i + 2))
+                        throw std::runtime_error("schematic-sheet-paths interpreter counter was not sequential");
+                }
+            },
+            failures);
+    });
+
+    action_worker.join();
+    sheet_worker.join();
+
+    require(failures.load(std::memory_order_relaxed) == 0,
+            "concurrent native worker calls failed or crossed plugin interpreter state");
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == kCallsPerPlugin + 3,
+            "action-inventory final interpreter counter is incorrect");
+    require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
+            "schematic-sheet-paths final interpreter counter is incorrect");
+
+    queued(queued_data);
+    require(events(kActionPluginId).back() == 12, "worker dispatch failed to activate the owner interpreter on GUI");
+    smoke(kActionPluginId, "queue_gui");
+    runtime.unload_plugin(kSheetPluginId);
+    require(runtime.plugin_count() == 1, "schematic-sheet-paths interpreter did not unload");
+    runtime.unload_plugin(kActionPluginId);
+    queued(queued_data);
+    require(!observers[0].callback && !observers[1].callback, "unload retained a Python observer");
+    require(runtime.plugin_count() == 0, "action-inventory interpreter did not unload");
+
+    std::cout << "PASS existing KUA C example plugins: native loading, CPython extension import, "
+                 "own-GIL module isolation, concurrent worker calls, exception containment and teardown\n";
+}
+
+} // namespace
+
+int main()
+{
+    try {
+        verify_example_plugins();
+        std::cout << "PASS embedded CPython KUA plugin runtime integration probe\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL embedded CPython KUA plugin runtime integration probe: " << error.what() << '\n';
+        return 1;
+    }
+}

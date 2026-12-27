@@ -231,6 +231,8 @@ def read_plugin_manifest(
 def write_plugin_metadata_header(
     manifest_path: os.PathLike[str] | str,
     output_path: os.PathLike[str] | str,
+    *,
+    expected_module: os.PathLike[str] | str | None = None,
 ) -> Path:
     """Generate the C identity header from the canonical TOML manifest.
 
@@ -247,6 +249,8 @@ def write_plugin_metadata_header(
     Args:
         manifest_path: Canonical plugin TOML file.
         output_path: Destination for the generated C header.
+        expected_module: Optional extensionless path of the staged build target.
+            Reject a manifest that would register a different binary.
 
     Returns:
         The resolved output path.
@@ -255,6 +259,12 @@ def write_plugin_metadata_header(
         PluginManifestError: If the manifest cannot be parsed or validated.
     """
     manifest = read_plugin_manifest(manifest_path, require_module_files=False)
+    if expected_module is not None:
+        binary = Path(f"{expected_module}{platform_extension_suffix()}").resolve()
+        if binary not in manifest.extension_modules:
+            raise PluginManifestError(
+                f"Staged target {binary.name!r} is missing from extension-modules in {manifest.path}"
+            )
     output = Path(output_path).expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     contents = (
@@ -276,9 +286,12 @@ def main() -> int:
     )
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--expected-module", type=Path)
     arguments = parser.parse_args()
     try:
-        output = write_plugin_metadata_header(arguments.manifest, arguments.output)
+        output = write_plugin_metadata_header(
+            arguments.manifest, arguments.output, expected_module=arguments.expected_module
+        )
     except PluginManifestError as exc:
         parser.error(str(exc))
     print(output)

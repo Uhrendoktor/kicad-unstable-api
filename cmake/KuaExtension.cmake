@@ -1,10 +1,22 @@
+include_guard(GLOBAL)
 include(CMakeParseArguments)
+
+function(kua_enable_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 "$<$<COMPILE_LANGUAGE:CXX>:/permissive->")
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
 
 # Build one KUA native extension and generate its identity header from the
 # plugin's canonical kua-plugin.toml manifest.
 function(kua_add_extension target)
-    cmake_parse_arguments(KUA "" "MANIFEST;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
+    cmake_parse_arguments(KUA "STAGE;WX;WARNINGS;CHECK_MODULE" "MANIFEST;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
 
+    if(KUA_KEYWORDS_MISSING_VALUES)
+        message(FATAL_ERROR "kua_add_extension(${target}): missing values for ${KUA_KEYWORDS_MISSING_VALUES}")
+    endif()
     if(KUA_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "kua_add_extension: unknown arguments: ${KUA_UNPARSED_ARGUMENTS}")
     endif()
@@ -22,7 +34,28 @@ function(kua_add_extension target)
         message(FATAL_ERROR "KUA plugin manifest not found: ${_kua_manifest}")
     endif()
 
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    # STAGE keeps the standard plugin layout entirely under the build tree.
+    # Preserve the source-tree default for existing callers without STAGE.
+    set(_kua_module_check)
+    if(KUA_STAGE)
+        if(KUA_OUTPUT_DIRECTORY)
+            message(FATAL_ERROR "kua_add_extension(${target}): use either STAGE or OUTPUT_DIRECTORY")
+        endif()
+        set(_staged_manifest "${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml")
+        get_property(_previous DIRECTORY PROPERTY KUA_STAGED_MANIFEST)
+        if(_previous AND NOT _previous STREQUAL _kua_manifest)
+            message(FATAL_ERROR "Stage different KUA manifests in separate build directories")
+        endif()
+        set_property(DIRECTORY PROPERTY KUA_STAGED_MANIFEST "${_kua_manifest}")
+        configure_file("${_kua_manifest}" "${_staged_manifest}" COPYONLY)
+        set(_kua_manifest "${_staged_manifest}")
+        set(KUA_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions")
+    endif()
+    if(KUA_STAGE OR KUA_CHECK_MODULE)
+        set(_kua_module_check --expected-module "${KUA_OUTPUT_DIRECTORY}/${target}")
+    endif()
+
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     get_filename_component(_kua_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
 
     set(_kua_generated "${CMAKE_CURRENT_BINARY_DIR}/generated/${target}")
@@ -33,8 +66,8 @@ function(kua_add_extension target)
                 "${_kua_generated}/kicad_unstable_api"
         COMMAND "${Python3_EXECUTABLE}" "${_kua_root}/kicad_unstable_api/manifest.py"
                 --manifest "${_kua_manifest}"
-                --output "${_kua_header}"
-        DEPENDS "${_kua_manifest}"
+                --output "${_kua_header}" ${_kua_module_check}
+        DEPENDS "${_kua_manifest}" "${_kua_root}/kicad_unstable_api/manifest.py"
         COMMENT "Generating KUA identity for ${target}"
         VERBATIM)
 
@@ -69,6 +102,13 @@ function(kua_add_extension target)
         # appending Release/Debug to the manifest's expected extension path.
         LIBRARY_OUTPUT_DIRECTORY "$<1:${_kua_output}>"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${_kua_output}>")
+
+    if(KUA_WARNINGS)
+        kua_enable_warnings(${target})
+    endif()
+    if(KUA_WX)
+        kua_apply_wx_build_config(${target} "${KUA_WX_BUILD_CONFIG}")
+    endif()
 endfunction()
 
 
