@@ -1263,6 +1263,9 @@ else:
     require(runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path").first == -1,
             "Python editor client did not preserve an invalid document-path result");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "worker-reset"),
+            "worker-reset selection listener did not register");
+    require(observers[0].callback, "worker-reset listener did not attach native selection observation");
 
     runtime.call<void>(kActionPluginId, "log", 2, "action plugin Python SDK log");
     runtime.call<void>(kSheetPluginId, "log", 3, "sheet plugin Python SDK log");
@@ -1323,9 +1326,9 @@ else:
                     runtime.call<std::string>(kActionPluginId, "subscribe_selection_from_wrong_thread");
                 if (registration_error.find("GUI thread") == std::string::npos)
                     throw std::runtime_error("Python selection subscription registration did not reject a worker thread");
-                if (!runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "lazy"))
+                if (!runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "worker-reset"))
                     throw std::runtime_error("Python selection subscription could not be removed from a worker thread");
-                if (runtime.call<bool>(kActionPluginId, "selection_subscription_active", "lazy"))
+                if (runtime.call<bool>(kActionPluginId, "selection_subscription_active", "worker-reset"))
                     throw std::runtime_error("worker-thread selection unsubscribe left the listener active");
                 require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
