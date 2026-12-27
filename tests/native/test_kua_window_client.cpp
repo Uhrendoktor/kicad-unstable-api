@@ -1,5 +1,7 @@
 #include <kicad_unstable_api/window_client.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -540,6 +542,12 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
         return 103;
     g_children_query_count = 2;
     g_children_copy_count = 2;
+    g_children_calls = 0;
+    g_children_query_count = -1;
+    if (client.children(child).has_value() || g_children_calls != 1)
+        return 104;
+    g_children_query_count = 2;
+    g_children_calls = 0;
 
     g_top_level_calls = 0;
     auto top = client.top_level_windows(window_handle(0x7501));
@@ -562,9 +570,13 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
         std::strcmp(class_name, "wxPa") != 0 || g_class_name_buffer != class_name ||
         g_class_name_capacity != sizeof(class_name))
         return 107;
+    g_class_name_result = -1;
+    if (client.class_name(child, class_name, sizeof(class_name)) != window_operation_result::error)
+        return 108;
+    g_class_name_result = 1;
     if (client.class_name(child, nullptr, sizeof(class_name)) != window_operation_result::error ||
         client.class_name(child, class_name, 0) != window_operation_result::error)
-        return 108;
+        return 109;
 
     // Sizers preserve the typed handle domains while forwarding native parameters.
     g_sizer_create_result = 0;
@@ -587,9 +599,12 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
     if (client.add_to_sizer(*sizer, sizer_handle(0x7202), 3, 0x80, 7) != window_operation_result::applied ||
         g_sizer_child != UINT64_C(0x7202))
         return 113;
-    g_sizer_add_result = -1;
+    g_sizer_add_result = 0;
     if (client.add_to_sizer(*sizer, child, 1, 0, 0) != window_operation_result::error)
         return 114;
+    g_sizer_add_result = -1;
+    if (client.add_to_sizer(*sizer, child, 1, 0, 0) != window_operation_result::error)
+        return 146;
     g_sizer_add_result = 1;
 
     if (client.set_sizer(window_handle{}, *sizer) != window_operation_result::error ||
@@ -598,9 +613,12 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
     if (client.set_sizer(child, *sizer) != window_operation_result::applied ||
         g_set_sizer_window != child.value() || g_set_sizer_sizer != sizer->value())
         return 116;
-    g_set_sizer_result = -1;
+    g_set_sizer_result = 0;
     if (client.set_sizer(child, *sizer) != window_operation_result::error)
         return 117;
+    g_set_sizer_result = -1;
+    if (client.set_sizer(child, *sizer) != window_operation_result::error)
+        return 147;
     g_set_sizer_result = 1;
 
     if (client.layout(window_handle{}) != window_operation_result::error)
@@ -635,7 +653,9 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
         client.notebook_set_page_text(notebook, 0, "Renamed") != window_operation_result::not_applied)
         return 124;
     g_notebook_result = -1;
-    if (client.notebook_remove_page(notebook, 0) != window_operation_result::error ||
+    if (client.notebook_add_page(notebook, page, "Sheet", false) != window_operation_result::error ||
+        client.notebook_insert_page(notebook, 3, page, "Third", true) != window_operation_result::error ||
+        client.notebook_remove_page(notebook, 0) != window_operation_result::error ||
         client.notebook_delete_page(notebook, 0) != window_operation_result::error ||
         client.notebook_set_page_text(notebook, 0, "Renamed") != window_operation_result::error)
         return 125;
@@ -662,18 +682,28 @@ int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windo
         client.notebook_set_selection(notebook, 2) != window_operation_result::applied ||
         g_notebook_selection_index != 2)
         return 130;
-    g_notebook_set_selection_result = -1;
+    g_notebook_set_selection_result = 0;
     if (client.notebook_set_selection(notebook, 0) != window_operation_result::error)
         return 131;
+    g_notebook_set_selection_result = -1;
+    if (client.notebook_set_selection(notebook, 0) != window_operation_result::error)
+        return 148;
     g_notebook_set_selection_result = 1;
 
     char page_text[8]{};
     if (client.notebook_page_text(notebook, 1, page_text, sizeof(page_text)) != window_operation_result::applied ||
         std::strcmp(page_text, "Noteboo") != 0)
         return 132;
+    g_notebook_result = 0;
+    if (client.notebook_page_text(notebook, 1, page_text, sizeof(page_text)) != window_operation_result::error)
+        return 133;
+    g_notebook_result = -1;
+    if (client.notebook_page_text(notebook, 1, page_text, sizeof(page_text)) != window_operation_result::error)
+        return 149;
+    g_notebook_result = 1;
     if (client.notebook_page_text(notebook, 1, nullptr, sizeof(page_text)) != window_operation_result::error ||
         client.notebook_page_text(notebook, 1, page_text, 0) != window_operation_result::error)
-        return 133;
+        return 150;
     auto page_handle = client.notebook_page(notebook, 1);
     if (!page_handle || page_handle->value() != g_notebook_page_handle)
         return 134;
@@ -744,7 +774,12 @@ int main()
 
     // An empty capability table is harmless: absent functions map to failure without a call.
     if (client.create(window_handle(1), 2, -1, "child", 0).has_value() ||
-        client.show(window_handle(1), true) != window_operation_result::error)
+        client.show(window_handle(1), true) != window_operation_result::error ||
+        client.children(window_handle(1)).has_value() ||
+        client.top_level_windows(window_handle(1)).has_value() ||
+        client.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value() ||
+        client.layout(window_handle(1)) != window_operation_result::error ||
+        client.notebook_page_count(window_handle(1)).has_value())
         return 4;
 
     windows.ui_window_create = fake_create;
@@ -1121,7 +1156,27 @@ int main()
         wrong_version.get_choice_string_selection(*child, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::error ||
         wrong_version.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
-        wrong_version.get_position(*child, &initial_x, &initial_y) != window_operation_result::error)
+        wrong_version.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
+        wrong_version.children(*child).has_value() ||
+        wrong_version.top_level_windows(*child).has_value() ||
+        wrong_version.class_name(*child, control_buffer, sizeof(control_buffer)) != window_operation_result::error ||
+        wrong_version.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value() ||
+        wrong_version.add_to_sizer(kua::sizer_handle(1), *child, 0, 0, 0) != window_operation_result::error ||
+        wrong_version.set_sizer(*child, kua::sizer_handle(1)) != window_operation_result::error ||
+        wrong_version.layout(*child) != window_operation_result::error ||
+        wrong_version.notebook_add_page(*child, *child, "Page", true) != window_operation_result::error ||
+        wrong_version.notebook_insert_page(*child, 0, *child, "Page", true) != window_operation_result::error ||
+        wrong_version.notebook_remove_page(*child, 0) != window_operation_result::error ||
+        wrong_version.notebook_delete_page(*child, 0) != window_operation_result::error ||
+        wrong_version.notebook_page_count(*child).has_value() ||
+        wrong_version.notebook_set_selection(*child, 0) != window_operation_result::error ||
+        wrong_version.notebook_page_text(*child, 0, control_buffer, sizeof(control_buffer)) !=
+            window_operation_result::error ||
+        wrong_version.notebook_page(*child, 0).has_value() ||
+        wrong_version.notebook_selection(*child) != -1 ||
+        wrong_version.notebook_set_page_text(*child, 0, "Page") != window_operation_result::error ||
+        wrong_version.observe_windows(*child, &fake_window_event_callback, nullptr).has_value() ||
+        wrong_version.unobserve_window(kua::window_observer_token(1)) != window_operation_result::error)
         return 70;
 
     return 0;
