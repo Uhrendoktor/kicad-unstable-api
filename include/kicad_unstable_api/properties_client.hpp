@@ -83,6 +83,12 @@ namespace detail
  * client does not queue operations, validate native liveness or destroy the
  * panel/grid. Input strings are consumed synchronously and are not retained.
  *
+ * Category append methods create a parent row or add a property beneath an
+ * existing named category. The insert-before methods place a new row beside an
+ * existing sibling and preserve that sibling's category/parent. The client
+ * does not maintain a shadow tree; the host validates current parent and
+ * sibling identity on each call.
+ *
  * Event subscriptions are explicit tokens, not RAII owners. Keep callback
  * user_data alive until unbind_event() succeeds or the host revokes the token
  * when its grid/frame is destroyed. Notification property_name strings are
