@@ -109,7 +109,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     bool board_file_exists = false;
 
     if (document_path_length > 0) {
-        document_path = std::filesystem::path(document_path_buffer.data());
+        document_path = std::filesystem::u8path(document_path_buffer.data());
         project_path = document_path;
         project_path.replace_extension(".kicad_pro");
         schematic_path = document_path;
@@ -150,9 +150,13 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         return value && std::strcmp(value, "1") == 0;
     }();
 
-    const std::string project_path_utf8 = project_path.string();
-    const std::string schematic_path_utf8 = schematic_path.string();
-    const std::string board_path_utf8 = board_path.string();
+    const auto path_to_utf8 = [](const std::filesystem::path& value) {
+        const std::u8string utf8 = value.u8string();
+        return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    };
+    const std::string project_path_utf8 = path_to_utf8(project_path);
+    const std::string schematic_path_utf8 = path_to_utf8(schematic_path);
+    const std::string board_path_utf8 = path_to_utf8(board_path);
 
     for (NativePreviewProbe& probe : native_preview_probes) {
         if (!panel || !frame_window || !preview_api || !preview_api->ui_preview_create)
@@ -175,7 +179,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             break;
 
         case KUA_PREVIEW_SCHEMATIC:
-            if (project_file_exists && schematic_file_exists && preview_api->ui_preview_load_schematic) {
+            if (schematic_file_exists && preview_api->ui_preview_load_schematic) {
                 probe.loaded = preview_api->ui_preview_load_schematic(
                     probe.preview, project_path_utf8.c_str(), schematic_path_utf8.c_str());
             } else {
@@ -191,7 +195,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             break;
 
         case KUA_PREVIEW_PCB_LAYOUT:
-            if (project_file_exists && board_file_exists && preview_api->ui_preview_load_pcb_layout) {
+            if (board_file_exists && preview_api->ui_preview_load_pcb_layout) {
                 probe.loaded = preview_api->ui_preview_load_pcb_layout(
                     probe.preview, project_path_utf8.c_str(), board_path_utf8.c_str());
             } else {
