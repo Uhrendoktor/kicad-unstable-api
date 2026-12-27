@@ -118,6 +118,26 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
+    def test_current_master_keeps_native_pan_zoom_but_still_lacks_an_exported_factory(self) -> None:
+        current = self.document.split(
+            "### Current KiCad master re-verification — b221dae (2026-12-27)", 1
+        )[1]
+
+        for phrase in (
+            "b221dae1030be378ecad4850ce568f31275511ba",
+            "20 commits / 42 changed paths",
+            "KIGFX::WX_VIEW_CONTROLS",
+            "DRAG_PANNING",
+            "DRAG_ZOOMING",
+            "native mouse-wheel",
+            "KiCad-owned preview factory/service",
+            "does not close root #3 / consumer #31 preview acceptance",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+        self.assertIn('CMAKE_CXX_VISIBILITY_PRESET "hidden"', current)
+
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
             ROOT / "docs" / "api-capability-catalog.md"
