@@ -2889,6 +2889,16 @@ void disable_gui_callbacks_for_shutdown()
     g_selection_observers.clear();
     g_canvas_input_subscriptions.clear();
     g_canvas_input_window_bindings.clear();
+
+    // Explicitly release native preview state while the original KIFACE modules
+    // are still loaded. The bridge only destroys its wx child and model/view
+    // ownership; it does not call back into KUA extension code.
+    for (const auto& [preview_handle, preview] : g_previews) {
+        (void) preview_handle;
+        if (preview.bridge && preview.bridge->destroy && preview.state && preview.window &&
+            !preview.window->IsBeingDeleted())
+            preview.bridge->destroy(preview.state);
+    }
     g_previews.clear();
 
     for (uint64_t editor_frame_handle : editor_frames)
