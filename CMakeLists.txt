@@ -177,6 +177,9 @@ if(KUA_SMOKE_WITH_WX)
 endif()
 
 if(NOT KUA_SMOKE_WITH_WX)
+    add_executable(kua_editor_client_test tests/native/test_kua_editor_client.cpp)
+    target_include_directories(kua_editor_client_test PRIVATE include)
+    add_test(NAME cpp_sdk_editor_client COMMAND kua_editor_client_test)
     add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
     add_test(NAME cpp_sdk_core_client COMMAND kua_core_client_test)
     add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
@@ -283,3 +286,16 @@ endif()
 
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
+
+
+# The mixed CPython runtime is an optional component of the main KUA build.
+# Keeping it opt-in preserves the lightweight native-only developer build.
+option(KUA_BUILD_PYTHON_RUNTIME "Build the mixed C++/Python extension runtime and its examples/tests" OFF)
+if(KUA_BUILD_PYTHON_RUNTIME)
+    include(cmake/KuaPythonExtensions.cmake)
+    kua_add_python_runtime()
+    add_subdirectory(examples/python)
+    if(BUILD_TESTING)
+        add_subdirectory(tests/native/python)
+    endif()
+endif()

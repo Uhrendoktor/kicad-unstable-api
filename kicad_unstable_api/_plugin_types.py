@@ -10,6 +10,9 @@ from pathlib import Path
 from .manifest import PluginManifestError, platform_extension_suffix, read_plugin_manifest
 
 
+PYTHON_HOST_NAME = "kua_python_host" + platform_extension_suffix()
+
+
 class PluginInstallError(RuntimeError):
     """Raised when a plugin installation cannot be completed safely."""
 
@@ -105,11 +108,12 @@ class PluginBundle:
     version: str
     manifest_path: Path
     modules: tuple[ExtensionModule, ...]
+    python_files: tuple[ExtensionModule, ...] = ()
 
     @property
     def module_sources(self) -> dict[str, Path]:
         """Return extension files keyed by their destination filename."""
-        return {module.filename: module.source for module in self.modules}
+        return {module.filename: module.source for module in self.modules + self.python_files}
 
 
 def load_plugin_bundle(
@@ -145,12 +149,26 @@ def load_plugin_bundle(
 
     expected_suffix = platform_extension_suffix()
     modules: list[ExtensionModule] = []
+    archives: list[ExtensionModule] = []
     for source in manifest.extension_modules:
         if source.suffix != expected_suffix:
             raise PluginInstallError(
                 f"Extension {source.name!r} must use the platform module suffix {expected_suffix}."
             )
+        if source.name.casefold() == PYTHON_HOST_NAME.casefold():
+            raise PluginInstallError(f"Reserved Python host filename: {source}")
         modules.append(ExtensionModule(source.name, source))
+        archive = source.with_suffix(".python.zip")
+        if archive.is_symlink() or (archive.exists() and not archive.is_file()):
+            raise PluginInstallError(f"Unsafe Python archive: {archive}")
+        if archive.is_file():
+            archives.append(ExtensionModule(archive.name, archive))
+
+    if archives:
+        host = archives[0].source.with_name(PYTHON_HOST_NAME)
+        if host.is_symlink() or not host.is_file():
+            raise PluginInstallError(f"Python host is missing or unsafe: {host}")
+        archives.append(ExtensionModule(host.name, host))
 
     return PluginBundle(
         name=manifest.name,
@@ -158,6 +176,7 @@ def load_plugin_bundle(
         version=manifest.plugin_version,
         manifest_path=manifest.path,
         modules=tuple(modules),
+        python_files=tuple(archives),
     )
 
 
