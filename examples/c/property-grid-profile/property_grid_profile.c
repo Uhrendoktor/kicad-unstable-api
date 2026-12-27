@@ -4,7 +4,8 @@
  * @brief Build a typed native Properties-grid profile from an extension.
  *
  * The sample creates categories and typed rows, sets values and attributes,
- * inserts and deletes properties, and binds notification and vetoable events.
+ * toggles a row's read-only state, inserts and deletes properties, and binds
+ * notification and vetoable events.
  * It uses copied UTF-8 data and opaque KUA handles.
  *
  * The extension owns its rows and event tokens, not the native Properties
@@ -366,6 +367,10 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
         goto failed;
     }
 
+    if (!require_one("ui_property_grid_set_read_only",
+                     api->ui_property_grid_set_read_only(grid, KUA_PROFILE_STATUS, 1)))
+        goto failed;
+
     g_changing_bindings[editor_kind] = api->ui_property_grid_bind_changing_event(grid, on_property_grid_changing, NULL);
     if (g_changing_bindings[editor_kind] == 0) {
         log_message(3, "property-grid-profile: ui_property_grid_bind_changing_event failed");
@@ -436,6 +441,7 @@ static int initialize(const KUA_HostApi* host)
     KUA_REQUIRE_PROPERTY_API(ui_property_grid_bind_event);
     KUA_REQUIRE_PROPERTY_API(ui_property_grid_unbind_event);
     KUA_REQUIRE_PROPERTY_API(ui_property_grid_bind_changing_event);
+    KUA_REQUIRE_PROPERTY_API(ui_property_grid_set_read_only);
 #undef KUA_REQUIRE_PROPERTY_API
 
     g_host = host;

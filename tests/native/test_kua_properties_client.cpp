@@ -30,6 +30,8 @@ std::int32_t g_float_result{1};
 std::int32_t g_string_result{1};
 std::int32_t g_delete_result{1};
 std::int32_t g_index_result{0};
+std::int32_t g_last_read_only{};
+std::int32_t g_read_only_calls{};
 std::int32_t g_bind_event_calls{};
 std::int32_t g_bind_changing_calls{};
 std::int32_t g_unbind_calls{};
@@ -188,6 +190,15 @@ std::int32_t fake_set_string(std::uint64_t grid, const char* name, const char* v
     g_last_handle = grid;
     g_last_name = name;
     g_last_text = value;
+    return g_result;
+}
+
+std::int32_t fake_set_read_only(std::uint64_t grid, const char* name, std::int32_t read_only)
+{
+    ++g_read_only_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_read_only = read_only;
     return g_result;
 }
 
@@ -508,7 +519,10 @@ int main()
             property_operation_result::error ||
         client.get_attribute_bool(property_grid_handle(7), "Name", "visible").status !=
             property_operation_result::error ||
-        client.clear_attribute(property_grid_handle(7), "Name", "unit") != property_operation_result::error)
+        client.clear_attribute(property_grid_handle(7), "Name", "unit") != property_operation_result::error ||
+        client.set_read_only(property_grid_handle{}, "Name", true) != property_operation_result::error ||
+        client.set_read_only(property_grid_handle(7), nullptr, true) != property_operation_result::error ||
+        client.set_read_only(property_grid_handle(7), "Name", true) != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(56);
 
     properties.ui_properties_get_panel = fake_panel;
@@ -527,6 +541,7 @@ int main()
     properties.ui_property_grid_insert_int_before = fake_insert_int_before;
     properties.ui_property_grid_insert_float_before = fake_insert_float_before;
     properties.ui_property_grid_set_string = fake_set_string;
+    properties.ui_property_grid_set_read_only = fake_set_read_only;
     properties.ui_property_grid_get_string = fake_get_string;
     properties.ui_property_grid_delete = fake_delete;
     properties.ui_property_grid_set_bool = fake_set_bool;
@@ -651,6 +666,13 @@ int main()
     if (client.set_string(*grid, "Name", "Changed") != property_operation_result::applied ||
         std::strcmp(g_last_text, "Changed") != 0)
         return KUA_PROPERTIES_TEST_FAILURE(14);
+    if (client.set_read_only(*grid, "Name", true) != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 || g_last_read_only != 1 ||
+        client.set_read_only(*grid, "Name", false) != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 || g_last_read_only != 0 ||
+        client.set_read_only(*grid, nullptr, true) != property_operation_result::error ||
+        client.set_read_only(*grid, "", true) != property_operation_result::error || g_read_only_calls != 2)
+        return KUA_PROPERTIES_TEST_FAILURE(69);
     char text[7]{};
     if (client.get_string(*grid, "Name", text, sizeof(text)) != property_operation_result::applied ||
         std::strcmp(text, "native") != 0)
@@ -676,7 +698,8 @@ int main()
         client.insert_bool_before(*grid, "Name", "Bool", "new_bool", true) != property_operation_result::error ||
         client.insert_int_before(*grid, "Name", "Int", "new_int", 2) != property_operation_result::error ||
         client.insert_float_before(*grid, "Name", "Float", "new_float", 2.5) != property_operation_result::error ||
-        client.set_string(*grid, "Name", "Changed") != property_operation_result::error)
+        client.set_string(*grid, "Name", "Changed") != property_operation_result::error ||
+        client.set_read_only(*grid, "Name", true) != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(35);
     g_result = 1;
     g_string_result = 0;

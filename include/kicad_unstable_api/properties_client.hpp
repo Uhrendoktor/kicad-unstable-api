@@ -484,6 +484,27 @@ class properties_client final
     }
 
     /**
+     * @brief Set whether a native PropertyGrid row can be edited by the user.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null, nonempty UTF-8 property name.
+     * @param read_only True to prevent user edits; false to restore editing.
+     * @return strict 1/-1: applied when the native result is 1; error otherwise,
+     * including unavailable callback, invalid argument/handle or missing property.
+     * @details Only the named row is changed; child properties are not modified recursively.
+     * @see KUA_PropertiesApi::ui_property_grid_set_read_only
+     */
+    [[nodiscard]] property_operation_result set_read_only(property_grid_handle grid, const char* name,
+                                                          bool read_only) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_read_only || !grid || !name || !*name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_set_read_only(grid.value(), name, read_only ? 1 : 0));
+    }
+
+    /**
      * @brief Copy a property's displayed value into a caller-owned UTF-8 buffer.
      *
      * @param grid Live PropertyGrid token.

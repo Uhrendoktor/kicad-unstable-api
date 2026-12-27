@@ -51,6 +51,9 @@ _Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VAL
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
+_Static_assert(offsetof(KUA_PropertiesApi, ui_property_grid_set_read_only) >
+                   offsetof(KUA_PropertiesApi, ui_property_grid_bind_changing_event),
+               "PropertyGrid read-only operation must append to the Properties capability");
 
 static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                              const char* item_uuid, int32_t* has_bounds, double* left, double* top,
