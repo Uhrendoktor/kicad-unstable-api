@@ -129,6 +129,13 @@ SelectionItem EditorContext::item(const std::string& uuid, const std::string& sh
     return snapshot({std::move(ref), std::move(type)});
 }
 
+SchematicSymbol EditorContext::symbol(const SelectionItem& item) const
+{
+    auto value = require(editor_client(host(), editor_frame_handle(m_window)).symbol(address(item)), "symbol");
+    return {std::move(value.root_file), std::move(value.library), std::move(value.name), std::move(value.reference),
+            std::move(value.fields)};
+}
+
 Bounds EditorContext::bounds(const SelectionItem& item) const
 {
     auto result = require(editor_client(host(), editor_frame_handle(m_window)).bounds(address(item)), "bounds");

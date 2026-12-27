@@ -1057,6 +1057,41 @@ typedef enum KUA_UiDocumentFieldKind
     KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5
 } KUA_UiDocumentFieldKind;
 
+/** @brief Raw custom schematic field, valid only during the symbol visitor. */
+typedef struct KUA_SymbolFieldView
+{
+    /** @brief Untranslated UTF-8 field name. */
+    const char* name;
+    /** @brief Raw UTF-8 text including any variable expressions. */
+    const char* value;
+} KUA_SymbolFieldView;
+
+/** @brief A borrowed view of one placed schematic symbol. All strings are UTF-8. */
+typedef struct KUA_SchematicSymbolView
+{
+    /** @brief Root schematic filename, even on a nested sheet. */
+    const char* root_file;
+    /** @brief Symbol library nickname. */
+    const char* library;
+    /** @brief Library item name, independent of the displayed Value. */
+    const char* name;
+    /** @brief Active occurrence reference, or stored reference if not annotated. */
+    const char* reference;
+    /** @brief Ordered user fields, possibly NULL when empty. */
+    const KUA_SymbolFieldView* fields;
+    /** @brief Number of entries in fields. */
+    uint32_t field_count;
+} KUA_SchematicSymbolView;
+
+/**
+ * @brief Copy the supplied schematic values before returning to the host.
+ * @param symbol Call-scoped borrowed values. Do not retain any pointer.
+ * @param user_data Opaque value supplied to ui_schematic_read_symbol.
+ * @return 1 on success, 0 to reject. Do not throw or reenter the host.
+ * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+ */
+typedef int32_t (*KUA_SchematicSymbolVisitor)(const KUA_SchematicSymbolView* symbol, void* user_data);
+
 /**
  * @brief Editor capability table for ABI v1.
  * @details This table is host-owned, immutable and valid for the loaded
@@ -1540,6 +1575,23 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
                                                    const char* sheet_path, const char* item_uuid, uint32_t field_kind,
                                                    int32_t* field_found, char* buffer, uint32_t capacity);
+    /**
+     * @brief Copy one live schematic occurrence, including all named custom fields.
+     * @details Synchronous on the editor GUI thread. Reads unsaved native values. Does not
+     * evaluate variables, require a visible Properties panel or modify the selection or undo stack.
+     * Added in 0.1.2. Require a matching host before accessing this appended table entry.
+     * @param editor_frame Primary schematic frame handle.
+     * @param document_uuid Expected root sheet UUID.
+     * @param sheet_path Exact current sheet instance path.
+     * @param item_uuid Placed symbol UUID in that instance.
+     * @param visitor Called once on success with a borrowed view, never retained.
+     * @param user_data Opaque caller context forwarded unchanged.
+     * @return 1 on accepted snapshot, 0 for an absent symbol or unsupported editor,
+     * -1 for invalid arguments, wrong scope, unavailable field data or rejected copy.
+     * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    int32_t (*ui_schematic_read_symbol)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                        const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
 } KUA_EditorApi;
 
 /**

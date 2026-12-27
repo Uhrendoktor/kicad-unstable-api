@@ -234,6 +234,26 @@ int main()
     assert(!editor_client(nullptr, token).available() && !editor_client(&host, {}).available());
     read_document(host, api);
     const editor_client client(&host, token);
+    const item_ref symbol{{"root", "/root/child"}, "instance"};
+    assert(!client.symbol(symbol));
+    api.ui_schematic_read_symbol = [](uint64_t f, const char* doc, const char* path, const char* id,
+                                      KUA_SchematicSymbolVisitor copy, void* context) {
+        if (f != frame || std::string(doc) != "root" || std::string(path) != "/root/child" ||
+            std::string(id) != "instance")
+            return -1;
+        std::string value = "${VOLTAGE}";
+        const KUA_SymbolFieldView fields[] = {{"Rail", value.c_str()}, {"Empty", ""}};
+        const KUA_SchematicSymbolView view{"/project/top.kicad_sch", "power", "Rail", "X1", fields, 2};
+        const auto accepted = copy(&view, context);
+        value.clear();
+        return accepted;
+    };
+    const auto snapshot = client.symbol(symbol);
+    assert(snapshot && snapshot->library == "power" && snapshot->name == "Rail" && snapshot->reference == "X1" &&
+           snapshot->fields.size() == 2 && snapshot->fields.front().second == "${VOLTAGE}" &&
+           snapshot->fields.back().second.empty());
+    assert(!client.symbol({{"root", "/root/other"}, "instance"}));
+    assert(!client.symbol({{"root", ""}, "instance"}));
     use_items(client, api);
     observe_and_inspect(client, api);
 }

@@ -153,6 +153,7 @@ def make_link_command(
     return [
         compiler, *flags, "-shared", *(str(source_file) for source_file in source_files),
         str(gal_library),
+        *(["-lprotobuf"] if editor == "eeschema" else []),
         "-Wl,-rpath,$ORIGIN/../common/gal",
         "-ldl", "-o", str(output_file),
     ]

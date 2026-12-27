@@ -23,6 +23,8 @@
 #include <schematic.h>
 #include <sch_item.h>
 #include <sch_field.h>
+#include <google/protobuf/any.pb.h>
+#include <google/protobuf/message.h>
 #include <sch_symbol.h>
 #include <sch_line.h>
 #include <sch_screen.h>
@@ -1764,6 +1766,86 @@ std::shared_ptr<NETCLASS> project_net_class_at(const NET_SETTINGS& settings, uin
 }
 
 } // namespace
+
+int32_t ui_schematic_read_symbol(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                 const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !visitor)
+        return -1;
+#if defined(KUA_BUILD_EDITOR_PCB)
+    return 0;
+#else
+    try {
+        EDA_DRAW_FRAME* frame = nullptr;
+        std::string root_id, active_path;
+        const auto uuid = wxString::FromUTF8(item_uuid);
+        if (!KIID::SniffTest(uuid) || !resolve_selection_editor_frame(editor_frame, &frame) ||
+            !get_selection_document_identity(frame, &root_id, &active_path) || root_id != document_uuid ||
+            active_path != sheet_path)
+            return -1;
+
+        const auto* item = find_focus_item_by_uuid(frame, KIID(uuid));
+        if (!item || item->Type() != SCH_SYMBOL_T)
+            return 0;
+        const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
+        auto* screen = static_cast<SCH_SCREEN*>(frame->GetScreen());
+        auto* schematic = static_cast<SCHEMATIC*>(screen->GetParent());
+        auto* root = schematic->CurrentSheet().at(0)->GetScreen();
+        if (!root)
+            return -1;
+        const auto file = wx_string_to_utf8(root->GetFileName());
+        const auto& id = symbol->GetLibId();
+        std::string reference;
+        std::vector<std::pair<std::string, std::string>> fields;
+
+        // GetName() is KIFACE-private. The virtual field serializer runs inside
+        // Eeschema and uses the exact build's untranslated name. Use its registered
+        // protobuf descriptor, without linking a second copy of KiCad's schema.
+        std::unique_ptr<google::protobuf::Message> data;
+        const google::protobuf::FieldDescriptor* name = nullptr;
+        for (const SCH_FIELD& field : symbol->GetFields()) {
+            if (field.GetId() == FIELD_T::REFERENCE)
+                reference = wx_string_to_utf8(field.EDA_TEXT::GetText());
+            if (field.GetId() != FIELD_T::USER)
+                continue;
+            google::protobuf::Any packed;
+            field.Serialize(packed);
+            if (!data) {
+                const auto* descriptor = google::protobuf::DescriptorPool::generated_pool()->FindMessageTypeByName(
+                    "kiapi.schematic.types.SchematicField");
+                if (!descriptor)
+                    return -1;
+                name = descriptor->FindFieldByName("name");
+                const auto* prototype = google::protobuf::MessageFactory::generated_factory()->GetPrototype(descriptor);
+                if (!prototype || !name || name->is_repeated() ||
+                    name->type() != google::protobuf::FieldDescriptor::TYPE_STRING)
+                    return -1;
+                data.reset(prototype->New());
+            }
+            if (!packed.UnpackTo(data.get()))
+                return -1;
+            fields.emplace_back(data->GetReflection()->GetString(*data, name),
+                                wx_string_to_utf8(field.EDA_TEXT::GetText()));
+        }
+        for (const auto& occurrence : symbol->GetInstances()) {
+            if (wx_string_to_utf8(occurrence.m_Path.AsString()) == active_path) {
+                reference = wx_string_to_utf8(occurrence.m_Reference);
+                break;
+            }
+        }
+
+        std::vector<KUA_SymbolFieldView> views;
+        for (const auto& entry : fields)
+            views.push_back({entry.first.c_str(), entry.second.c_str()});
+        const KUA_SchematicSymbolView view{
+            file.c_str(), id.GetLibNickname().c_str(),        id.GetLibItemName().c_str(), reference.c_str(),
+            views.data(), static_cast<uint32_t>(views.size())};
+        return visitor(&view, user_data) == 1 ? 1 : -1;
+    } catch (...) {
+        return -1;
+    }
+#endif
+}
 
 int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
                                             const char* sheet_path, const char* item_uuid, uint32_t field_kind,
