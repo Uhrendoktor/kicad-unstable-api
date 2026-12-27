@@ -105,28 +105,70 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             event("unsubscribed", 1, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
             event("shutdown", 1, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
         )
-        process_log = "\n".join((
+        process_log = "\n".join(records)
+        extension_log = "\n".join((
             "selection-close-veto-armed",
             "graceful-window-close-veto-observed",
             "graceful-window-close-retried",
-            *records,
         ))
-        validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True)
+        validate_editor_process_log(
+            "eeschema", 1, process_log, require_close_veto=True, extension_log=extension_log
+        )
 
+    def test_close_veto_validation_reads_runner_markers_from_extension_log(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
+                frame, token = 1000 + editor_kind, 2000 + editor_kind
+                records = (
+                    event("initialized", editor_kind, 0, 0),
+                    event("subscribed", editor_kind, frame, token),
+                    event("close-vetoed", editor_kind, frame, token, count=1, close_vetoed=1),
+                    event("selection-mutated-after-close-veto", editor_kind, frame, token, count=0, close_vetoed=1),
+                    event("callback-after-close-veto", editor_kind, frame, token, count=0, callbacks=1, close_vetoed=1),
+                    event("unsubscribed", editor_kind, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
+                    event("shutdown", editor_kind, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
+                )
+                (directory / f"{editor}-process.log").write_text("\\n".join(records) + "\\n", encoding="utf-8")
+                markers = (
+                    "selection-close-veto-armed",
+                    "graceful-window-close-veto-observed",
+                    "graceful-window-close-retried",
+                )
+                (directory / f"{editor}-extension.log").write_text("\\n".join(markers), encoding="utf-8")
+            validate_diagnostics(directory, require_close_veto=True)
+
+    def test_close_veto_validation_rejects_missing_extension_marker(self) -> None:
+        frame, token = 1001, 2001
+        process_log = "\\n".join((
+            event("initialized", 1, 0, 0),
+            event("subscribed", 1, frame, token),
+            event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
+            event("selection-mutated-after-close-veto", 1, frame, token, count=0, close_vetoed=1),
+            event("callback-after-close-veto", 1, frame, token, count=0, callbacks=1, close_vetoed=1),
+            event("unsubscribed", 1, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
+            event("shutdown", 1, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
+        ))
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "extension log lacks"):
+            validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True, extension_log="selection-close-veto-armed")
     def test_close_veto_validation_rejects_missing_resumed_callback(self) -> None:
         frame, token = 1001, 2001
         process_log = "\n".join((
-            "selection-close-veto-armed",
-            "graceful-window-close-veto-observed",
-            "graceful-window-close-retried",
             event("initialized", 1, 0, 0),
             event("subscribed", 1, frame, token),
             event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
             event("selection-mutated-after-close-veto", 1, frame, token, count=0, close_vetoed=1),
             event("shutdown", 1, frame, token, callbacks=0, unsubscribed=1, close_vetoed=1),
         ))
+        extension_log = "\n".join((
+            "selection-close-veto-armed",
+            "graceful-window-close-veto-observed",
+            "graceful-window-close-retried",
+        ))
         with self.assertRaisesRegex(SelectionLifecycleValidationError, "resumed callback"):
-            validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True)
+            validate_editor_process_log(
+                "eeschema", 1, process_log, require_close_veto=True, extension_log=extension_log
+            )
 
     def test_rejects_module_that_was_not_loaded(self) -> None:
         with self.assertRaisesRegex(SelectionLifecycleValidationError, "was not loaded"):

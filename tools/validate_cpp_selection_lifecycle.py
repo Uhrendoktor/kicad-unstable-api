@@ -41,6 +41,7 @@ def validate_editor_process_log(
     process_log: str,
     *,
     require_close_veto: bool = False,
+    extension_log: str | None = None,
 ) -> None:
     """Require ordinary unsubscribe or a real close-veto/resume lifecycle."""
 
@@ -142,10 +143,16 @@ def validate_editor_process_log(
             raise SelectionLifecycleValidationError(f"{editor} callback count changed after unsubscription.")
         if shutdown.get("callbacks_after_unsubscribe") != "0" or shutdown.get("host_revoked") == "1":
             raise SelectionLifecycleValidationError(f"{editor} delivered callbacks after unsubscription or used host revocation.")
+        if extension_log is None:
+            raise SelectionLifecycleValidationError(
+                f"{editor} close-veto validation requires its extension log for smoke-runner evidence."
+            )
         for marker in ("selection-close-veto-armed", "graceful-window-close-veto-observed",
                        "graceful-window-close-retried"):
-            if marker not in process_log:
-                raise SelectionLifecycleValidationError(f"{editor} process log lacks live close-veto evidence: {marker}.")
+            if marker not in extension_log:
+                raise SelectionLifecycleValidationError(
+                    f"{editor} extension log lacks live close-veto evidence: {marker}."
+                )
         return
 
     callbacks = [event for event in events if event["event"] == "callback"]
@@ -203,15 +210,21 @@ def validate_editor_process_log(
 
 
 def validate_diagnostics(diagnostics_dir: Path, *, require_close_veto: bool = False) -> None:
-    """Validate selection-subscription execution in both primary KiCad editors."""
+    """Validate process lifecycle records and, for close-veto runs, separate extension-log markers."""
     diagnostics_dir = diagnostics_dir.resolve()
     for editor, editor_kind in EDITOR_LOGS:
         path = diagnostics_dir / f"{editor}-process.log"
         if not path.is_file():
             raise SelectionLifecycleValidationError(f"Missing {editor} process log: {path}")
+        extension_log = None
+        if require_close_veto:
+            extension_path = diagnostics_dir / f"{editor}-extension.log"
+            if not extension_path.is_file():
+                raise SelectionLifecycleValidationError(f"Missing {editor} extension log: {extension_path}")
+            extension_log = extension_path.read_text(encoding="utf-8", errors="replace")
         validate_editor_process_log(
             editor, editor_kind, path.read_text(encoding="utf-8", errors="replace"),
-            require_close_veto=require_close_veto,
+            require_close_veto=require_close_veto, extension_log=extension_log,
         )
 
 
