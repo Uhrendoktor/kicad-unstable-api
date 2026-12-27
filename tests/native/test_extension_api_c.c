@@ -6,12 +6,10 @@
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(sizeof(KUA_Status) == sizeof(int32_t), "KUA_Status must have a fixed 32-bit representation");
-_Static_assert(KUA_STATUS_OK == 0 && KUA_STATUS_INVALID_ARGUMENT == -1 &&
-                   KUA_STATUS_INVALID_HANDLE == -2 && KUA_STATUS_WRONG_THREAD == -3 &&
-                   KUA_STATUS_UNSUPPORTED == -4 && KUA_STATUS_NOT_APPLICABLE == -5 &&
-                   KUA_STATUS_NOT_FOUND == -6 && KUA_STATUS_INSUFFICIENT_BUFFER == -7 &&
-                   KUA_STATUS_CANCELLED == -8 && KUA_STATUS_SHUTTING_DOWN == -9 &&
-                   KUA_STATUS_INTERNAL_ERROR == -10 && KUA_STATUS_UNAVAILABLE == -11,
+_Static_assert(KUA_STATUS_OK == 0 && KUA_STATUS_INVALID_ARGUMENT == -1 && KUA_STATUS_INVALID_HANDLE == -2 &&
+                   KUA_STATUS_WRONG_THREAD == -3 && KUA_STATUS_UNSUPPORTED == -4 && KUA_STATUS_NOT_APPLICABLE == -5 &&
+                   KUA_STATUS_NOT_FOUND == -6 && KUA_STATUS_INSUFFICIENT_BUFFER == -7 && KUA_STATUS_CANCELLED == -8 &&
+                   KUA_STATUS_SHUTTING_DOWN == -9 && KUA_STATUS_INTERNAL_ERROR == -10 && KUA_STATUS_UNAVAILABLE == -11,
                "KUA status values are part of the public C contract");
 _Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "ABI version must be fixed-width");
 _Static_assert(offsetof(KUA_HostApi, abi_version) == 0, "Root descriptor must begin with abi_version");
@@ -247,9 +245,8 @@ int main(void)
     if (!g_log_called)
         return 2;
 
-    if (host.dispatch->post_to_gui(test_gui_callback, (void*)(uintptr_t)0x1234) != KUA_STATUS_OK ||
-        g_post_called || g_queued_callback != test_gui_callback ||
-        g_queued_user_data != (void*)(uintptr_t)0x1234)
+    if (host.dispatch->post_to_gui(test_gui_callback, (void*)(uintptr_t)0x1234) != KUA_STATUS_OK || g_post_called ||
+        g_queued_callback != test_gui_callback || g_queued_user_data != (void*)(uintptr_t)0x1234)
         return 20;
     g_queued_callback(g_queued_user_data);
     if (!g_post_called || host.dispatch->post_to_gui(NULL, NULL) != KUA_STATUS_INVALID_ARGUMENT)

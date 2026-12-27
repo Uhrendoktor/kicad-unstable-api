@@ -280,49 +280,49 @@ extern "C" {
 /** @brief First supported fixed-layout native extension ABI version. */
 #define KUA_EXTENSION_ABI_V1 1u
 
-/**
- * @brief Fixed-width signed result code returned by migrated KUA host operations.
- * @details KUA_Status is exactly int32_t. Success is zero and defined errors
- * are negative. Not every operation can return every status. ABI v1
- * operations that still declare int32_t retain their member-specific result
- * contract until they are migrated to this type.
- * @see KUA_DispatchApi::post_to_gui
- */
-typedef int32_t KUA_Status;
+    /**
+     * @brief Fixed-width signed result code returned by migrated KUA host operations.
+     * @details KUA_Status is exactly int32_t. Success is zero and defined errors
+     * are negative. Not every operation can return every status. ABI v1
+     * operations that still declare int32_t retain their member-specific result
+     * contract until they are migrated to this type.
+     * @see KUA_DispatchApi::post_to_gui
+     */
+    typedef int32_t KUA_Status;
 
-/**
- * @brief Standard KUA host-operation status values.
- * @details These stable values are shared across capability tables. A member
- * documents which statuses it can return; callers must not assume every
- * operation uses every value.
- */
-enum
-{
-    /** @brief The operation completed successfully or work was accepted as documented. */
-    KUA_STATUS_OK = 0,
-    /** @brief One or more caller-supplied arguments are invalid. */
-    KUA_STATUS_INVALID_ARGUMENT = -1,
-    /** @brief A supplied opaque handle is zero, stale, foreign or of the wrong resource type. */
-    KUA_STATUS_INVALID_HANDLE = -2,
-    /** @brief The operation was invoked from a thread other than the required thread. */
-    KUA_STATUS_WRONG_THREAD = -3,
-    /** @brief The host build does not support the requested operation. */
-    KUA_STATUS_UNSUPPORTED = -4,
-    /** @brief The operation does not apply to the current editor or document context. */
-    KUA_STATUS_NOT_APPLICABLE = -5,
-    /** @brief The requested native object or value does not exist. */
-    KUA_STATUS_NOT_FOUND = -6,
-    /** @brief A caller-owned output buffer is too small for the required result. */
-    KUA_STATUS_INSUFFICIENT_BUFFER = -7,
-    /** @brief The native operation or request was explicitly cancelled. */
-    KUA_STATUS_CANCELLED = -8,
-    /** @brief The host is shutting down and no longer accepts the operation. */
-    KUA_STATUS_SHUTTING_DOWN = -9,
-    /** @brief An unexpected host-side failure prevented the operation. */
-    KUA_STATUS_INTERNAL_ERROR = -10,
-    /** @brief A required host subsystem or runtime is not currently available. */
-    KUA_STATUS_UNAVAILABLE = -11
-};
+    /**
+     * @brief Standard KUA host-operation status values.
+     * @details These stable values are shared across capability tables. A member
+     * documents which statuses it can return; callers must not assume every
+     * operation uses every value.
+     */
+    enum
+    {
+        /** @brief The operation completed successfully or work was accepted as documented. */
+        KUA_STATUS_OK = 0,
+        /** @brief One or more caller-supplied arguments are invalid. */
+        KUA_STATUS_INVALID_ARGUMENT = -1,
+        /** @brief A supplied opaque handle is zero, stale, foreign or of the wrong resource type. */
+        KUA_STATUS_INVALID_HANDLE = -2,
+        /** @brief The operation was invoked from a thread other than the required thread. */
+        KUA_STATUS_WRONG_THREAD = -3,
+        /** @brief The host build does not support the requested operation. */
+        KUA_STATUS_UNSUPPORTED = -4,
+        /** @brief The operation does not apply to the current editor or document context. */
+        KUA_STATUS_NOT_APPLICABLE = -5,
+        /** @brief The requested native object or value does not exist. */
+        KUA_STATUS_NOT_FOUND = -6,
+        /** @brief A caller-owned output buffer is too small for the required result. */
+        KUA_STATUS_INSUFFICIENT_BUFFER = -7,
+        /** @brief The native operation or request was explicitly cancelled. */
+        KUA_STATUS_CANCELLED = -8,
+        /** @brief The host is shutting down and no longer accepts the operation. */
+        KUA_STATUS_SHUTTING_DOWN = -9,
+        /** @brief An unexpected host-side failure prevented the operation. */
+        KUA_STATUS_INTERNAL_ERROR = -10,
+        /** @brief A required host subsystem or runtime is not currently available. */
+        KUA_STATUS_UNAVAILABLE = -11
+    };
 
     /** @brief Identifies the editor context that owns an extension callback or native handle. */
     typedef enum KUA_EditorKind
