@@ -144,6 +144,12 @@ find_package(Threads REQUIRED)
 add_executable(kua_canvas_input_client_test tests/native/test_kua_canvas_input_client.cpp)
 target_include_directories(kua_canvas_input_client_test PRIVATE include)
 target_link_libraries(kua_canvas_input_client_test PRIVATE Threads::Threads)
+if(KUA_SMOKE_WITH_WX)
+    # The exact-source workflow explicitly builds this existing SDK test target.
+    # Make the new standalone CTest executable part of that same build so it is
+    # present when the workflow runs CTest with the wxWidgets configuration.
+    add_dependencies(kua_cpp_sdk_test kua_canvas_input_client_test)
+endif()
 
 # Compile and execute the exception-contained C++ GUI callback adapter.
 add_executable(kua_gui_callback_adapter_test tests/native/test_kua_gui_callback_adapter.cpp)
