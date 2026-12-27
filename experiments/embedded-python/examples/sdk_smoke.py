@@ -618,6 +618,7 @@ def sdk_notebook_operations():
     detached_page_still_live = int(windows.show(second_page.window, True))
 
     deleted = int(notebooks.delete_page(created.window, 0))
+    deleted_page_stale = int(windows.show(first_page.window, True))
     count_after_delete = notebooks.page_count(created.window)
     selection_after_delete = notebooks.selection(created.window)
     missing_page = notebooks.page(created.window, 0)
@@ -635,7 +636,8 @@ def sdk_notebook_operations():
         or detached != 1 or not count_after_detach.has_value or count_after_detach.count != 1
         or not remaining_page.has_page or remaining_page.page.value() != first_page.window.value()
         or detached_page_still_live != 1
-        or deleted != 1 or not count_after_delete.has_value or count_after_delete.count != 0
+        or deleted != 1 or deleted_page_stale != -1
+        or not count_after_delete.has_value or count_after_delete.count != 0
         or selection_after_delete != -1 or missing_page.has_page
     ):
         raise AssertionError("notebook page lifecycle, selection, count or copied label semantics differ")
