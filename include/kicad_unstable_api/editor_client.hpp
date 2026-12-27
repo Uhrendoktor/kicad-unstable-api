@@ -352,8 +352,10 @@ class editor_client final
      * @brief Read one built-in field from an item in the active document and sheet.
      * @details This copies the raw stored EDA_TEXT value. It does not resolve inherited/project values,
      * variant overrides, display defaults or custom user fields. Eeschema requires the supplied sheet path
-     * to be the currently active full sheet-instance path; PCB uses an empty sheet path. The accessor makes
-     * a length query followed by a copy and rejects changed field availability/length or malformed output.
+     * to be the currently active full sheet-instance path; PCB uses an empty sheet path. The returned
+     * std::string owns its copied bytes and remains independent of host buffers and subsequent editor calls.
+     * The accessor makes a length query followed by a copy and rejects changed field availability/length or
+     * malformed output.
      * @param item Full document and instance address.
      * @param kind One of the stable KUA built-in keys; footprint is stored only on schematic symbols.
      * @return A snapshot with found=false for a missing/inapplicable item or field; nullopt for invalid scope,
