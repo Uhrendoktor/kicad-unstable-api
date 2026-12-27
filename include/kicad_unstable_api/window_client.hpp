@@ -6,8 +6,14 @@
  * @brief Header-only C++ client for KUA native windows, sizers and notebooks.
  *
  * @details This facade wraps existing C ABI members. It does not own the host
- * table or native windows, dispatch work to the GUI thread, or bypass the
- * host's thread, editor-ownership and stale-handle validation.
+ * table, native windows, sizers or notebooks, dispatch work to the GUI thread,
+ * or bypass the host's thread, editor-ownership and stale-handle validation.
+ * Hierarchy reads return owned handle vectors and reject a count that changes
+ * between their count-query and copy calls. Notebook mutations preserve each
+ * native callback's documented 1/0/-1 distinction; strict sizer/selection
+ * operations accept only 1. Bounded class/page-label copies remain caller-owned
+ * and may be truncated. Window lifecycle subscriptions use explicit tokens,
+ * not automatic RAII or implicit callback-context ownership.
  *
  * @see KUA_WindowsApi
  * @example tests/native/test_kua_window_client.cpp
