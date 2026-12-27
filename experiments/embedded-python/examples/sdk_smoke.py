@@ -642,32 +642,7 @@ def sdk_notebook_operations():
     ):
         raise AssertionError("notebook page lifecycle, selection, count or copied label semantics differ")
 
-    return (
-        notebooks.available(),
-        created.window.value(),
-        first_page.window.value(),
-        second_page.window.value(),
-        added,
-        inserted,
-        empty_count.count,
-        count.count,
-        selected_after_insert,
-        selected,
-        selection_after_set,
-        page_one.page.value(),
-        page_zero_text.text,
-        page_one_text.text,
-        renamed,
-        renamed_text.text,
-        detached,
-        detached_page_still_live,
-        count_after_detach.count,
-        remaining_page.page.value(),
-        deleted,
-        count_after_delete.count,
-        selection_after_delete,
-        missing_page.has_page,
-    )
+    return True
 
 
 def sdk_window_children():
