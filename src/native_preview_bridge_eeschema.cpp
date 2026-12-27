@@ -13,6 +13,8 @@
 #include <frame_type.h>
 #include <lib_id.h>
 #include <sch_field.h>
+#include <sch_item.h>
+#include <project.h>
 #include <sch_io/sch_io_mgr.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
@@ -41,6 +43,8 @@ public:
     {
         SetMinSize( wxSize( 80, 60 ) );
     }
+
+    bool HasContent() const { return m_previewItem != nullptr; }
 
     bool Fit()
     {
@@ -372,7 +376,7 @@ int32_t loadSymbol( void* aState, const char* aNickname, const char* aName, int3
 
         const int nativeBodyStyle = aBodyStyle == KUA_PREVIEW_SYMBOL_BODY_DEMORGAN ? 2 : 1;
         widget->DisplaySymbol( id, aUnit, nativeBodyStyle );
-        return 1;
+        return widget->HasContent() ? 1 : 0;
     }
     catch( ... )
     {
