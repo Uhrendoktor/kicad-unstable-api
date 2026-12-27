@@ -446,6 +446,33 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
     std::shared_lock lock(m_plugins_mutex);
     plugin_record& plugin = require_plugin(extension_id);
     py::subinterpreter_scoped_activate activate(plugin.interpreter);
+    bool editor_created_callback_started = false;
+
+    const auto log_cleanup_error = [&](const std::string& message) {
+        const auto* host = plugin.host_client ? plugin.host_client->m_api : nullptr;
+        if (host && host->core && host->core->log)
+            host->core->log(3, message.c_str());
+    };
+
+    // An editor-created hook can attach menus/windows before a later step
+    // raises. Roll that partial UI back after the host has revoked the session
+    // and cleared current_editor; cleanup must not mask the original failure.
+    const auto rollback_editor_creation = [&]() noexcept {
+        if (!editor_created_callback_started)
+            return;
+        try {
+            const auto module = py::module_::import(plugin.python_module.c_str());
+            const auto entry = py::getattr(module, "plugin", py::none());
+            if (!entry.is_none() && py::hasattr(entry, "on_editor_reset"))
+                entry.attr("on_editor_reset")();
+        } catch (const py::error_already_set& cleanup_error) {
+            log_cleanup_error(exception_message(cleanup_error));
+        } catch (const std::exception& cleanup_error) {
+            log_cleanup_error(cleanup_error.what());
+        } catch (...) {
+            log_cleanup_error("Unknown failure while rolling back KUA editor creation");
+        }
+    };
 
     try {
         py::module_ sdk = py::module_::import("kua");
@@ -484,14 +511,18 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
             }
             sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context, host, session));
             plugin.editor_lifetime = std::move(session);
-            if (py::hasattr(entry, "on_editor_created"))
+            if (py::hasattr(entry, "on_editor_created")) {
+                editor_created_callback_started = true;
                 entry.attr("on_editor_created")();
+            }
         }
     } catch (const py::error_already_set& error) {
+        const std::string message = exception_message(error);
         plugin.editor_lifetime.reset();
         py::module_::import("kua").attr("current_editor") = py::none();
+        rollback_editor_creation();
         throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id +
-                                 "': " + error.what());
+                                 "': " + message);
     }
 }
 
