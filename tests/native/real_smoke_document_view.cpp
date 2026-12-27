@@ -132,6 +132,7 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
 #endif
 
     bool symbol_ok = true;
+    bool root_path_symbol_ok = true;
     if (context && context->editor_kind == KUA_EDITOR_SCHEMATIC) {
         const editor_client client(state.host, editor_frame_handle(frame));
         const auto symbol = client.symbol({{document_uuid, sheet_path}, item_uuid});
@@ -141,6 +142,20 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
             symbol_ok = std::any_of(symbol->fields.begin(), symbol->fields.end(), [](const auto& pair) {
                 return pair.first == "Fixture parameter" && pair.second == "3V3";
             });
+        }
+
+        // Root-sheet selection snapshots carry an empty item path even though
+        // the live Eeschema editor reports "/root". Exercise the exact KUA
+        // client behavior used by Blocks, and require it to match the explicit
+        // active-path snapshot without changing selection or view state.
+        if (symbol && std::string(sheet_path) == "/root") {
+            const auto root_path_symbol = client.symbol({{document_uuid, ""}, item_uuid});
+            root_path_symbol_ok =
+                root_path_symbol && root_path_symbol->root_file == symbol->root_file &&
+                root_path_symbol->library == symbol->library && root_path_symbol->name == symbol->name &&
+                root_path_symbol->reference == symbol->reference && root_path_symbol->fields == symbol->fields;
+        } else if (std::string(sheet_path) == "/root") {
+            root_path_symbol_ok = false;
         }
     }
 
@@ -290,19 +305,20 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
         std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
         std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
 
-    const bool result = symbol_ok && native_match && truncation_ok && reference_match && datasheet_match &&
-                        description_match && footprint_field_scope_ok && missing_item_ok && invalids_ok &&
-                        no_side_effects && final_read == length_query && final_found == 1 &&
+    const bool result = symbol_ok && root_path_symbol_ok && native_match && truncation_ok && reference_match &&
+                        datasheet_match && description_match && footprint_field_scope_ok && missing_item_ok &&
+                        invalids_ok && no_side_effects && final_read == length_query && final_found == 1 &&
                         std::string(final_output) == expected_value;
 
     if (diagnostic && diagnostic_capacity > 0) {
         std::snprintf(
             diagnostic, diagnostic_capacity,
-            "symbol=%d|native_match=%d|truncation=%d|reference=%d|datasheet=%d|description=%d|footprint_scope=%d|"
-            "missing_item=%d|invalids=%d|"
+            "symbol=%d|root_path_symbol=%d|native_match=%d|truncation=%d|reference=%d|datasheet=%d|"
+            "description=%d|footprint_scope=%d|missing_item=%d|invalids=%d|"
             "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-            symbol_ok ? 1 : 0, native_match ? 1 : 0, truncation_ok ? 1 : 0, reference_match ? 1 : 0,
-            datasheet_match ? 1 : 0, description_match ? 1 : 0, footprint_field_scope_ok ? 1 : 0,
+            symbol_ok ? 1 : 0, root_path_symbol_ok ? 1 : 0, native_match ? 1 : 0, truncation_ok ? 1 : 0,
+            reference_match ? 1 : 0, datasheet_match ? 1 : 0, description_match ? 1 : 0,
+            footprint_field_scope_ok ? 1 : 0,
             missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0,
             overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
     }
