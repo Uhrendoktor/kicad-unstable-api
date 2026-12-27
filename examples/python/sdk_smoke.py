@@ -7,6 +7,8 @@ import pathlib
 import kua
 
 _calls = 0
+_fail_next_editor_created = False
+_editor_reset_count = 0
 
 
 def document_path():
@@ -293,17 +295,40 @@ def initialize(native):
 _events = []
 
 
+def fail_next_editor_created():
+    """Make the next editor-created hook fail after its initial setup work."""
+    global _fail_next_editor_created
+    _fail_next_editor_created = True
+
+
+def editor_context_is_missing():
+    return kua.current_editor is None
+
+
+def editor_reset_count():
+    return _editor_reset_count
+
+
+def stale_editor_handler_is_rejected():
+    return not fire_native(2)
+
+
 def on_editor_created():
-    global fire_native
+    global fire_native, _fail_next_editor_created
     assert native_module.plugin_id()
     if hasattr(native_module, "make_handler"):
         fire_native = native_module.make_handler(_record_native)
         assert fire_native(1) and native_value == 1
     _events.append(kua.current_editor.window().value())
+    if _fail_next_editor_created:
+        _fail_next_editor_created = False
+        raise RuntimeError("expected editor creation failure")
 
 
 def on_editor_reset():
+    global _editor_reset_count
     assert kua.current_editor is None
+    _editor_reset_count += 1
     _events.append(0)
 
 
