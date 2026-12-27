@@ -616,7 +616,7 @@ The top-level KiCad CMakeLists.txt did change, but it still sets CMAKE_CXX_VISIB
 
 #### Native interaction is already implemented by the renderer
 
-The existing widgets are the correct visual and input target, not a static renderer:
+The existing widgets are the correct visual and input target, not a static renderer. This is also the exact widget used by KiCad's own symbol-browser panel: Eeschema's `PANEL_SYMBOL_CHOOSER` constructs `SYMBOL_PREVIEW_WIDGET` directly and calls `DisplaySymbol()` with the selected library ID, unit and body style. The native browser therefore uses the same component Blocks should embed, rather than a different renderer.
 
 - SYMBOL_PREVIEW_WIDGET creates its own SCH_PREVIEW_PANEL; the panel creates a private SCH_VIEW, attaches it to its GAL, owns an SCH_PAINTER, and creates KIGFX::WX_VIEW_CONTROLS.
 - SCH_DESIGN_BLOCK_PREVIEW_WIDGET uses the same native SCH_PREVIEW_PANEL stack for the design-block schematic.
@@ -626,6 +626,7 @@ This is the desired interaction model: each preview owns an independent GAL view
 
 Pinned current-master sources:
 
+- [PANEL_SYMBOL_CHOOSER constructs the same SYMBOL_PREVIEW_WIDGET used by KiCad's symbol chooser](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/panel_symbol_chooser.cpp#L508-L534) and [loads the selected LIB_ID/unit/body style into it](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/panel_symbol_chooser.cpp#L698-L699).
 - [SYMBOL_PREVIEW_WIDGET declaration](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/symbol_preview_widget.h) and [construction of the native preview panel](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/symbol_preview_widget.cpp#L38-L130).
 - [SCH_PREVIEW_PANEL private GAL/view/painter and view-controls setup](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/sch_preview_panel.cpp#L41-L78).
 - [SCH_DESIGN_BLOCK_PREVIEW_WIDGET declaration](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/sch_design_block_preview_widget.h) and [native design-block load/render path](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/sch_design_block_preview_widget.cpp).
