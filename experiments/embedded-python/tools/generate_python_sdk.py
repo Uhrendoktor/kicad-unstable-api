@@ -117,7 +117,7 @@ def generate(header: Path) -> tuple[str, str]:
         "modified state", "UTF-8", "GUI-thread-only", "copied direct-child snapshot", "copied identity",
         "AUI manager", "valid zero pane count", "current zero-based pane index",
         "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
-        "native sizer trees", "flexible-grid sizer", "root layout",
+        "native KUA sizer trees", "flexible-grid sizer", "root layout",
     ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub

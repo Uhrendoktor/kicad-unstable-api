@@ -349,6 +349,15 @@ class WindowClient final
      */
     WindowChildrenResult children(WindowHandle parent) const;
 
+    /**
+     * @brief Run native wxWindow layout for a live editor-scoped window.
+     * @param window Live KUA window handle.
+     * @return Applied when layout changes, NotApplied when a valid layout has no
+     * change, or Error for an invalid/stale handle, wrong thread or unavailable function.
+     * @details GUI-thread-only. This is a synchronous native call.
+     */
+    WindowOperationResult layout(WindowHandle window) const noexcept;
+
   private:
     explicit WindowClient(const KUA_HostApi* host) noexcept;
     friend class Host;
