@@ -1,5 +1,6 @@
 #include <kicad_unstable_api/canvas_input_client.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -9,34 +10,63 @@
 namespace
 {
 constexpr std::uint64_t kFrame = UINT64_C(0x1020304050607080);
-constexpr std::uint64_t kSubscription = UINT64_C(0x8877665544332211);
+constexpr std::size_t kMaxSubscriptions = 32;
 
-KUA_UiCanvasInputCallback g_callback{};
-void* g_user_data{};
+struct SubscriptionSlot
+{
+    std::uint64_t token{};
+    std::uint64_t frame{};
+    KUA_UiCanvasInputCallback callback{};
+    void* user_data{};
+    bool active{};
+};
+
+std::array<SubscriptionSlot, kMaxSubscriptions> g_slots{};
+std::uint64_t g_next_token = UINT64_C(0x8877665544332200);
 std::uint64_t g_last_frame{};
 std::uint64_t g_last_token{};
-std::int32_t g_unsubscribe_result{1};
+std::int32_t g_forced_unsubscribe_result{1};
 int g_subscribe_calls{};
 int g_unsubscribe_calls{};
+
+SubscriptionSlot* find_slot(std::uint64_t token)
+{
+    for (auto& slot : g_slots) {
+        if (slot.token == token)
+            return &slot;
+    }
+    return nullptr;
+}
 
 std::uint64_t fake_subscribe(std::uint64_t frame, KUA_UiCanvasInputCallback callback, void* user_data)
 {
     ++g_subscribe_calls;
     g_last_frame = frame;
-    g_callback = callback;
-    g_user_data = user_data;
-    return callback && user_data ? kSubscription : 0;
+    if (frame == 0 || !callback || !user_data)
+        return 0;
+
+    for (auto& slot : g_slots) {
+        if (!slot.active) {
+            slot = {++g_next_token, frame, callback, user_data, true};
+            return slot.token;
+        }
+    }
+
+    return 0;
 }
 
 std::int32_t fake_unsubscribe(std::uint64_t token)
 {
     ++g_unsubscribe_calls;
     g_last_token = token;
-    if (g_unsubscribe_result == 1 || g_unsubscribe_result == -1) {
-        g_callback = nullptr;
-        g_user_data = nullptr;
-    }
-    return g_unsubscribe_result;
+    SubscriptionSlot* slot = find_slot(token);
+    if (!slot || !slot->active)
+        return -1;
+    if (g_forced_unsubscribe_result != 1)
+        return g_forced_unsubscribe_result;
+
+    slot->active = false;
+    return 1;
 }
 
 KUA_GraphicsApi make_graphics()
@@ -60,6 +90,32 @@ KUA_UiCanvasInputEvent right_click_event()
     event.world_x = 123456.5;
     event.world_y = -98765.25;
     return event;
+}
+
+bool dispatch(std::uint64_t token, const KUA_UiCanvasInputEvent* event, std::uint64_t frame = kFrame)
+{
+    SubscriptionSlot* slot = find_slot(token);
+    if (!slot || !slot->active || !slot->callback)
+        return false;
+
+    // Copy the callback address and user-data token before invoking it. A
+    // callback may unsubscribe itself and make the slot inactive in dispatch.
+    const auto callback = slot->callback;
+    void* const user_data = slot->user_data;
+    (void)callback(frame, event, user_data);
+    return true;
+}
+
+bool active(std::uint64_t token)
+{
+    const SubscriptionSlot* slot = find_slot(token);
+    return slot && slot->active;
+}
+
+void externally_revoke(std::uint64_t token)
+{
+    if (SubscriptionSlot* slot = find_slot(token))
+        slot->active = false;
 }
 
 bool same(double lhs, double rhs)
@@ -104,7 +160,7 @@ int main()
         g_subscribe_calls != 0)
         return 3;
 
-    if (observe_canvas_input(&host, editor_frame_handle{}, 
+    if (observe_canvas_input(&host, editor_frame_handle{},
                              [](editor_frame_handle, const kua::canvas_input_event&) { return false; }) ||
         observe_canvas_input(&host, editor_frame_handle(kFrame), {}) || g_subscribe_calls != 0)
         return 4;
@@ -120,16 +176,17 @@ int main()
             saved = event;
             return event.event_kind == canvas_input_event_kind::right_down;
         });
-    if (!subscription || subscription.token().value() != kSubscription || subscription.frame().value() != kFrame ||
-        g_subscribe_calls != 1 || g_last_frame != kFrame || !g_callback || !g_user_data)
+    const auto subscription_token = subscription.token().value();
+    if (!subscription || !subscription_token || subscription.frame().value() != kFrame ||
+        g_subscribe_calls != 1 || g_last_frame != kFrame || !active(subscription_token))
         return 5;
 
     KUA_UiCanvasInputEvent event = right_click_event();
-    if (g_callback(kFrame + 1, &event, g_user_data) != 0 || callbacks != 0)
+    if (dispatch(subscription_token, &event, kFrame + 1) != true || callbacks != 0)
         return 6;
-    if (g_callback(kFrame, nullptr, g_user_data) != 0 || callbacks != 0)
+    if (dispatch(subscription_token, nullptr) != true || callbacks != 0)
         return 7;
-    if (g_callback(kFrame, &event, g_user_data) != 1 || callbacks != 1)
+    if (!dispatch(subscription_token, &event) || callbacks != 1)
         return 8;
     if (saved.event_kind != canvas_input_event_kind::right_down || saved.screen_x != 410 ||
         saved.screen_y != 275 || saved.canvas_x != 120 || saved.canvas_y != 90 ||
@@ -146,57 +203,62 @@ int main()
     if (saved.screen_x != 410 || !same(saved.world_x, 123456.5))
         return 10;
 
-    event.event_kind = KUA_UI_CANVAS_POINTER_MOVE;
-    if (g_callback(kFrame, &event, g_user_data) != 0 || callbacks != 2)
+    event.event_kind = static_cast<std::uint32_t>(999);
+    if (!dispatch(subscription_token, &event) ||
+        saved.event_kind != static_cast<canvas_input_event_kind>(999))
         return 11;
+    if (subscription.reset() != canvas_input_unsubscribe_result::unsubscribed || active(subscription_token) ||
+        subscription || g_last_token != subscription_token)
+        return 12;
 
-    // A thrown extension callback is contained at the C ABI boundary and is
-    // equivalent to a non-consuming handler.
+    // Callback exceptions must not escape through the C ABI boundary.
     auto throwing = observe_canvas_input(
         &host, editor_frame_handle(kFrame),
         [](editor_frame_handle, const kua::canvas_input_event&) -> bool {
             throw std::runtime_error("test callback failure");
         });
-    if (!throwing || !g_callback)
-        return 12;
-    if (g_callback(kFrame, &event, g_user_data) != 0)
+    const auto throwing_token = throwing.token().value();
+    event = right_click_event();
+    if (!throwing || !dispatch(throwing_token, &event) ||
+        throwing.reset() != canvas_input_unsubscribe_result::unsubscribed)
         return 13;
-    if (throwing.reset() != canvas_input_unsubscribe_result::unsubscribed)
-        return 14;
 
-    // The owner enforces the GUI thread before asking the host to unsubscribe.
+    // The owner enforces the creation thread before asking the host to unsubscribe.
     auto thread_checked = observe_canvas_input(
         &host, editor_frame_handle(kFrame),
         [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
+    const auto thread_token = thread_checked.token().value();
     if (!thread_checked)
-        return 15;
+        return 14;
+    const int unsubscribe_calls_before_thread_check = g_unsubscribe_calls;
     canvas_input_unsubscribe_result off_thread = canvas_input_unsubscribe_result::unsubscribed;
     std::thread wrong_thread([&] { off_thread = thread_checked.reset(); });
     wrong_thread.join();
-    if (off_thread != canvas_input_unsubscribe_result::error || g_unsubscribe_calls != 2 ||
-        !thread_checked || !g_callback)
+    if (off_thread != canvas_input_unsubscribe_result::error ||
+        g_unsubscribe_calls != unsubscribe_calls_before_thread_check || !thread_checked || !active(thread_token))
+        return 15;
+    g_forced_unsubscribe_result = 0;
+    if (thread_checked.reset() != canvas_input_unsubscribe_result::error ||
+        !thread_checked || !active(thread_token))
         return 16;
-    g_unsubscribe_result = 0;
-    if (thread_checked.reset() != canvas_input_unsubscribe_result::error || !thread_checked || !g_callback)
+    g_forced_unsubscribe_result = 1;
+    if (thread_checked.reset() != canvas_input_unsubscribe_result::unsubscribed ||
+        thread_checked || active(thread_token))
         return 17;
-    g_unsubscribe_result = 1;
-    if (thread_checked.reset() != canvas_input_unsubscribe_result::unsubscribed || thread_checked ||
-        g_last_token != kSubscription)
-        return 18;
 
     // Move construction transfers the callback context without changing the
-    // user-data address registered with the host.
+    // address registered with the host.
     auto original = observe_canvas_input(
         &host, editor_frame_handle(kFrame),
         [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
-    if (!original)
-        return 19;
-    void* original_user_data = g_user_data;
+    const auto original_token = original.token().value();
+    SubscriptionSlot* original_slot = find_slot(original_token);
+    void* const original_user_data = original_slot ? original_slot->user_data : nullptr;
     canvas_input_subscription moved(std::move(original));
-    if (original || !moved || g_user_data != original_user_data)
-        return 20;
-    if (moved.reset() != canvas_input_unsubscribe_result::unsubscribed || moved)
-        return 21;
+    if (original || !moved || !original_user_data ||
+        find_slot(original_token)->user_data != original_user_data || !dispatch(original_token, &event) ||
+        moved.reset() != canvas_input_unsubscribe_result::unsubscribed)
+        return 18;
 
     // Move assignment first disposes the destination's token, then adopts the
     // source token and its stable callback context.
@@ -206,24 +268,27 @@ int main()
     auto source = observe_canvas_input(
         &host, editor_frame_handle(kFrame),
         [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
-    if (!destination || !source)
-        return 22;
-    void* source_user_data = g_user_data;
+    const auto destination_token = destination.token().value();
+    const auto source_token = source.token().value();
+    SubscriptionSlot* source_slot = find_slot(source_token);
+    void* const source_user_data = source_slot ? source_slot->user_data : nullptr;
+    if (!destination || !source || !source_user_data)
+        return 19;
     destination = std::move(source);
-    if (!destination || source || g_user_data != source_user_data ||
+    if (!destination || source || active(destination_token) || !active(source_token) ||
+        find_slot(source_token)->user_data != source_user_data || !dispatch(source_token, &event) ||
         destination.reset() != canvas_input_unsubscribe_result::unsubscribed)
-        return 23;
+        return 20;
 
-    // Reset remains safe when the host already revoked a token with its
-    // documented unknown/stale-token result.
+    // A native frame may revoke the token before the wrapper is destroyed.
     auto revoked = observe_canvas_input(
         &host, editor_frame_handle(kFrame),
         [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
-    if (!revoked)
-        return 24;
-    g_unsubscribe_result = -1;
-    if (revoked.reset() != canvas_input_unsubscribe_result::already_inactive || revoked)
-        return 25;
+    const auto revoked_token = revoked.token().value();
+    externally_revoke(revoked_token);
+    if (revoked.reset() != canvas_input_unsubscribe_result::already_inactive || revoked ||
+        active(revoked_token))
+        return 21;
 
     // A callback can unsubscribe itself. The trampoline retains a shared
     // callable copy until dispatch returns, even though reset destroys the
@@ -234,23 +299,22 @@ int main()
         [&](editor_frame_handle, const kua::canvas_input_event&) {
             return self_unsubscribe.reset() == canvas_input_unsubscribe_result::unsubscribed;
         });
-    if (!self_unsubscribe || !g_callback)
-        return 26;
-    g_unsubscribe_result = 1;
-    event = right_click_event();
-    if (g_callback(kFrame, &event, g_user_data) != 1 || self_unsubscribe)
-        return 27;
+    const auto self_token = self_unsubscribe.token().value();
+    if (!self_unsubscribe || !dispatch(self_token, &event) || self_unsubscribe || active(self_token))
+        return 22;
 
     // Destruction performs the same GUI-thread unsubscription automatically.
+    std::uint64_t automatic_token{};
     {
         auto automatic = observe_canvas_input(
             &host, editor_frame_handle(kFrame),
             [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
-        if (!automatic || !g_callback)
-            return 28;
+        automatic_token = automatic.token().value();
+        if (!automatic || !active(automatic_token))
+            return 23;
     }
-    if (g_callback || g_user_data)
-        return 29;
+    if (active(automatic_token))
+        return 24;
 
     return 0;
 }
