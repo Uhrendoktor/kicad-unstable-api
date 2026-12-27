@@ -60,6 +60,21 @@ struct item_identity
 };
 
 /**
+ * @brief Owned native schematic occurrence data including unsaved edits.
+ * @details Custom fields retain order and raw expressions. The reference belongs
+ * to the active sheet occurrence. No KiCad or wxWidgets pointers are retained.
+ * @see editor_client::symbol
+ */
+struct schematic_symbol
+{
+    std::string root_file; ///< Root schematic file, including its directory when saved.
+    std::string library;   ///< Nickname of the symbol library.
+    std::string name;      ///< Library symbol name.
+    std::string reference; ///< Occurrence reference designator.
+    std::vector<std::pair<std::string, std::string>> fields; ///< Custom field names and raw values.
+};
+
+/**
  * @brief Axis-aligned extents in world internal units (IU). Zero area is valid.
  * @details Coordinates use KiCad world-space internal units, not screen pixels
  * or millimetres. left/top and right/bottom describe the native axis-aligned
@@ -484,6 +499,42 @@ class editor_client final
                                                      item.scope.sheet_path.c_str(), item.uuid.c_str(), buffer,
                                                      capacity);
         });
+    }
+
+    /**
+     * @brief Read one symbol directly from the current schematic without IPC.
+     * @param item Full document and active sheet address.
+     * @return Owned values or nullopt for a stale, missing or unsupported symbol.
+     * @details Requires a matching 0.1.2 host. Read on the editor GUI thread.
+     * @see KUA_EditorApi::ui_schematic_read_symbol
+     */
+    [[nodiscard]] std::optional<schematic_symbol> symbol(const item_ref& item) const
+    {
+        if (!m_api || !m_api->ui_schematic_read_symbol || !detail::valid(item) || item.scope.sheet_path.empty())
+            return std::nullopt;
+        std::optional<schematic_symbol> result;
+        const auto copy = [](const KUA_SchematicSymbolView* view, void* context) noexcept -> int32_t {
+            if (!view || !view->root_file || !view->library || !view->name || !view->reference ||
+                (view->field_count && !view->fields))
+                return 0;
+            try {
+                schematic_symbol value{view->root_file, view->library, view->name, view->reference, {}};
+                for (uint32_t i = 0; i < view->field_count; ++i) {
+                    const auto& field = view->fields[i];
+                    if (!field.name || !field.value)
+                        return 0;
+                    value.fields.emplace_back(field.name, field.value);
+                }
+                *static_cast<std::optional<schematic_symbol>*>(context) = std::move(value);
+                return 1;
+            } catch (...) {
+                return 0;
+            }
+        };
+        if (m_api->ui_schematic_read_symbol(m_frame.value(), item.scope.document_uuid.c_str(),
+                                            item.scope.sheet_path.c_str(), item.uuid.c_str(), copy, &result) != 1)
+            return std::nullopt;
+        return result;
     }
 
     /**

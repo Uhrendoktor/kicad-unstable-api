@@ -112,6 +112,21 @@ struct SelectionItemResult final
     SelectionItem item;
 };
 
+/** @brief An owned schematic symbol snapshot. No IPC client or visible Properties grid is needed. */
+struct SchematicSymbol
+{
+    /** @brief Root schematic filename, including when a child sheet is active. */
+    std::string root_file;
+    /** @brief Library nickname. */
+    std::string library;
+    /** @brief Library item name independent of the displayed Value. */
+    std::string name;
+    /** @brief Reference designator for the active sheet instance. */
+    std::string reference;
+    /** @brief Ordered pairs of custom field names and raw, unexpanded text values. */
+    std::vector<std::pair<std::string, std::string>> fields;
+};
+
 /** @brief A rectangle in native world internal units (IU). */
 struct Bounds final
 {
@@ -257,6 +272,14 @@ class EditorContext final
 
     /** @brief Copy all selected identities. A failed read raises instead of returning a partial list. */
     std::vector<SelectionItem> selection() const;
+
+    /**
+     * @brief Read the current unsaved values of a placed symbol on the GUI thread.
+     * @param item An occurrence from this editor's active sheet.
+     * @return Copied symbol metadata and custom fields.
+     * @throws RuntimeError For stale, missing, unsupported or foreign items.
+     */
+    SchematicSymbol symbol(const SelectionItem& item) const;
 
     /**
      * @brief Resolve a native document item by its KiCad UUID.

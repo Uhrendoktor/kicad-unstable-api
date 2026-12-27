@@ -2339,6 +2339,7 @@ KUA_HostApi make_host_api_internal()
         api.ui_project_get_net_class_count = &kua::proxy_internal::ui_project_get_net_class_count;
         api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
         api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
+        api.ui_schematic_read_symbol = &kua::proxy_internal::ui_schematic_read_symbol;
         api.ui_document_get_builtin_field_value = &kua::proxy_internal::ui_document_get_builtin_field_value;
         return api;
     }();
