@@ -30,6 +30,7 @@ typedef struct FootprintPreviewState
     uint64_t window_observer;
     uint64_t panel;
     uint64_t preview;
+    uint32_t editor_kind;
 } FootprintPreviewState;
 
 static FootprintPreviewState g_state;
@@ -88,6 +89,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     windows = g_state.host->windows;
     editor = g_state.host->editor;
     g_state.editor_frame = context->editor_window;
+    g_state.editor_kind = context->editor_kind;
     g_state.window_observer =
         windows->ui_window_observe(context->editor_window, on_editor_window_event, &g_state);
     if (!g_state.window_observer)
@@ -113,6 +115,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
 
     if (editor->ui_footprint_preview_refresh(g_state.preview) != 1 ||
         windows->ui_window_layout(g_state.panel) < 0 ||
+        windows->ui_window_show(g_state.preview, 1) < 0 ||
         windows->ui_window_show(g_state.panel, 1) < 0)
         goto failed;
 
@@ -132,8 +135,16 @@ failed:
 
 static void on_editor_reset(uint32_t editor_kind)
 {
-    (void)editor_kind;
-    /* Child windows are destroyed with the editor; clear borrowed handles. */
+    const KUA_WindowsApi* windows;
+
+    if (!g_state.editor_frame || g_state.editor_kind != editor_kind || !g_state.host || !g_state.host->windows)
+        return;
+
+    windows = g_state.host->windows;
+    if (g_state.panel && windows->ui_window_destroy)
+        (void)windows->ui_window_destroy(g_state.panel);
+    if (g_state.window_observer && windows->ui_window_unobserve)
+        (void)windows->ui_window_unobserve(g_state.window_observer);
     clear_handles();
 }
 

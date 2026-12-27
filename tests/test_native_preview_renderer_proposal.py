@@ -75,12 +75,13 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
 
-    def test_source_audit_does_not_claim_a_kua_preview_implementation(self) -> None:
+    def test_source_audit_does_not_overclaim_symbol_or_schematic_preview(self) -> None:
         for phrase in (
-            "No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes",
+            "footprint-only KUA API is implemented on the active feature branch",
+            "does not provide the symbol, schematic, full-board or complete design-block renderer",
             "does not claim that KUA has built or live-tested KiCad master",
-            "Symbol/schematic previews still need a KiCad-owned Eeschema factory/service.",
-            "Defer arbitrary schematic and full-board preview contexts",
+            "Eeschema needs an exported symbol/schematic factory",
+            "Blocks must not substitute a single footprint preview for a complete block",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
@@ -154,6 +155,32 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
+    def test_kua_exposes_only_the_exported_footprint_preview_slice(self) -> None:
+        source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+
+        for phrase in (
+            "FOOTPRINT_PREVIEW_PANEL_BASE::Create(parent, *access.kiway)",
+            "g_footprint_previews.emplace",
+            "ui_footprint_preview_display",
+            "ui_footprint_preview_refresh",
+            "window_belongs_to_editor",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, source)
+
+        for phrase in (
+            "ui_footprint_preview_create",
+            "ui_footprint_preview_display",
+            "ui_footprint_preview_refresh",
+            "single-footprint preview only",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, api)
+
+        self.assertNotIn("SYMBOL_PREVIEW_WIDGET", source)
+        self.assertNotIn("SCH_DESIGN_BLOCK_PREVIEW_WIDGET", source)
+
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
             ROOT / "docs" / "api-capability-catalog.md"
@@ -164,7 +191,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         for phrase in (
             "b221dae1030be378ecad4850ce568f31275511ba",
             "wheel zoom, drag panning/zooming and platform pan gestures",
-            "No preview-context C ABI or runtime implementation is currently delivered",
+            "Implemented narrow footprint-only slice on [KUA PR #530]",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

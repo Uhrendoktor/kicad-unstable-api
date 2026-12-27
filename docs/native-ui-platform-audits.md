@@ -305,7 +305,7 @@ This is source-only re-verification. It adds no KUA GAL API, does not change the
 
 ## Native preview renderer and ownership boundary
 
-**Status:** pinned-source audit and integration proposal; no KUA preview-context API or renderer is implemented by this document.  
+**Status:** pinned-source audit plus a partial KUA implementation. The KUA feature branch now exposes KiCad's existing native PCB footprint preview as an opaque child-window capability; native Eeschema symbol/schematic and full-board/design-block previews remain unimplemented.  
 **Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the repository's production live-editor workflow.  
 **Scope:** #31, section 2 — independent native symbol, schematic and PCB preview surfaces.
 
@@ -317,9 +317,11 @@ KiCad already renders native previews, but the widgets and renderer implementati
 - PCBNew's concrete `FOOTPRINT_PREVIEW_PANEL`, `PCB_DRAW_PANEL_GAL`, `PCB_VIEW` and the `FOOTPRINT_PREVIEW_WIDGET` wrapper are also implementation classes. The common footprint preview header does contain one explicitly exported C++ interface, `FOOTPRINT_PREVIEW_PANEL_BASE`, but its methods expose KiCad and wxWidgets C++ types and native pointers.
 - `KIGFX::VIEW` and `EDA_DRAW_PANEL_GAL` are public headers but are not marked with an export annotation in the audited declarations. A public header alone is not proof that its constructor, vtable or out-of-line methods are linkable from an independently loaded KUA module.
 
-KUA should **not** link directly to these widget classes or expose their pointers through `KUA_HostApi`. The safe direction is a KiCad-owned preview service/factory that creates, owns and destroys the native renderer inside the appropriate KIFACE, with KUA exposing only opaque preview handles and copied values over its versioned C ABI.
+KUA should **not** link directly to these widget classes or expose their pointers through `KUA_HostApi`. For Eeschema symbol/schematic previews and full-board preview, the safe direction remains a KiCad-owned factory that constructs the unexported renderer inside the owning KIFACE.
 
-This is a source-backed boundary decision, not a claim that preview rendering is implemented.
+There is one bounded exception already present in KiCad: the explicitly exported `FOOTPRINT_PREVIEW_PANEL_BASE::Create(wxWindow*, KIWAY&)` factory. KUA now calls this exact-build C++ seam only inside its per-build host proxy, retains the native interface pointer in a host-owned record, and exposes three C ABI operations that return/use only an opaque tracked wxWindow handle. The extension never receives the base pointer, `LIB_ID`, board, GAL, view or other KiCad C++ object. This is a footprint-only operation; it does not supply a symbol, schematic, assembled-board or design-block preview.
+
+This source-backed boundary therefore has a partial implementation, not a generic preview-context implementation.
 
 ### 1. Pinned KiCad source audit
 
@@ -643,7 +645,22 @@ The source evidence confirms that the preview renderer and interaction already e
 4. Preserves native wheel, drag, touchpad and keyboard interaction, and supports preview-scoped fit/reset plus copied center/scale/viewport state without touching the active editor's camera, document, selection, modified flag or undo history.
 5. Invalidates the preview handle and releases its model/view/painter on explicit destroy, parent destruction, editor reset and KIFACE shutdown.
 
-Until that factory exists and is proven against the exact production binaries, the KUA preview-context API remains **not implemented**. This audit is source-only: it does not claim that KUA has built or live-tested KiCad master b221dae, and it does not close root #3 / consumer #31 preview acceptance.
+The footprint-only KUA API is implemented on the active feature branch against the repository's existing exact-source pin. It uses the exported `FOOTPRINT_PREVIEW_PANEL_BASE` factory and never forwards its C++ interface across the extension ABI. This does **not** provide the symbol, schematic, full-board or complete design-block renderer requested by Blocks. Those preview contexts remain not implemented and still require appropriate Eeschema/PCB factories. This audit is source-only: it does not claim that KUA has built or live-tested KiCad master b221dae, and it does not close root #3 / consumer #31 preview acceptance.
+
+#### KUA footprint-preview implementation slice
+
+The KUA host adapter now consumes the existing exported footprint factory for the exact pinned KiCad build:
+
+- `KUA_EditorApi::ui_footprint_preview_create(editor_frame, parent)` creates a native child through `FOOTPRINT_PREVIEW_PANEL_BASE::Create(parent, *kiway)`. The host verifies that the parent is a live tracked window belonging to the supplied editor frame and that the request is made on the GUI thread.
+- The host keeps `FOOTPRINT_PREVIEW_PANEL_BASE*` in a private map associated with the tracked child-window handle. No KiCad C++ object or pointer appears in the C ABI.
+- `ui_footprint_preview_display(preview, library_nickname, footprint_name)` loads a configured `LIB_ID` through the native preview's own project library adapter and fits it to the preview's separate GAL view.
+- `ui_footprint_preview_refresh(preview)` requests a native repaint. Wheel zoom and drag panning remain owned by the native PCB preview panel; the extension can position, size, lay out, observe and destroy the child through existing KUA window methods.
+
+The panel is parent-owned and its internal FPHOLDER board/view are separate from the active PCB Editor board. KUA invalidates the association on child-window destruction, parent/frame teardown and host shutdown. The implementation is intentionally limited to one footprint at a time; it does not accept a live active-board pointer or display a full board snapshot.
+
+The C++ `editor_client` wrapper and a buildable C11 extension example exercise the opaque handle flow. Portable CI checks the public ABI/table layout and C++ wrapper contract. The exact-source Linux job is the required compile/runtime gate for the call into KiCad's exported base interface. Passing the source-level contract tests alone is not evidence that the packaged KiCad export is usable.
+
+The remaining native preview requirement is unchanged: Eeschema needs an exported symbol/schematic factory, and PCBNew needs a separate full-board/design-block snapshot factory. Until those renderer contexts exist behind safe host-owned adapters, Blocks must not substitute a single footprint preview for a complete block.
 
 <a id="native-library-browser-integration-point"></a>
 
