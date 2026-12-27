@@ -45,15 +45,19 @@
  *   plugin. It is separate from the native KUA ABI version and the native
  *   extension's existing `kua-version` manifest field.
  * - `python-entry = "module_name"` identifies the importable Python entry
- *   module and must match the entry compiled into the native extension.
+ *   module. It must match both `python-entry` in the canonical
+ *   `[tool.kicad-unstable-api]` table of `kua-plugin.toml` and the CMake
+ *   `ENTRY` value compiled into the native extension.
  *
  * The adjacent `uv.lock` is the authoritative dependency graph. KUA pins
  * `uv==0.13.15`, exports the lock for the exact build interpreter and
  * requested optional groups, then installs only hash-verified binary wheels.
  * The resulting deterministic ZIP contains the plugin's pure-Python
  * dependencies, Python package and a reserved `__kua__/plugin.json` record.
- * The host checks that record's format/API version and Python entry module
- * before calling the plugin's initialize() hook. Format v2 records all 11 base
+ * The canonical native manifest also declares `python-entry`; the generated
+ * identity header embeds it in the binding module. The host compares the
+ * archive's entry against both the manifest-derived native constant and the
+ * CMake-compiled entry before calling the plugin's initialize() hook. Format v2 records all 11 base
  * PEP 508 marker fields used by pinned uv 0.13.15: implementation name/version,
  * OS name, platform machine/Python implementation/release/system/version,
  * Python full/short version and sys.platform. It additionally records the
