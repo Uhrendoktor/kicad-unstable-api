@@ -128,10 +128,10 @@ class PluginManifestValidationTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(output.resolve()))
-        self.assertIn(
-            '#define KUA_PLUGIN_EXTENSION_ID "org.example.plugin"',
-            output.read_text(encoding="utf-8"),
-        )
+        generated = output.read_text(encoding="utf-8")
+        self.assertIn('#define KUA_PLUGIN_EXTENSION_ID "org.example.plugin"', generated)
+        self.assertIn('#define KUA_PLUGIN_DISTRIBUTION_NAME "example-plugin"', generated)
+        self.assertIn('#define KUA_PLUGIN_DISTRIBUTION_VERSION "1.0.0"', generated)
 
 
 if __name__ == "__main__":

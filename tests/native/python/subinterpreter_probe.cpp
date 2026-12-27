@@ -355,6 +355,8 @@ void verify_incompatible_target_environment_is_rejected(kua::embedded_python::pl
         runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
             py::dict globals;
             globals["archive_path"] = archive.string();
+            globals["plugin_id"] = kActionPluginId;
+            globals["native_module"] = kActionModuleName;
             py::module_::import("builtins")
                 .attr("exec")(R"PY(
 import json
@@ -369,6 +371,12 @@ with zipfile.ZipFile(archive_path, "r") as source:
         content = source.read(member.filename)
         if member.filename == "__kua__/plugin.json":
             metadata = json.loads(content.decode("utf-8"))
+            assert metadata["format_version"] == 3
+            assert metadata["manifest_version"] == 1
+            assert metadata["extension_id"] == plugin_id
+            assert metadata["native_module"] == native_module
+            assert metadata["distribution_name"] == "kua-action-inventory-python"
+            assert metadata["distribution_version"] == "0.1.0"
             metadata["target_environment"]["platform_release"] = "kua-incompatible-test-release"
             content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
             found_metadata = True
@@ -393,6 +401,128 @@ os.replace(temporary_path, archive_path)
         }
         require(rejected, "runtime did not reject an archive from a mismatched platform release");
         require(runtime.plugin_count() == 0, "mismatched Python archive was registered or activated");
+
+        // A forged extension ID must be rejected against the already-loaded
+        // native descriptor before CPython imports the binding module.
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".id-mismatch"
+entries = []
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["extension_id"] = "org.example.forged-plugin"
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        entries.append((member, content))
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+
+        bool id_rejected = false;
+        try {
+            runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        } catch (const std::runtime_error& error) {
+            id_rejected = std::string(error.what()).find("manifest extension ID does not match the native module") !=
+                          std::string::npos;
+        }
+        require(id_rejected, "runtime did not reject an archive with a forged extension ID");
+        require(runtime.plugin_count() == 0, "forged Python archive was registered or activated");
+
+        // A distribution-version mismatch is caught after importing the native
+        // binding module but before the Python entry module is imported.
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".manifest-mismatch"
+entries = []
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["distribution_version"] = "9.9.9"
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        entries.append((member, content))
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+
+        bool distribution_rejected = false;
+        try {
+            runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        } catch (const std::runtime_error& error) {
+            distribution_rejected =
+                std::string(error.what()).find("distribution version does not match") != std::string::npos;
+        }
+        require(distribution_rejected, "runtime did not reject a Python archive from a different distribution version");
+        require(runtime.plugin_count() == 0, "mismatched distribution archive was registered or activated");
+
+        // Existing v2 archives lack manifest identity fields but retain the
+        // target/API/entry contract. They remain loadable during the transition.
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".legacy-v2"
+entries = []
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["format_version"] = 2
+            for key in ("manifest_version", "extension_id", "native_module",
+                        "distribution_name", "distribution_version"):
+                metadata.pop(key, None)
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        entries.append((member, content))
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        require(runtime.plugin_count() == 1, "legacy v2 Python archive was not loaded");
+        runtime.unload_plugin(kActionPluginId);
     } catch (...) {
         if (runtime.plugin_count())
             runtime.unload_plugin(kActionPluginId);

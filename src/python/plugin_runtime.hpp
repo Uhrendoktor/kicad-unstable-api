@@ -154,9 +154,17 @@
  * eventual worker result or failure. `get_installation_info()` verifies and
  * reports the KUA proxy installation manifest and its module hashes; it does
  * not report a resolved Python dependency tree. The per-plugin ownership
- * manifest records deployed file hashes, while `__kua__/plugin.json` stores
- * the Python project name/version, `requires-python`, KUA Python API version
- * and entry-module metadata where available.
+ * manifest records deployed file hashes. The native `kua-plugin.toml`
+ * supplies the extension ID, CMake module target, distribution name and
+ * distribution version; the generated identity header embeds those values in
+ * the native binary, and archive format 3 repeats them with the Python entry.
+ * The host compares the archive's extension ID/target before importing the
+ * native Python module, then compares distribution name/version against the
+ * constants compiled into that module before importing the Python entry.
+ * `__kua__/plugin.json` also records `requires-python` and the KUA Python API
+ * version where available. Archive format 2 remains loadable during the
+ * transition using its target/API/entry checks; format 3 is required for new
+ * canonical-manifest identity checks.
  *
  * @see cmake/KuaPythonExtensions.cmake
  * @see cmake/package_python.py

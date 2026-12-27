@@ -1421,7 +1421,7 @@ The interval does not change `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/s
 
 <a id="sheet-navigation-current-upstream-b221dae"></a>
 
-### 12. Current upstream sheet-navigation re-verification — `b221dae` (2026-12-27)
+### 12. Current upstream sheet-navigation re-verification — `b221dae` baseline (2026-12-27)
 
 This audit rechecks the exact in-process Eeschema navigation boundary against KiCad source-mirror master [`b221dae1030be378ecad4850ce568f31275511ba`](https://github.com/KiCad/kicad-source-mirror/tree/b221dae1030be378ecad4850ce568f31275511ba). The previously audited source was [`b720909b6cf1e733af35e37b4d6fc0b513bb8731`](https://github.com/KiCad/kicad-source-mirror/tree/b720909b6cf1e733af35e37b4d6fc0b513bb8731). The exact [compare](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...b221dae1030be378ecad4850ce568f31275511ba) contains **20 commits / 42 changed paths**.
 
@@ -1431,7 +1431,7 @@ The interval contains several adjacent Eeschema editing changes, but does not ad
 - `eeschema/tools/sch_selection_tool.cpp` excludes drag-selected items from one entered-group edit condition. Other changed Eeschema tool files (`sch_edit_tool.cpp`, `sch_line_wire_bus_tool.cpp`, and `sch_move_tool.cpp`) are editor interaction changes, not a new extension navigation boundary.
 - The only change in `api/proto/common/commands/base_commands.proto` adds the `GetLocale` request/response; `common/api/api_handler_common.cpp` registers the corresponding locale handler. It adds no schematic command or active-sheet request.
 
-The paths that define the navigation and extension boundary are unchanged in this interval: `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/tools/sch_navigate_tool.h`, `eeschema/tools/sch_actions.cpp`, `eeschema/tools/sch_actions.h`, `eeschema/sch_edit_frame.cpp`, `eeschema/sch_edit_frame.h`, `eeschema/api/api_handler_sch.cpp`, `eeschema/api/api_sch_utils.cpp`, `api/proto/common/commands/editor_commands.proto`, `eeschema/cross-probing.cpp`, `common/kiway.cpp`, and `include/kiway.h`.
+The files that define the native navigation transaction and extension route are unchanged in this interval: `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/tools/sch_navigate_tool.h`, `eeschema/tools/sch_actions.cpp`, `eeschema/tools/sch_actions.h`, `eeschema/sch_edit_frame.cpp`, `eeschema/sch_edit_frame.h`, `eeschema/api/api_handler_sch.cpp`, `eeschema/api/api_sch_utils.cpp`, `api/proto/common/commands/editor_commands.proto`, `common/kiway.cpp`, and `include/kiway.h`. `eeschema/cross-probing.cpp` is part of the diff, but its change is unrelated to navigation; the current master follow-up below records the exact delta.
 
 #### 12.1 The existing native transition is still an internal tool action
 
@@ -1453,7 +1453,25 @@ KiCad still needs a frame-scoped, GUI-thread in-process service that accepts a r
 
 The service must support an existing but blank target sheet without requiring an item or implicitly zoom-fitting. Exact-instance validation must distinguish repeated instances of one screen, reject stale/foreign-root paths without partial state changes, and preserve native cancellation, selection clearing, outgoing zoom, navigation history, focus and display behavior. Live acceptance must cover nested paths, repeated-screen instances, blank sheets, malformed/stale/cross-document paths, back/forward history, modified-state invariants and graceful Eeschema/PCB/KIFACE lifecycle.
 
-**Conclusion unchanged:** this is source-only re-verification against upstream master `b221dae`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`. It adds no KUA API or runtime behavior, does not claim a live editor test on `b221dae`, and does not change root #3 / consumer #31 acceptance status.
+**Conclusion for this baseline:** this section records source-only re-verification against upstream master `b221dae`. The current-master follow-up is below. The accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`. Neither audit adds KUA API/runtime behavior or claims a live editor test on its audited source revision.
+
+---
+
+<a id="sheet-navigation-current-upstream-0196e"></a>
+
+### 12.4 Current master follow-up — `0196e6f` (2026-12-27)
+
+The KiCad source mirror master advanced from `b221dae1030be378ecad4850ce568f31275511ba` to `0196e6f9a95af4cda16fe6790588b18c37118698`, commit “API: Raise exec plugins on macOS”. The exact compare contains **4 commits / 18 changed paths**.
+
+This delta touches two files near Eeschema navigation, so they were inspected rather than treating the entire path as unchanged:
+
+- `eeschema/cross-probing.cpp` changes the import-project-properties mail payload for Altium schematics: the existing import net-name map uses a tagged representation, and a new Altium sheet-name map payload is added. The change is in the import-property handling path, not the `MAIL_SCH_NAVIGATE_TO_SHEET` receiver. The filename-based navigation receiver remains unchanged: it still searches the hierarchy for the first screen whose filename matches, so repeated sheet instances remain ambiguous.
+- `eeschema/schematic.h` adds storage/access for an imported Altium sheet-name map and adjusts the import-net-map optional accessor/member layout. It does not change `CurrentSheet`, hierarchy path resolution, or the native navigation action.
+- The files defining the navigation transaction and in-process extension boundary remain unchanged in this interval: `eeschema/tools/sch_navigate_tool.cpp/.h`, `eeschema/tools/sch_actions.cpp/.h`, `eeschema/sch_edit_frame.cpp/.h`, `eeschema/api/api_handler_sch.cpp`, `eeschema/api/api_sch_utils.cpp`, `api/proto/common/commands/editor_commands.proto`, `common/kiway.cpp`, and `include/kiway.h`.
+
+The previously established result therefore remains current: `SCH_ACTIONS::changeSheet` is available only through the Eeschema tool manager's internal action path, `FocusOnItems` remains item-bearing and zoom-fits through the separate API-server registry, the KIFACE internal request hook still accepts only its narrow internal request allow-list, and the legacy mail receiver still lacks exact `KIID_PATH` identity. There is still no path-only, frame-scoped KUA navigation service for blank targets or repeated instances.
+
+**Conclusion:** this is a source-only follow-up against current upstream master `0196e6f`. The accepted KUA production/runtime source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; no KUA API/runtime change or live editor test on `0196e6f` is claimed. Root #3 / consumer #31 acceptance is unchanged.
 
 ---
 
