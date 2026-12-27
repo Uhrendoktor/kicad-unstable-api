@@ -58,11 +58,11 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             encoding="utf-8"
         )
         start = extension.index("void SelectionObserverState::on_close")
-        end = extension.index("\\n/**\\n * @brief Receive a coalesced native selection snapshot", start)
+        end = extension.index("\n/**\n * @brief Receive a coalesced native selection snapshot", start)
         close_handler = extension[start:end]
         veto = close_handler.index("event.Veto();")
         self.assertIn("StartOnce(500)", close_handler[veto:])
-        self.assertRegex(close_handler[veto:], r"return;\\s*}$")
+        self.assertRegex(close_handler[veto:], r"return;\s*}$")
         self.assertNotIn("event.Skip();", close_handler[veto:])
 
     def test_close_resume_uses_delayed_app_timer_not_closing_frame_events(self) -> None:
