@@ -100,3 +100,22 @@ jobs:
             build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
             build/embedded-python/generated/kua.pyi
           if-no-files-found: error
+
+      - name: Inspect PropertyFloatResult generated registration on macOS
+        if: always() && matrix.os == 'macos-15' && matrix.python-version == '3.13'
+        shell: bash
+        run: |
+          echo "Generated SDK header hash:"
+          shasum -a 256 build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
+          grep -n -A12 -B5 "pyClassPropertyFloatResult" build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
+          grep -n -A12 -B3 "class PropertyFloatResult" build/embedded-python/generated/kua.pyi
+
+      - name: Publish macOS KUA Python SDK bindings for constructor diagnosis
+        if: always() && matrix.os == 'macos-15' && matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-python-sdk-generated-api-macos-3.13
+          path: |
+            build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
+            build/embedded-python/generated/kua.pyi
+          if-no-files-found: error
