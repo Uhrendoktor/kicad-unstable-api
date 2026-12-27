@@ -1,63 +1,24 @@
 # Agent instructions
 
-This file is for coding agents and maintainers, not plugin authors. Public
-plugin/API documentation is authored in Doxygen comments beside the actual
-declarations, implementations and compiled examples. Do not create copied
-Markdown API manuals or README example walkthroughs.
+Read this file before changing code, tests, workflows, or maintainer records. For the project overview and build workflows, see [README.md](README.md).
 
-Maintainer-only Markdown records are intentionally retained under `docs/`:
-acceptance ledgers, dated validation history, ADRs, source audits, implementation
-plans and native integration proposals. These are not plugin-author manuals and
-must not be added to Doxygen INPUT. Small Markdown source-reference stubs may
-remain to keep durable issue links resolvable; they must point to the owning
-source comments and must not duplicate API contracts.
+## Scope and invariants
 
-## Project boundary
+KUA is an experimental in-process native extension runtime for KiCad. It forwards the Eeschema and PCB Editor KIFACE modules and exposes a versioned C capability ABI to native extensions loaded inside KiCad.
 
-KUA is an experimental in-process native extension runtime for KiCad. A proxy
-preserves and forwards the Eeschema and PCB Editor KIFACE modules and exposes a
-fixed-layout, versioned C capability ABI to native extensions loaded inside the
-KiCad process.
+- [`extension_api.h`](include/kicad_unstable_api/extension_api.h) is the authoritative ABI v1 contract: layouts, field order, callbacks, function pointers and operation semantics. [`plugin_metadata.h`](include/kicad_unstable_api/plugin_metadata.h) defines module metadata exports.
+- KiCad C++ implementation types and object pointers are not an extension ABI. Keep volatile KiCad integration inside the exact-build KUA host adapter. The C++ SDK is a thin facade over the C ABI; the only documented native pointer exception is the borrowed wxWidgets parent described by [ADR 0001](docs/adr/0001-c11-capability-abi-native-cpp-sdk.md).
+- Build against the exact KiCad source/build and wxWidgets binary configuration used by the target installation. Test only in disposable KiCad install/build trees; the installer must remain reversible.
 
-The C header `include/kicad_unstable_api/extension_api.h` is the authoritative
-ABI v1 contract: exact struct layout, field order, callback types, function
-pointer signatures and per-operation comments. `plugin_metadata.h` defines
-the exported module macros. The small C++ convenience headers are layered
-over the C ABI; they do not expose KiCad C++ implementation classes or own
-native objects. Python IPC add-ons may deploy a native extension but do not
-become an in-process callback transport.
+## Documentation rules
 
-KIFACE, KiCad C++ layouts and wxWidgets internals are not stable ABIs. Build
-against the exact KiCad source/build and wxWidgets binary configuration used by
-the target installation. Test only in disposable KiCad install/build trees.
-The installer replaces KIFACE modules and must remain reversible.
+- Author public API contracts beside their declarations and implementations with Doxygen comments. Keep runnable examples in the compiled `.c`/`.cpp` files. Do not create copied Markdown API manuals or README walkthroughs.
+- Do not add Markdown to Doxygen INPUT. The website and field summaries must be reproducible from source comments and buildable examples. Generated bindings, stubs and site outputs are build artifacts; do not edit or commit them by hand.
+- `docs/` is maintainer documentation, not the plugin-author site. Preserve ADRs, acceptance ledgers, dated validation evidence, source audits and integration proposals. Use [docs/README.md](docs/README.md) for navigation. The small `docs/api/*.md` pages are legacy source-reference stubs retained for issue/provenance links; do not turn them into duplicate API manuals.
 
-## Documentation policy
+## Validation and evidence
 
-- Put documentation directly beside the declaration or implementation it
-  describes. Use Doxygen `@brief`, `@details`, `@param`, `@return`,
-  `@see`, `@example`, `@ingroup` and `@page` comments.
-- Put each example walkthrough in the actual compiled `.c` or `.cpp` file.
-  Keep source comments concise and synchronized with the implementation.
-- Use Doxygen groups for capability families, `@see` for related types, and
-  real class/member declarations for inheritance/member navigation. Do not
-  invent C++ interfaces or relationships that do not exist in the source.
-- The API validator parses the public C header and checks the 192 capability
-  operations, parameter names/order, return documentation, example paths and
-  the C ABI type/enum/callback/macro inventory. Do not weaken it to make a site
-  build pass.
-- The Doxygen field-summary generator reads the same source comments through
-  the validator's AST parser. Its `build/plugin-api-fields.dox` output is
-  generated during CI and must never be edited or committed by hand.
-- Do not add `*.md` files to Doxygen INPUT. The public website must be
-  reproducible solely from source comments and buildable examples.
-- Keep maintainer acceptance/provenance records and issue-linked source audits
-  under `docs/`; these are separate from the plugin-author site. Do not delete
-  them as part of source-only API documentation migration.
-
-## Build and validation
-
-Portable development checks:
+Run the portable checks relevant to the change:
 
 ```sh
 cmake -S . -B build
@@ -68,80 +29,17 @@ python tools/validate_public_api_docs.py
 PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
 ```
 
-Generate the styled site from the repository root:
+Portable ABI/adapter tests do not prove a production proxy build or load inside KiCad. Use the matching KiCad source, compiler and wxWidgets build for exact-source/live-editor validation. A declaration, source audit, mock or portable test alone does not accept a native capability. Keep rendered GAL behavior, authoritative visible/topmost picking, interactive move/commit and platform signing/deployment separate from their upstream or production acceptance gates.
 
-```sh
-sudo apt-get install doxygen graphviz
-python -m pip install -r docs/requirements.txt
-git clone https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome
-git -C build/doxygen-awesome checkout 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
-python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
-doxygen docs/Doxyfile
-```
+## Coordination and current records
 
-Open `build/docs/html/index.html`. The `Plugin developer documentation`
-GitHub Actions workflow runs the validators, generates member summaries,
-builds the site and uploads the HTML artifact. It does not publish to GitHub
-Pages.
+Before editing shared code or documentation, inspect current Issues and open PRs, preserve concurrent work, and update from the latest branch head with SHA-guarded operations.
 
-Portable ABI/adapter CI does not prove a full production proxy build and load
-inside every platform's KiCad installation. Exact-source live-editor checks
-must use the matching KiCad build and a disposable installation. Do not report
-a capability as accepted merely because its declaration, example or portable
-test exists. Pixel-level GAL rendering, complete native input pass-through,
-authoritative visible/topmost item picking and platform signing/deployment
-are separate acceptance boundaries.
+- [Issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3) is the root acceptance ledger.
+- [Issue #31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) tracks Blocks-facing native API gaps.
+- [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117) tracks the C ABI and C++ SDK.
+- Read the live issue bodies before reporting status. Do not copy checklist counts or transient PR ownership into this file.
 
-## Active ownership and coordination
+Use the maintained records for detail: [capability catalogue](docs/api-capability-catalog.md) for operation status, [integration gates](docs/native-integration-gates.md) for outstanding acceptance boundaries, [validation history](docs/native-validation-history.md) for dated evidence, and [native integration audits](docs/native-integration-boundaries.md) / [UI and platform audits](docs/native-ui-platform-audits.md) for source-backed proposals.
 
-Check GitHub Issues and open PRs before changing shared code or documentation.
-Preserve concurrent work by fetching the latest branch head and using
-expected-SHA guarded updates. A maintainer/root-task instruction may explicitly
-authorize taking over, synchronizing or repairing any branch; when authorized,
-preserve all functional changes, resolve dependencies, and validate the new
-head rather than treating historical ownership labels as a block.
-
-- [#3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3) is the
-  root acceptance ledger.
-- [#31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) tracks
-  consumer selection/document notifications.
-- [#117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117)
-  tracks C++ SDK and callback semantic depth.
-- [#148](https://github.com/Uhrendoktor/kicad-unstable-api/issues/148)
-  is the supervisor coordination ledger.
-
-Important coupled workstreams (coordination metadata, not permission barriers):
-- PR [#195](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195)
-  changes the shared native-loader/live-runner workflow.
-- PR [#223](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223)
-  adds the C++ RAII selection-subscription implementation and live tests.
-- Project net-class, document-field and cross-probe work is sequenced in
-  PRs [#201](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201),
-  [#138](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138), and
-  [#145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145). PR #139
-  is a superseded duplicate.
-
-The selection observer close-veto lifecycle remains an integration gap. KUA
-revokes selection observers at close-begin before KiCad makes its close/veto
-decision. The public C window-event API exposes SHOWN/HIDDEN/DESTROYING but no
-close-cancelled event, so an extension cannot reliably know when to re-subscribe
-after a veto. A C++ plugin can technically investigate wxWidgets event binding
-through a borrowed `wxWindow*`, but this is not a documented or validated
-close-outcome mechanism until exact wxWidgets 3.4.0 ordering and borrowed-window
-lifetime safety are proven. During KIFACE shutdown, host revocation happens
-before extension shutdown; a stale RAII token returning -1 is distinct from a
-failed live-token unsubscribe. Do not invent a KUA-owned close state machine.
-
-Acceptance status is live in Issues [#3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3),
-[#31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) and
-[#117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). Do not
-copy static checklist counts into this instruction file; read the current
-issue bodies before reporting status.
-
-## Optional mixed C++/Python runtime validation
-
-Use the [mixed runtime build and tests](README.md#build-and-test-the-optional-mixed-cpython-runtime)
-to verify the generated SDK in both interpreters and build an external plugin.
-Maintain the SDK declarations in `include/kicad_unstable_api/python_sdk.hpp`.
-The generated bindings and `kua.pyi` are build outputs. Live editor validation
-requires a separate exact-source run.
+Selection-observer lifecycle is a known boundary: close-begin revocation precedes KiCad's close/veto decision, and the current C window-event API has no close-cancelled event. Do not invent a KUA close state machine or claim reliable re-subscription after veto without exact wxWidgets ordering and borrowed-window lifetime proof. KIFACE shutdown revokes the host before extension shutdown; distinguish a stale token from a failed live-token unsubscribe.
