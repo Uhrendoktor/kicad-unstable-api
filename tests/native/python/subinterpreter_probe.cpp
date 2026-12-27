@@ -602,9 +602,8 @@ void verify_example_plugins()
     auto reentrant_state = std::make_shared<ReentrantCallbackState>();
     reentrant_state->on_destroy = [&] {
         reentrant_destructions.fetch_add(1, std::memory_order_relaxed);
-        const bool nested_accepted = editor_context.post_to_gui([&] {
-            nested_callback_invoked.fetch_add(1, std::memory_order_relaxed);
-        });
+        const bool nested_accepted =
+            editor_context.post_to_gui([&] { nested_callback_invoked.fetch_add(1, std::memory_order_relaxed); });
         nested_post_accepted.store(nested_accepted ? 1 : 0, std::memory_order_release);
     };
     std::function<void()> rejected_callback = [reentrant_state] {};
