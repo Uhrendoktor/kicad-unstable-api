@@ -218,7 +218,11 @@ void SelectionObserverState::on_close(wxCloseEvent& event)
                             selection_count, callback_count, callbacks_after_unsubscribe, unsubscribed, false, false,
                             close_vetoed);
     }
-    event.Skip();
+    // Do not call Skip() after Veto(): continuing propagation reaches the
+    // default wxFrame close handler, which destroys the frame anyway.
+    // Returning preserves the same observer token for the host's delayed
+    // post-veto resume timer.
+    return;
 }
 
 /**

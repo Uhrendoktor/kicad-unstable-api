@@ -44,7 +44,7 @@ def valid_process_log(editor_kind: int) -> str:
 
 
 class CppSelectionLifecycleValidationTests(unittest.TestCase):
-    def test_live_close_veto_probe_uses_vetoable_first_close_and_forced_retry(self) -> None:
+    def test_live_close_veto_probe_uses_vetoable_first_close_and_stops_event_propagation(self) -> None:
         source = (ROOT / "tests" / "native" / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
         self.assertIn(
             "window->Close(is_editor_frame && require_selection_close_veto ? false : true);",
@@ -53,6 +53,17 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         self.assertIn("(void)remaining->Close(true);", source)
         self.assertIn("selection-close-veto-armed", source)
         self.assertIn("graceful-window-close-retried", source)
+
+        extension = (ROOT / "examples" / "cpp" / "selection_subscription_extension.cpp").read_text(
+            encoding="utf-8"
+        )
+        start = extension.index("void SelectionObserverState::on_close")
+        end = extension.index("\\n/**\\n * @brief Receive a coalesced native selection snapshot", start)
+        close_handler = extension[start:end]
+        veto = close_handler.index("event.Veto();")
+        self.assertIn("StartOnce(500)", close_handler[veto:])
+        self.assertRegex(close_handler[veto:], r"return;\\s*}$")
+        self.assertNotIn("event.Skip();", close_handler[veto:])
 
     def test_close_resume_uses_delayed_app_timer_not_closing_frame_events(self) -> None:
         source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
