@@ -155,6 +155,7 @@ void inspect_builtin_fields(const editor_client& client, KUA_EditorApi& api, con
     assert(absent && !absent->found && absent->value.empty() && field_calls == 1);
 
     field_mode = 1;
+    expected_field_kind = KUA_UI_DOCUMENT_FIELD_VALUE;
     field_text.clear();
     auto empty = client.builtin_field(item, builtin_field_kind::value);
     assert(empty && empty->found && empty->value.empty() && field_calls == 3);
@@ -166,14 +167,17 @@ void inspect_builtin_fields(const editor_client& client, KUA_EditorApi& api, con
     assert(value && value->found && value->value == field_text && field_calls == 5);
 
     field_mode = 3;
+    expected_field_kind = KUA_UI_DOCUMENT_FIELD_DATASHEET;
     field_text = "x";
     assert(!client.builtin_field(item, builtin_field_kind::datasheet) && field_calls == 7);
 
     field_mode = 4;
+    expected_field_kind = KUA_UI_DOCUMENT_FIELD_DESCRIPTION;
     field_text = "unterminated";
     assert(!client.builtin_field(item, builtin_field_kind::description) && field_calls == 9);
 
     field_mode = 5;
+    expected_field_kind = KUA_UI_DOCUMENT_FIELD_REFERENCE;
     assert(!client.builtin_field(item, builtin_field_kind::reference) && field_calls == 10);
     field_mode = 6;
     assert(!client.builtin_field(item, builtin_field_kind::reference) && field_calls == 11);
