@@ -111,8 +111,8 @@ def validate_plugin_project(project: Path, entry: str, extras: list[str]) -> dic
             f"this host supports {KUA_PYTHON_API_VERSION}"
         )
     python_entry = kua.get("python-entry")
-    if not isinstance(python_entry, str) or not python_entry.isidentifier():
-        raise ValueError("[tool.kua].python-entry must be a simple Python module identifier")
+    if not isinstance(python_entry, str) or not python_entry.isascii() or not python_entry.isidentifier():
+        raise ValueError("[tool.kua].python-entry must be an ASCII module identifier")
     if entry != python_entry:
         raise ValueError(
             f"[tool.kua].python-entry is {python_entry!r}, but the native extension entry is {entry!r}"
@@ -175,12 +175,12 @@ def validate_plugin_manifest(
         raise ValueError("KUA plugin manifest extension-id is invalid")
     if not isinstance(native_module, str) or not native_module.isidentifier():
         raise ValueError("The CMake native module target must be a Python identifier")
-    if not isinstance(manifest_python_entry, str) or not manifest_python_entry.isidentifier():
+    if not isinstance(manifest_python_entry, str) or not manifest_python_entry.isascii() or not manifest_python_entry.isidentifier():
         raise ValueError(
             "KUA plugin manifest python-entry must be a simple Python module identifier"
         )
-    if not isinstance(python_entry, str) or not python_entry.isidentifier():
-        raise ValueError("The CMake Python ENTRY must be a simple module identifier")
+    if not isinstance(python_entry, str) or not python_entry.isascii() or not python_entry.isidentifier():
+        raise ValueError("The CMake Python ENTRY must be an ASCII module identifier")
     if manifest_python_entry != python_entry:
         raise ValueError(
             f"KUA plugin manifest python-entry {manifest_python_entry!r} does not match "
