@@ -5,7 +5,7 @@
 
 #include <kicad_unstable_api/editor_client.hpp>
 #include <kicad_unstable_api/gui_callback_adapter.hpp>
-#include <kicad_unstable_api/kua.hpp>
+#include <kicad_unstable_api/selection_subscription.hpp>
 #include <deque>
 #include <map>
 
@@ -415,23 +415,6 @@ kua::python_sdk::SelectionSubscription::SelectionSubscription(
     : m_lifetime(lifetime), m_subscription(subscription)
 {}
 
-kua::python_sdk::SelectionSubscription::SelectionSubscription(SelectionSubscription&& other) noexcept
-    : m_lifetime(std::move(other.m_lifetime)), m_subscription(other.m_subscription)
-{
-    other.m_subscription = 0;
-}
-
-kua::python_sdk::SelectionSubscription&
-kua::python_sdk::SelectionSubscription::operator=(SelectionSubscription&& other) noexcept
-{
-    if (this == &other || !reset())
-        return *this;
-    m_lifetime = std::move(other.m_lifetime);
-    m_subscription = other.m_subscription;
-    other.m_subscription = 0;
-    return *this;
-}
-
 kua::python_sdk::SelectionSubscription::~SelectionSubscription() noexcept { (void)reset(); }
 
 bool kua::python_sdk::SelectionSubscription::reset() noexcept
@@ -459,7 +442,7 @@ bool kua::python_sdk::SelectionSubscription::active() const noexcept
     return session && session->has_selection_callback(m_subscription);
 }
 
-kua::python_sdk::SelectionSubscription
+std::unique_ptr<kua::python_sdk::SelectionSubscription>
 kua::python_sdk::EditorContext::subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback) const
 {
     (void)host();
@@ -468,8 +451,13 @@ kua::python_sdk::EditorContext::subscribe_selection(std::function<void(std::vect
     const auto session = m_lifetime.lock();
     if (!session)
         throw std::runtime_error("KUA editor context is no longer active");
-    const auto token = session->add_selection_callback(std::move(callback));
-    return SelectionSubscription(session, token);
+
+    // Allocate the Python-visible handle before registration. If allocation
+    // or callback insertion throws, no native or interpreter-owned listener
+    // can be stranded without a unique owner.
+    auto handle = std::unique_ptr<SelectionSubscription>(new SelectionSubscription(session, 0));
+    handle->m_subscription = session->add_selection_callback(std::move(callback));
+    return handle;
 }
 
 bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback) const

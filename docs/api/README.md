@@ -11,6 +11,7 @@ This legacy path is retained for issue and provenance links. It is not a separat
 - [Embedded Python SDK](../../include/kicad_unstable_api/python_sdk.hpp) — editor-scoped `subscribe_selection()` with move-only listener handles and copied selection snapshots.
 - [C++ Properties client](../../include/kicad_unstable_api/properties_client.hpp)
 - [C++ canvas input client](../../include/kicad_unstable_api/canvas_input_client.hpp) — move-only GUI-thread subscription with copied event snapshots and lifetime-safe teardown.
+- [C++ selection subscription](../../include/kicad_unstable_api/selection_subscription.hpp) — wxWidgets-independent move-only RAII owner for editor selection observers.
 - [C++ callback adapter](../../include/kicad_unstable_api/gui_callback_adapter.hpp)
 
 The generated developer reference is built from these source comments with `doxygen docs/Doxyfile`.

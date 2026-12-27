@@ -131,12 +131,7 @@ struct SelectionItemResult final
 class SelectionSubscription final
 {
   public:
-    SelectionSubscription(SelectionSubscription&& other) noexcept;
-    SelectionSubscription& operator=(SelectionSubscription&& other) noexcept;
     ~SelectionSubscription() noexcept;
-
-    SelectionSubscription(const SelectionSubscription&) = delete;
-    SelectionSubscription& operator=(const SelectionSubscription&) = delete;
 
     /** @brief Remove this callback; return true when it is inactive afterward. */
     bool reset() noexcept;
@@ -147,6 +142,8 @@ class SelectionSubscription final
   private:
     SelectionSubscription(const std::weak_ptr<embedded_python::editor_session>& lifetime,
                           std::uint64_t subscription) noexcept;
+    SelectionSubscription(const SelectionSubscription&) = delete;
+    SelectionSubscription& operator=(const SelectionSubscription&) = delete;
     friend class EditorContext;
 
     std::weak_ptr<embedded_python::editor_session> m_lifetime;
@@ -301,7 +298,8 @@ class EditorContext final
      * @throws RuntimeError If the editor context is stale, registration is
      * attempted off the GUI thread, or native selection observation is unavailable.
      */
-    SelectionSubscription subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback) const;
+    std::unique_ptr<SelectionSubscription> subscribe_selection(
+        std::function<void(std::vector<SelectionItem>)> callback) const;
 
     /**
      * @brief Defer a no-argument Python callable to this editor's GUI thread.
