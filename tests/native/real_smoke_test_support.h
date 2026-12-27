@@ -140,6 +140,10 @@ struct DocumentViewResult
     bool view_navigation_invalids_ok{};
     bool view_layer_ops_ok{};
     bool view_layer_invalids_ok{};
+    bool selection_probe_identity_ready{};
+    std::string selection_probe_document_uuid;
+    std::string selection_probe_sheet_path;
+    std::string selection_probe_item_uuid;
     char selection_details[1024]{};
     char document_summary_details[1536]{};
 };

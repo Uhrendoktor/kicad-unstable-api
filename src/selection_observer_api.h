@@ -14,6 +14,11 @@ using NativeSelectionEventDispatch = void (*)(uint64_t editor_frame, uint32_t ev
 bool ensure_native_selection_observer(EDA_DRAW_FRAME* frame, uint64_t editor_frame_handle,
                                       NativeSelectionEventDispatch dispatch);
 
+// Pause sampling while a primary editor close event is being dispatched. The
+// timer remains registered so an accepted close can revoke it on destruction,
+// while a veto can resume the same observer tokens from a fresh snapshot.
+bool pause_native_selection_observer(uint64_t editor_frame_handle);
+
 // Stop and remove the timer when the last observer is removed or its editor frame is destroyed.
 void release_native_selection_observer(uint64_t editor_frame_handle);
 
