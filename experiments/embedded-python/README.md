@@ -140,6 +140,24 @@ zero. Text is copied into owned Python strings using a bounded 512-byte buffer,
 so unusually long UTF-8 titles/labels may be truncated. Menu mutation, popup
 loops, and command callback binding are not exposed in this slice.
 
+`kua.host.sizers()` creates and composes native box and flexible-grid
+sizers. Use `create_box(SizerOrientation.vertical)` or
+`create_flex_grid(rows, cols, vgap, hgap)`; add KUA child windows and nested
+sizers with `add_window` and `add_sizer`, then attach the root with
+`set_root_sizer(window, sizer)`. A layout call is available as
+`kua.host.window().layout(window)`.
+
+Sizer handles are opaque and non-owning. Once a root is attached, the native
+window owns the tree. Replacing a root destroys the old native tree and
+invalidates its handles. The host rejects cycles, multiple-parent attachment,
+cross-editor handles, windows outside the owner's descendant tree, negative
+proportions/borders, stale tokens, and calls off the GUI thread. Layout keeps
+its native result: `1` applied, `0` valid but no change, `-1` error.
+
+The `flags` argument is passed unchanged to the wxWidgets build used by KiCad;
+use `0` for no flags or `0x2000` for `wxEXPAND`. Border values are pixels.
+The Python SDK does not expose wxSizer pointers or own/destroy the native tree.
+
 Return semantics are intentionally preserved:
 
 - `document_is_modified()` returns exactly `1` (modified), `0` (clean), or
@@ -163,14 +181,14 @@ host's GUI dispatch capability. The prototype does not yet bridge arbitrary
 Python callables to native event subscriptions or provide a general async
 callback scheduler.
 
-The native `kua::window_client` and `kua::menu_client` contracts are also
+The native `kua::window_client`, `kua::sizer_client` and `kua::menu_client` contracts are also
 exercised independently of Python by the portable `cpp_sdk_window_client`
 and `cpp_sdk_menu_client` CTest cases. They cover direct-child snapshots
 (including empty lists, count growth/retry, malformed tokens and invalid
 parents), menu-bar/menu handles and counts, valid empty snapshots, bounded
 UTF-8 title/label copies and truncation, enabled/checked false versus error,
 empty handles and unavailable ABI capabilities. The embedded-Python workflow
-builds and runs both native tests once per operating system (Ubuntu, macOS
+builds and runs the native window/sizer and menu contract tests once per operating system (Ubuntu, macOS
 and Windows) on the CPython 3.13 matrix cells, alongside the full six-cell
 runtime matrix.
 
@@ -185,10 +203,11 @@ runtime matrix.
   still process-shared.
 - The current SDK slice covers editor context, opaque window tokens, core
   logging, copied document path/modified-state queries, copied selection
-  identity snapshots, and initial native window create/show/destroy/text
-  operations. Window hierarchy enumeration, sizers/notebooks, menus, AUI,
-  Properties, graphics, selection event subscriptions, native-to-Python event
-  callbacks, and editor reset/teardown notifications remain follow-up work.
+  identity snapshots, native window create/show/destroy/text/child-snapshot
+  operations, and initial sizer/layout composition. Sizer flags still use raw
+  wxWidgets-compatible integers; notebooks, menu mutation, AUI mutation,
+  Properties, graphics, selection subscriptions, event callbacks, and editor
+  reset/teardown notifications remain follow-up work.
 - The fixture uses mocked KUA host tables. Live KiCad integration and native
   GUI object ownership remain outside this standalone build.
 

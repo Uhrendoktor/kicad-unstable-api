@@ -600,6 +600,57 @@ def sdk_window_children():
     )
 
 
+def sdk_sizer_operations():
+    windows = kua.host.window()
+    sizers = kua.host.sizers()
+    panel = windows.create(
+        kua.current_editor.window(),
+        kua.WindowKind.panel,
+        -1,
+        "Sizer panel",
+        0,
+    )
+    if not panel.has_window:
+        raise AssertionError("KUA native panel creation failed for sizer fixture")
+
+    label = windows.create(
+        panel.window,
+        kua.WindowKind.static_text,
+        -1,
+        "Sizer-managed label",
+        0,
+    )
+    if not label.has_window:
+        raise AssertionError("KUA native child creation failed for sizer fixture")
+
+    box = sizers.create_box(kua.SizerOrientation.vertical)
+    grid = sizers.create_flex_grid(0, 1, 12, 4)
+    if not sizers.available() or not box.is_nonzero() or not grid.is_nonzero():
+        raise AssertionError("native KUA sizer creation did not return opaque handles")
+
+    copied_grid = kua.SizerHandle(grid)
+    if copied_grid.value() != grid.value():
+        raise AssertionError("copying a SizerHandle must preserve its opaque token")
+
+    flags = 0x2000  # wxEXPAND from the wxWidgets runtime bundled with KiCad.
+    added_window = int(sizers.add_window(grid, label.window, 1, flags, 5))
+    added_sizer = int(sizers.add_sizer(grid, box, 0, flags, 0))
+    attached = int(sizers.set_root_sizer(panel.window, grid))
+    layout = int(windows.layout(panel.window))
+    return (
+        sizers.available(),
+        panel.has_window,
+        label.has_window,
+        box.value(),
+        grid.value(),
+        copied_grid.value() == grid.value(),
+        added_window,
+        added_sizer,
+        attached,
+        layout,
+    )
+
+
 def sdk_window_operations():
     client = kua.host.window()
     empty_handle = kua.WindowHandle()

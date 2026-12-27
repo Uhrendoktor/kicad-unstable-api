@@ -85,7 +85,9 @@ def generate(header: Path) -> tuple[str, str]:
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
         "selection_count", "selection_item_at", "WindowKind", "WindowOperationResult", "WindowCreateResult",
-        "WindowClient", "WindowChildrenResult", "create", "show", "destroy", "set_text", "children", "window",
+        "WindowClient", "WindowChildrenResult", "create", "show", "destroy", "set_text", "children", "layout", "window",
+        "SizerOrientation", "SizerOperationResult", "SizerHandle", "SizerClient", "sizers",
+        "create_box", "create_flex_grid", "add_window", "add_sizer", "set_root_sizer",
         "AuiManagerHandle", "AuiManagerResult", "AuiCountResult", "AuiWindowResult", "AuiClient",
         "manager_for", "pane_count", "pane_window", "aui",
         "MenuBarHandle", "MenuHandle", "MenuBarResult", "MenuResult", "MenuCountResult",
@@ -98,7 +100,9 @@ def generate(header: Path) -> tuple[str, str]:
         "class SelectionItem", "class SelectionItemResult", "class CoreClient",
         "class EditorClient", "class Host", "def document_is_modified",
         "def document_path", "def selection_count", "def selection_item_at", "class WindowKind", "class WindowOperationResult",
-        "class WindowCreateResult", "class WindowChildrenResult", "class WindowClient", "def window", "def create", "def show",
+        "class WindowCreateResult", "class WindowChildrenResult", "class WindowClient", "def window", "def layout", "def create", "def show",
+        "class SizerOrientation", "class SizerOperationResult", "class SizerHandle", "class SizerClient", "def sizers",
+        "def create_box", "def create_flex_grid", "def add_window", "def add_sizer", "def set_root_sizer",
         "def destroy", "def set_text", "def children", "class AuiManagerHandle", "class AuiManagerResult",
         "class AuiCountResult", "class AuiWindowResult", "class AuiClient", "def manager_for",
         "def pane_count", "def pane_window", "def aui",
@@ -113,6 +117,7 @@ def generate(header: Path) -> tuple[str, str]:
         "modified state", "UTF-8", "GUI-thread-only", "copied direct-child snapshot", "copied identity",
         "AUI manager", "valid zero pane count", "current zero-based pane index",
         "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
+        "native sizer trees", "flexible-grid sizer", "root layout",
     ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub

@@ -55,6 +55,18 @@ std::uint32_t g_window_set_text_calls{};
 std::uint64_t g_window_children_parent{};
 std::uint32_t g_window_children_calls{};
 
+std::uint32_t g_window_layout_calls{};
+std::uint64_t g_window_layout_last{};
+
+using sizer_create_record =
+    std::tuple<std::uint32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
+using sizer_add_record = std::tuple<std::uint64_t, std::uint64_t, std::int32_t, std::int32_t, std::int32_t>;
+using sizer_root_record = std::pair<std::uint64_t, std::uint64_t>;
+std::vector<sizer_create_record> g_sizer_create_history;
+std::vector<sizer_add_record> g_sizer_add_history;
+std::vector<sizer_root_record> g_sizer_root_history;
+std::uint64_t g_sizer_next_token{UINT64_C(0x5000)};
+
 std::uint64_t g_aui_last_window{};
 std::uint64_t g_aui_last_manager{};
 std::uint32_t g_aui_last_index{};
@@ -74,15 +86,28 @@ void fake_core_log(std::int32_t level, const char* message)
 std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
                                  std::int32_t style)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !text || (parent != 101 && parent != 202))
+    if (std::this_thread::get_id() != g_gui_thread || !text)
         return 0;
+
+    std::uint64_t token = 0;
+    if (parent == 101)
+        token = 1101;
+    else if (parent == 202)
+        token = 1202;
+    else if (parent == 1101)
+        token = 2101;
+    else if (parent == 1202)
+        token = 2202;
+    else
+        return 0;
+
     ++g_window_create_calls;
     g_window_parent = parent;
     g_window_kind = kind;
     g_window_id = id;
     g_window_style = style;
     g_window_create_text = text;
-    g_window_token = parent + 1000;
+    g_window_token = token;
     g_window_destroyed = false;
     return g_window_token;
 }
@@ -110,6 +135,45 @@ std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
     if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed || !text)
         return -1;
     g_window_set_text = text;
+    return 1;
+}
+
+std::int32_t fake_window_layout(std::uint64_t window)
+{
+    ++g_window_layout_calls;
+    g_window_layout_last = window;
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+    if (window == 1101)
+        return 1;
+    if (window == 1202)
+        return 0;
+    return -1;
+}
+
+std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows,
+                                std::int32_t cols, std::int32_t vgap, std::int32_t hgap)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+    g_sizer_create_history.emplace_back(kind, orientation, rows, cols, vgap, hgap);
+    return ++g_sizer_next_token;
+}
+
+std::int32_t fake_sizer_add(std::uint64_t sizer, std::uint64_t child, std::int32_t proportion,
+                            std::int32_t flags, std::int32_t border)
+{
+    if (std::this_thread::get_id() != g_gui_thread || sizer == 0 || child == 0 || proportion < 0 || border < 0)
+        return -1;
+    g_sizer_add_history.emplace_back(sizer, child, proportion, flags, border);
+    return 1;
+}
+
+std::int32_t fake_window_set_sizer(std::uint64_t window, std::uint64_t sizer)
+{
+    if (std::this_thread::get_id() != g_gui_thread || window == 0 || sizer == 0)
+        return -1;
+    g_sizer_root_history.emplace_back(window, sizer);
     return 1;
 }
 
@@ -437,6 +501,10 @@ void verify_example_plugins()
     windows_api.ui_window_destroy = &fake_window_destroy;
     windows_api.ui_window_set_text = &fake_window_set_text;
     windows_api.ui_window_get_children = &fake_window_get_children;
+    windows_api.ui_window_layout = &fake_window_layout;
+    windows_api.ui_sizer_create = &fake_sizer_create;
+    windows_api.ui_sizer_add = &fake_sizer_add;
+    windows_api.ui_window_set_sizer = &fake_window_set_sizer;
 
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
@@ -602,6 +670,49 @@ void verify_example_plugins()
                 g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
                 g_window_set_text == "Updated Python child",
             "schematic-sheet-paths Python window client did not forward its native construction/text values");
+
+    using sdk_sizer_result =
+        std::tuple<bool, bool, bool, std::uint64_t, std::uint64_t, bool, std::int32_t, std::int32_t,
+                   std::int32_t, std::int32_t>;
+    const auto action_sizers = runtime.call<sdk_sizer_result>(kActionPluginId, "sdk_sizer_operations");
+    require(action_sizers ==
+                sdk_sizer_result{true, true, true, UINT64_C(0x5001), UINT64_C(0x5002), true, 1, 1, 1, 1},
+            "action-inventory Python sizer client did not preserve handles, ownership calls or layout status");
+    require(g_window_parent == 1101 && g_window_kind == KUA_UI_WINDOW_STATIC_TEXT &&
+                g_window_create_text == "Sizer-managed label" && g_window_layout_last == 1101,
+            "action-inventory sizer fixture did not create its child under the panel or lay out the panel");
+
+    const auto sheet_sizers = runtime.call<sdk_sizer_result>(kSheetPluginId, "sdk_sizer_operations");
+    require(sheet_sizers ==
+                sdk_sizer_result{true, true, true, UINT64_C(0x5003), UINT64_C(0x5004), true, 1, 1, 1, 0},
+            "schematic-sheet-paths Python sizer client did not preserve handles, ownership calls or no-change layout");
+    require(g_window_parent == 1202 && g_window_kind == KUA_UI_WINDOW_STATIC_TEXT &&
+                g_window_create_text == "Sizer-managed label" && g_window_layout_last == 1202,
+            "schematic-sheet-paths sizer fixture did not create its child under the panel or lay out the panel");
+
+    require(g_sizer_create_history.size() == 4 &&
+                g_sizer_create_history[0] ==
+                    sizer_create_record{KUA_UI_SIZER_BOX, 0x0008, 0, 0, 0, 0} &&
+                g_sizer_create_history[1] ==
+                    sizer_create_record{KUA_UI_SIZER_FLEX_GRID, 0, 0, 1, 12, 4} &&
+                g_sizer_create_history[2] ==
+                    sizer_create_record{KUA_UI_SIZER_BOX, 0x0008, 0, 0, 0, 0} &&
+                g_sizer_create_history[3] ==
+                    sizer_create_record{KUA_UI_SIZER_FLEX_GRID, 0, 0, 1, 12, 4},
+            "Python sizer client did not forward exact box/grid creation values");
+    require(g_sizer_add_history.size() == 4 &&
+                g_sizer_add_history[0] ==
+                    sizer_add_record{UINT64_C(0x5002), 2101, 1, 0x2000, 5} &&
+                g_sizer_add_history[1] ==
+                    sizer_add_record{UINT64_C(0x5002), UINT64_C(0x5001), 0, 0x2000, 0} &&
+                g_sizer_add_history[2] ==
+                    sizer_add_record{UINT64_C(0x5004), 2202, 1, 0x2000, 5} &&
+                g_sizer_add_history[3] ==
+                    sizer_add_record{UINT64_C(0x5004), UINT64_C(0x5003), 0, 0x2000, 0},
+            "Python sizer client did not forward window/sizer children, flags, proportions or borders");
+    require(g_sizer_root_history ==
+                std::vector<sizer_root_record>{{1101, UINT64_C(0x5002)}, {1202, UINT64_C(0x5004)}},
+            "Python sizer client did not attach each root sizer to the matching panel");
 
     const auto action_versions =
         runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");
