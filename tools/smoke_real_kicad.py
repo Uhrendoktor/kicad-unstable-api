@@ -500,7 +500,7 @@ def main() -> int:
 
         if cpp_selection_extension is not None:
             from tools.validate_cpp_selection_lifecycle import validate_diagnostics as validate_selection_lifecycle
-            validate_selection_lifecycle(temp_root)
+            validate_selection_lifecycle(temp_root, require_close_veto=args.graceful_exit)
             print("PASS: C++ selection-subscription lifecycle validated in Eeschema and PCB Editor.")
 
         succeeded = True

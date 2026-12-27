@@ -35,8 +35,15 @@ def parse_lifecycle_events(process_log: str) -> list[dict[str, str]]:
     return events
 
 
-def validate_editor_process_log(editor: str, editor_kind: int, process_log: str) -> None:
-    """Require registration and either reentrant unsubscribe or host-revoked shutdown."""
+def validate_editor_process_log(
+    editor: str,
+    editor_kind: int,
+    process_log: str,
+    *,
+    require_close_veto: bool = False,
+) -> None:
+    """Require ordinary unsubscribe or a real close-veto/resume lifecycle."""
+
     events = parse_lifecycle_events(process_log)
     if not events:
         raise SelectionLifecycleValidationError(
@@ -90,6 +97,56 @@ def validate_editor_process_log(editor: str, editor_kind: int, process_log: str)
         raise SelectionLifecycleValidationError(f"{editor} shutdown token differs from registration.")
     if shutdown.get("frame") != subscribed.get("frame"):
         raise SelectionLifecycleValidationError(f"{editor} shutdown record refers to a different editor frame.")
+
+    if require_close_veto:
+        veto_events = [event for event in events if event["event"] == "close-vetoed"]
+        mutation_events = [event for event in events if event["event"] == "selection-mutated-after-close-veto"]
+        resumed_callbacks = [event for event in events if event["event"] == "callback-after-close-veto"]
+        unsubscribed_records = [event for event in events if event["event"] == "unsubscribed"]
+        if len(veto_events) != 1 or len(mutation_events) != 1 or len(resumed_callbacks) != 1:
+            raise SelectionLifecycleValidationError(
+                f"{editor} expected one veto, post-resume selection mutation and resumed callback; "
+                f"found vetoes={len(veto_events)}, mutations={len(mutation_events)}, callbacks={len(resumed_callbacks)}."
+            )
+        if len(unsubscribed_records) != 1:
+            raise SelectionLifecycleValidationError(f"{editor} expected one post-veto unsubscription.")
+
+        veto, mutation, callback, unsubscribed = (
+            veto_events[0], mutation_events[0], resumed_callbacks[0], unsubscribed_records[0]
+        )
+        expected_order = (
+            positions["subscribed"] < names.index("close-vetoed")
+            < names.index("selection-mutated-after-close-veto")
+            < names.index("callback-after-close-veto")
+            < names.index("unsubscribed") < positions["shutdown"]
+        )
+        if not expected_order:
+            raise SelectionLifecycleValidationError(f"{editor} close-veto lifecycle was out of order: {names}.")
+        for label, item in (("close veto", veto), ("selection mutation", mutation),
+                            ("resumed callback", callback), ("unsubscription", unsubscribed)):
+            if item.get("observer_token") != subscribed.get("observer_token"):
+                raise SelectionLifecycleValidationError(f"{editor} {label} used a different observer token.")
+            if item.get("frame") != subscribed.get("frame"):
+                raise SelectionLifecycleValidationError(f"{editor} {label} used a different editor frame.")
+            if item.get("close_vetoed") != "1":
+                raise SelectionLifecycleValidationError(f"{editor} {label} did not record the successful close veto.")
+        if veto.get("result") != "1":
+            raise SelectionLifecycleValidationError(f"{editor} did not veto the first editor close.")
+        if mutation.get("result") != "1" or mutation.get("selection_count") != "0":
+            raise SelectionLifecycleValidationError(f"{editor} did not mutate selection after close veto.")
+        if callback.get("result") != "1" or callback.get("callbacks") != "1":
+            raise SelectionLifecycleValidationError(f"{editor} did not deliver the resumed selection callback.")
+        if unsubscribed.get("result") != "1" or unsubscribed.get("unsubscribed") != "1":
+            raise SelectionLifecycleValidationError(f"{editor} failed to unsubscribe from the resumed callback.")
+        if shutdown.get("callbacks") != callback.get("callbacks"):
+            raise SelectionLifecycleValidationError(f"{editor} callback count changed after unsubscription.")
+        if shutdown.get("callbacks_after_unsubscribe") != "0" or shutdown.get("host_revoked") == "1":
+            raise SelectionLifecycleValidationError(f"{editor} delivered callbacks after unsubscription or used host revocation.")
+        for marker in ("selection-close-veto-armed", "graceful-window-close-veto-observed",
+                       "graceful-window-close-retried"):
+            if marker not in process_log:
+                raise SelectionLifecycleValidationError(f"{editor} process log lacks live close-veto evidence: {marker}.")
+        return
 
     callbacks = [event for event in events if event["event"] == "callback"]
     unsubscribed_records = [event for event in events if event["event"] == "unsubscribed"]
@@ -145,7 +202,7 @@ def validate_editor_process_log(editor: str, editor_kind: int, process_log: str)
     )
 
 
-def validate_diagnostics(diagnostics_dir: Path) -> None:
+def validate_diagnostics(diagnostics_dir: Path, *, require_close_veto: bool = False) -> None:
     """Validate selection-subscription execution in both primary KiCad editors."""
     diagnostics_dir = diagnostics_dir.resolve()
     for editor, editor_kind in EDITOR_LOGS:
@@ -153,21 +210,28 @@ def validate_diagnostics(diagnostics_dir: Path) -> None:
         if not path.is_file():
             raise SelectionLifecycleValidationError(f"Missing {editor} process log: {path}")
         validate_editor_process_log(
-            editor, editor_kind, path.read_text(encoding="utf-8", errors="replace")
+            editor, editor_kind, path.read_text(encoding="utf-8", errors="replace"),
+            require_close_veto=require_close_veto,
         )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("diagnostics_dir", type=Path, help="Directory containing eeschema/pcbnew process logs.")
+    parser.add_argument("--require-close-veto", action="store_true",
+                        help="Require a live veto/resume/unsubscribe/retry cycle in both editors.")
     args = parser.parse_args(argv)
     try:
-        validate_diagnostics(args.diagnostics_dir)
+        validate_diagnostics(args.diagnostics_dir, require_close_veto=args.require_close_veto)
     except (OSError, SelectionLifecycleValidationError) as error:
         print(f"C++ selection lifecycle validation failed: {error}", file=sys.stderr)
         return 1
 
-    print("PASS: live C++ selection subscription registration, callback, unsubscription and shutdown in both editors.")
+    print(
+        "PASS: live C++ selection subscription registration, callback, unsubscription and shutdown in both editors."
+        if not args.require_close_veto
+        else "PASS: live C++ selection subscription retained its token across a vetoed close, resumed, delivered a callback, unsubscribed and allowed close in both editors."
+    )
     return 0
 
 
