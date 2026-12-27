@@ -18,9 +18,11 @@
  * It has no borrowed editor pointers and can safely call the editor over IPC.
  * For the plugin's own dependencies, pass PLUGIN_PROJECT pyproject.toml and
  * optional PLUGIN_EXTRAS names. A sibling uv.lock is required, and [tool.kua]
- * must declare api-version = 1 and python-entry matching ENTRY. The archive
- * embeds __kua__/plugin.json; the host checks its SDK API version and entry
- * name before invoking initialize(). PYPROJECT and EXTRAS remain available
+ * must declare api-version = 1 and python-entry matching ENTRY. The canonical
+ * kua-plugin.toml must independently declare the same [tool.kicad-unstable-api]
+ * python-entry; CMake validates it while generating the native identity header.
+ * The archive embeds __kua__/plugin.json; the host checks its SDK API version,
+ * manifest-bound entry and CMake entry before invoking initialize(). PYPROJECT and EXTRAS remain available
  * for adding a separate dependency project to the same archive.
  * uv 0.13.15 is pinned. Set UV_OFFLINE=1 for cached wheels. Only universal
  * pure-Python wheels are accepted; native/platform wheels are rejected.
