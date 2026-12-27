@@ -344,10 +344,11 @@ void on_editor_window_created(const KUA_EditorContext* context)
             auto* frame = kua::borrowed_wx_window(g_host, context->editor_window).get();
             if (frame) {
                 stable_state->frame = frame;
-                const bool bound = frame->Bind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, stable_state);
-                if (!bound)
-                    log_lifecycle_event("close-veto-hook-failed", stable_state->editor_kind, stable_state->editor_frame,
-                                        stable_state->observer_token, -1, 0, 0, false, false);
+                // wxEvtHandler::Bind() returns void; the live lifecycle probe
+                // proves the handler is active by requiring the veto event.
+                frame->Bind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, stable_state);
+                log_lifecycle_event("close-veto-hook-bound", stable_state->editor_kind, stable_state->editor_frame,
+                                    stable_state->observer_token, -1, 0, 0, false, true);
             } else {
                 log_lifecycle_event("close-veto-hook-failed", stable_state->editor_kind, stable_state->editor_frame,
                                     stable_state->observer_token, -1, 0, 0, false, false);
