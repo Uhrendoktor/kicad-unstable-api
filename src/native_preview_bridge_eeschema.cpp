@@ -91,6 +91,18 @@ public:
         Layout();
     }
 
+    ~KUA_SCHEMATIC_PREVIEW() override
+    {
+        // The base preview destructor only removes the SCHEMATIC pointer, but
+        // this bridge registers individual SCH_ITEM pointers from its screens.
+        // Detach them before the base releases the owning SCHEMATIC.
+        if( m_preview && m_preview->GetView() )
+        {
+            m_preview->GetView()->Clear();
+            m_preview->GetView()->MarkDirty();
+        }
+    }
+
     void DisplayDesignBlock( DESIGN_BLOCK* aBlock ) override
     {
         if( !aBlock || !m_kiway )
@@ -147,7 +159,7 @@ private:
         wxFileName schematicFile( aSchematicPath );
         schematicFile.MakeAbsolute();
 
-        if( !projectFile.FileExists() || !schematicFile.FileExists() )
+        if( !schematicFile.FileExists() )
             return 0;
 
         SETTINGS_MANAGER& manager = Pgm().GetSettingsManager();
@@ -163,6 +175,8 @@ private:
             currentProject.MakeAbsolute();
 
             if( currentProject.SameAs( projectFile ) )
+                project = &kiwayProject;
+            else if( !projectFile.FileExists() && kiwayProject.IsNullProject() )
                 project = &kiwayProject;
         }
 
