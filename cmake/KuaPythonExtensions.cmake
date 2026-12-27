@@ -60,7 +60,7 @@ function(kua_add_python_extension target)
         target_compile_definitions(${target} PRIVATE KUA_DEFAULT_NATIVE_ENTRY)
     endif()
     # Native loader opens the binary before the Python interpreter imports it.
-    target_link_libraries(${target} PRIVATE pybind11::module)
+    target_link_libraries(${target} PRIVATE pybind11::module Python3::Python)
     target_include_directories(${target} PRIVATE "${helper}/../include" "${helper}/../src/python")
     set(sources)
     set(files)
