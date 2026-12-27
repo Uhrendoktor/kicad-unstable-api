@@ -10,11 +10,10 @@
 #include <class_draw_panel_gal.h>
 #include <design_block.h>
 #include <eeschema_helpers.h>
-#include <frame_type.h>
 #include <lib_id.h>
+#include <project.h>
 #include <sch_field.h>
 #include <sch_item.h>
-#include <project.h>
 #include <sch_io/sch_io_mgr.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
