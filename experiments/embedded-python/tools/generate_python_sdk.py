@@ -92,6 +92,9 @@ def generate(header: Path) -> tuple[str, str]:
         "manager_for", "pane_count", "pane_window", "aui",
         "MenuBarHandle", "MenuHandle", "MenuBarResult", "MenuResult", "MenuCountResult",
         "MenuTextResult", "MenuBoolResult", "MenuClient", "menus", "menu_bar_for",
+        "NotebookCountResult", "NotebookPageResult", "NotebookTextResult", "NotebookClient", "notebooks",
+        "add_page", "insert_page", "remove_page", "delete_page", "page_count", "set_selection",
+        "selection", "page", "page_text", "set_page_text",
         "menu_bar_count", "menu_at", "menu_bar_title", "item_count", "item_label",
         "item_enabled", "item_checked",
     ]
@@ -110,6 +113,10 @@ def generate(header: Path) -> tuple[str, str]:
         "class MenuCountResult", "class MenuTextResult", "class MenuBoolResult", "class MenuClient",
         "def menus", "def menu_bar_for", "def menu_bar_count", "def menu_at", "def menu_bar_title",
         "def item_count", "def item_label", "def item_enabled", "def item_checked",
+        "class NotebookCountResult", "class NotebookPageResult", "class NotebookTextResult",
+        "class NotebookClient", "def notebooks", "def add_page", "def insert_page", "def remove_page",
+        "def delete_page", "def page_count", "def set_selection", "def selection", "def page",
+        "def page_text", "def set_page_text",
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
@@ -118,6 +125,7 @@ def generate(header: Path) -> tuple[str, str]:
         "AUI manager", "valid zero pane count", "current zero-based pane index",
         "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
         "native KUA sizer trees", "flexible-grid sizer", "root layout",
+        "native wxNotebook", "remove_page", "delete_page", "bounded 512-byte",
     ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub

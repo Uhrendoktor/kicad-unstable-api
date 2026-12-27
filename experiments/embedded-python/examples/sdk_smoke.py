@@ -580,6 +580,94 @@ def sdk_menu_thread_guard():
     )
 
 
+def sdk_notebook_operations():
+    windows = kua.host.window()
+    notebooks = kua.host.notebooks()
+    created = windows.create(
+        kua.current_editor.window(),
+        kua.WindowKind.notebook,
+        -1,
+        "Python notebook",
+        0,
+    )
+    if not notebooks.available() or not created.has_window:
+        raise AssertionError("native notebook creation or notebook API availability failed")
+
+    first_page = windows.create(created.window, kua.WindowKind.panel, -1, "First page", 0)
+    second_page = windows.create(created.window, kua.WindowKind.panel, -1, "Second page", 0)
+    if not first_page.has_window or not second_page.has_window:
+        raise AssertionError("notebook page windows must be created as direct children")
+
+    empty_count = notebooks.page_count(created.window)
+    added = int(notebooks.add_page(created.window, first_page.window, "Primary Ω", True))
+    inserted = int(notebooks.insert_page(created.window, 0, second_page.window, "Secondary", False))
+    count = notebooks.page_count(created.window)
+    selected_after_insert = notebooks.selection(created.window)
+    selected = int(notebooks.set_selection(created.window, 0))
+    selection_after_set = notebooks.selection(created.window)
+
+    page_one = notebooks.page(created.window, 1)
+    page_zero_text = notebooks.page_text(created.window, 0)
+    page_one_text = notebooks.page_text(created.window, 1)
+    renamed = int(notebooks.set_page_text(created.window, 1, "Renamed Ω"))
+    renamed_text = notebooks.page_text(created.window, 1)
+
+    detached = int(notebooks.remove_page(created.window, 0))
+    count_after_detach = notebooks.page_count(created.window)
+    remaining_page = notebooks.page(created.window, 0)
+    detached_page_still_live = int(windows.show(second_page.window, True))
+
+    deleted = int(notebooks.delete_page(created.window, 0))
+    count_after_delete = notebooks.page_count(created.window)
+    selection_after_delete = notebooks.selection(created.window)
+    missing_page = notebooks.page(created.window, 0)
+
+    if (
+        not empty_count.has_value or empty_count.count != 0
+        or added != 1 or inserted != 1
+        or not count.has_value or count.count != 2
+        or selected_after_insert != 1
+        or selected != 1 or selection_after_set != 0
+        or not page_one.has_page or page_one.page.value() != first_page.window.value()
+        or not page_zero_text.has_text or page_zero_text.text != "Secondary"
+        or not page_one_text.has_text or page_one_text.text != "Primary Ω"
+        or renamed != 1 or not renamed_text.has_text or renamed_text.text != "Renamed Ω"
+        or detached != 1 or not count_after_detach.has_value or count_after_detach.count != 1
+        or not remaining_page.has_page or remaining_page.page.value() != first_page.window.value()
+        or detached_page_still_live != 1
+        or deleted != 1 or not count_after_delete.has_value or count_after_delete.count != 0
+        or selection_after_delete != -1 or missing_page.has_page
+    ):
+        raise AssertionError("notebook page lifecycle, selection, count or copied label semantics differ")
+
+    return (
+        notebooks.available(),
+        created.window.value(),
+        first_page.window.value(),
+        second_page.window.value(),
+        added,
+        inserted,
+        empty_count.count,
+        count.count,
+        selected_after_insert,
+        selected,
+        selection_after_set,
+        page_one.page.value(),
+        page_zero_text.text,
+        page_one_text.text,
+        renamed,
+        renamed_text.text,
+        detached,
+        detached_page_still_live,
+        count_after_detach.count,
+        remaining_page.page.value(),
+        deleted,
+        count_after_delete.count,
+        selection_after_delete,
+        missing_page.has_page,
+    )
+
+
 def sdk_window_children():
     client = kua.host.window()
     snapshot = client.children(kua.current_editor.window())

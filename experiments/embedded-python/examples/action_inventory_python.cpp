@@ -46,6 +46,8 @@ PYBIND11_MODULE(kua_action_inventory, module, py::multiple_interpreters::per_int
                []() { return py::module_::import("sdk_smoke").attr("sdk_window_operations")(); });
     module.def("sdk_sizer_operations",
                []() { return py::module_::import("sdk_smoke").attr("sdk_sizer_operations")(); });
+    module.def("sdk_notebook_operations",
+               []() { return py::module_::import("sdk_smoke").attr("sdk_notebook_operations")(); });
     module.def("sdk_window_children", []() { return py::module_::import("sdk_smoke").attr("sdk_window_children")(); });
     module.def("sdk_aui_operations", []() { return py::module_::import("sdk_smoke").attr("sdk_aui_operations")(); });
     module.def("sdk_aui_thread_guard",

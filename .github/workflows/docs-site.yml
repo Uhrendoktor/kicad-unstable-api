@@ -121,6 +121,9 @@ jobs:
           grep -R -q "SizerClient" build/docs/html --include="*.html"
           grep -R -q "create_flex_grid" build/docs/html --include="*.html"
           grep -R -q "set_root_sizer" build/docs/html --include="*.html"
+          grep -R -q "NotebookClient" build/docs/html --include="*.html"
+          grep -R -q "delete_page" build/docs/html --include="*.html"
+          grep -R -q "page_count" build/docs/html --include="*.html"
           if test -s build/docs/doxygen-warnings.log; then
             cat build/docs/doxygen-warnings.log
             exit 1

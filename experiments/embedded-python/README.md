@@ -158,6 +158,21 @@ The `flags` argument is passed unchanged to the wxWidgets build used by KiCad;
 use `0` for no flags or `0x2000` for `wxEXPAND`. Border values are pixels.
 The Python SDK does not expose wxSizer pointers or own/destroy the native tree.
 
+`kua.host.notebooks()` provides the native notebook page lifecycle.
+Create the notebook with `kua.host.window().create(..., WindowKind.notebook, ...)`,
+then create each page as a direct child of that notebook. `add_page` appends
+and `insert_page` inserts at a zero-based index; both take a UTF-8 label and
+a selection flag. `page_count` distinguishes a valid zero-page notebook from
+an error, while `selection` preserves the native `-1` sentinel for no selected
+page or an invalid notebook. `page` returns a borrowed opaque `WindowHandle`,
+and `page_text` returns copied UTF-8 text through a bounded 512-byte buffer.
+
+`remove_page` detaches the native page without destroying its window or
+invalidating the handle. `delete_page` destroys the page window; the normal
+KUA window-destroy path invalidates its handles. All methods are synchronous
+GUI-thread-only operations, and the host rejects pages that are not direct
+children of the notebook or do not belong to the same editor.
+
 Return semantics are intentionally preserved:
 
 - `document_is_modified()` returns exactly `1` (modified), `0` (clean), or
@@ -181,14 +196,14 @@ host's GUI dispatch capability. The prototype does not yet bridge arbitrary
 Python callables to native event subscriptions or provide a general async
 callback scheduler.
 
-The native `kua::window_client`, `kua::sizer_client` and `kua::menu_client` contracts are also
+The native `kua::window_client`, `kua::sizer_client`, `kua::notebook_client` and `kua::menu_client` contracts are also
 exercised independently of Python by the portable `cpp_sdk_window_client`
 and `cpp_sdk_menu_client` CTest cases. They cover direct-child snapshots
 (including empty lists, count growth/retry, malformed tokens and invalid
 parents), menu-bar/menu handles and counts, valid empty snapshots, bounded
 UTF-8 title/label copies and truncation, enabled/checked false versus error,
 empty handles and unavailable ABI capabilities. The embedded-Python workflow
-builds and runs the native window/sizer and menu contract tests once per operating system (Ubuntu, macOS
+builds and runs the native window/sizer/notebook and menu contract tests once per operating system (Ubuntu, macOS
 and Windows) on the CPython 3.13 matrix cells, alongside the full six-cell
 runtime matrix.
 
@@ -204,10 +219,10 @@ runtime matrix.
 - The current SDK slice covers editor context, opaque window tokens, core
   logging, copied document path/modified-state queries, copied selection
   identity snapshots, native window create/show/destroy/text/child-snapshot
-  operations, and initial sizer/layout composition. Sizer flags still use raw
-  wxWidgets-compatible integers; notebooks, menu mutation, AUI mutation,
-  Properties, graphics, selection subscriptions, event callbacks, and editor
-  reset/teardown notifications remain follow-up work.
+  operations, initial sizer/layout composition, and notebook page lifecycle/query
+  operations. Sizer flags still use raw wxWidgets-compatible integers; menu
+  mutation, AUI mutation, Properties, graphics, selection subscriptions, event
+  callbacks, and editor reset/teardown notifications remain follow-up work.
 - The fixture uses mocked KUA host tables. Live KiCad integration and native
   GUI object ownership remain outside this standalone build.
 
