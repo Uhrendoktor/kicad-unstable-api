@@ -23,12 +23,22 @@
  */
 
 #include <kicad_unstable_api/extension_api.h>
+#include <wx/settings.h>
 #include <wx/window.h>
 
 #include <cstdint>
 
 namespace kua
 {
+
+/**
+ * @brief Query the current native control appearance on the GUI thread.
+ * @return True when wxWidgets is using dark controls. This is independent of
+ * the schematic and board canvas palettes. Query again after appearance changes.
+ * @see examples/cpp/wx_panel_extension.cpp
+ * @ingroup kua_cpp_sdk
+ */
+[[nodiscard]] inline bool is_dark() { return wxSystemSettings::GetAppearance().IsDark(); }
 
 /**
  * @brief Non-owning reference to an editor-owned wxWindow identified by a KUA handle.

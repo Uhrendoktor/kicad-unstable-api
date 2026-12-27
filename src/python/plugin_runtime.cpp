@@ -451,6 +451,14 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
         py::module_ sdk = py::module_::import("kua");
         const auto module = py::module_::import(plugin.python_module.c_str());
         const auto entry = py::getattr(module, "plugin", py::none());
+        const bool observe_selection = py::hasattr(entry, "on_selection_changed");
+        const bool observe_canvas = py::hasattr(entry, "on_canvas_input");
+        // Eeschema also announces its Symbol Editor through this KIFACE. That
+        // window only has a root handle. Keep the primary session and its
+        // subscriptions intact for plugins that require a drawing frame.
+        if (context.editor_kind == KUA_EDITOR_SYMBOL_EDITOR && (observe_selection || observe_canvas))
+            return;
+
         const bool resetting = static_cast<bool>(plugin.editor_lifetime);
         plugin.editor_lifetime.reset();
         sdk.attr("current_editor") = py::none();
@@ -461,12 +469,12 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
             auto session =
                 std::make_shared<editor_session>(plugin.interpreter, host, plugin.python_module, context.editor_window);
             editor_session::active.emplace(session->cookie, session);
-            if (py::hasattr(entry, "on_selection_changed")) {
+            if (observe_selection) {
                 session->observer = session->editor.observe(&editor_session::selection_changed, session->cookie);
                 if (!session->observer)
                     throw std::runtime_error("KUA selection observation unavailable for " + extension_id);
             }
-            if (py::hasattr(entry, "on_canvas_input")) {
+            if (observe_canvas) {
                 const auto* api = host ? host->graphics : nullptr;
                 if (api && api->ui_canvas_input_subscribe && api->ui_canvas_input_unsubscribe)
                     session->canvas_token = api->ui_canvas_input_subscribe(

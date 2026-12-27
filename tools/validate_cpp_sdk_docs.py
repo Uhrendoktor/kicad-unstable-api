@@ -7,14 +7,15 @@ contract stays attached to the corresponding declaration.
 
 from __future__ import annotations
 
-import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from srcml_caller import cpp_to_srcml
 
 from tools.validate_public_api_docs import (
     ApiDocumentationError,
     _parse_doxygen,
     _scan_doxygen_comments,
-    _strip_comments_preserving_lines,
     _validate_brief,
 )
 
@@ -50,6 +51,13 @@ PUBLIC_CPP_SDK_DECLARATIONS = {
         "explicit": True,
         "has_return_doc": True,
     },
+    "is_dark": {
+        "return_type": "bool",
+        "parameters": (),
+        "qualifiers": (),
+        "explicit": False,
+        "has_return_doc": True,
+    },
     "editor_window": {
         "return_type": "borrowed_wx_window",
         "parameters": (
@@ -62,31 +70,23 @@ PUBLIC_CPP_SDK_DECLARATIONS = {
     },
 }
 
-_CLASS_PATTERN = re.compile(
-    r"(?m)^[ \t]*class[ \t]+borrowed_wx_window[ \t]+final\s*\{"
-)
-_CALLABLE_PATTERN = re.compile(
-    r"(?m)^[ \t]*(?P<prefix>(?:(?:\[\[nodiscard\]\]|inline|explicit)\s+)*)"
-    r"(?:(?P<return_type>(?!operator\b)[A-Za-z_]\w*(?:::\w+)*"
-    r"(?:\s*<[^>\n]+>)?(?:\s*[*&])?)\s+)?"
-    r"(?P<name>operator\s+bool|[A-Za-z_]\w*)\s*"
-    r"\((?P<parameters>[^)]*)\)\s*"
-    r"(?P<qualifiers>(?:(?:const|noexcept)\s*)*)"
-    r"(?P<initializer>:\s*[^{}]+)?\s*\{"
-)
-_CONTROL_KEYWORDS = {"if", "while", "for", "switch", "catch"}
+def _declarations(source: str):
+    """Reuse the binding generator's srcML parser, including conversion operators.
+
+    Walk declarations at namespace scope and in public access sections only.
+    Function bodies, private helpers and expressions are outside the contract.
+    """
+    unit = ET.fromstring(cpp_to_srcml(source))
+    for node in unit.iter():
+        node.tag = node.tag.rpartition("}")[2]
+    for scope in (unit, *unit.findall(".//namespace/block"), *unit.findall(".//class/block/public")):
+        for node in scope:
+            if node.tag in {"class", "function", "function_decl", "constructor", "constructor_decl"}:
+                yield node
 
 
-def _normalise_cpp_space(value: str) -> str:
-    return re.sub(r"\s+", " ", value).strip()
-
-
-def _cpp_parameters(value: str) -> tuple[str, ...]:
-    return tuple(
-        _normalise_cpp_space(parameter)
-        for parameter in value.split(",")
-        if parameter.strip()
-    )
+def _text(node: ET.Element) -> str:
+    return " ".join("".join(node.itertext()).split())
 
 
 def _comment_before(
@@ -165,9 +165,18 @@ def _validate_callable_docs(
 def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
     """Validate every documented public class/callable in the C++ SDK header."""
     comments = _scan_doxygen_comments(source)
-    code = _strip_comments_preserving_lines(source)
+    declarations = list(_declarations(source))
+    lines = source.splitlines(keepends=True)
 
-    class_matches = list(_CLASS_PATTERN.finditer(code))
+    def start(node: ET.Element) -> int:
+        line, column = map(int, node.attrib["{http://www.srcML.org/srcML/position}start"].split(":"))
+        return sum(map(len, lines[:line - 1])) + column - 1
+
+    class_matches = [
+        node for node in declarations
+        if node.tag == "class" and node.findtext("name") == "borrowed_wx_window"
+        and node.findtext("specifier") == "final"
+    ]
     if len(class_matches) != 1:
         raise ApiDocumentationError(
             "Expected exactly one public borrowed_wx_window class declaration"
@@ -175,7 +184,7 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
 
     class_match = class_matches[0]
     class_comment = _comment_before(
-        source, class_match.start(), comments, "borrowed_wx_window class"
+        source, start(class_match), comments, "borrowed_wx_window class"
     )
     class_docs = _parse_doxygen(class_comment)
     _validate_brief(class_docs, "borrowed_wx_window class")
@@ -185,23 +194,24 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
             "borrowed_wx_window class: missing @see KUA_WindowsApi backing capability relationship"
         )
 
-    # This validator owns the original borrowed-window callable inventory.
-    # The move-only selection_subscription surface has a dedicated signature
-    # and lifecycle documentation suite; exclude its class body here.
-    selection_class_start = code.find("class selection_subscription final")
+    # The observer RAII facade has its own focused declaration and lifecycle
+    # documentation suite. Keep this inventory scoped to the original borrowed-
+    # window facade while still parsing the complete header with srcML.
+    selection_class_start = source.find("class selection_subscription final")
     selection_class_end = (
-        code.find("\n};", selection_class_start) + 3
+        source.find("\\n};", selection_class_start) + 3
         if selection_class_start >= 0 else -1
     )
 
-    found: dict[str, re.Match] = {}
-    for match in _CALLABLE_PATTERN.finditer(code):
-        if selection_class_start >= 0 and selection_class_start < match.start() < selection_class_end:
+    found: set[str] = set()
+    for node in declarations:
+        if node.tag == "class":
             continue
-        name = _normalise_cpp_space(match.group("name"))
+        declaration_offset = start(node)
+        if selection_class_start >= 0 and selection_class_start < declaration_offset < selection_class_end:
+            continue
+        name = _text(node.find("name"))
         if name == "observe_selection":
-            continue
-        if name in _CONTROL_KEYWORDS:
             continue
         if name not in PUBLIC_CPP_SDK_DECLARATIONS:
             raise ApiDocumentationError(
@@ -213,12 +223,14 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
             )
 
         expected = PUBLIC_CPP_SDK_DECLARATIONS[name]
-        return_type = _normalise_cpp_space(match.group("return_type") or "")
-        parameters = _cpp_parameters(match.group("parameters"))
-        qualifiers = tuple(
-            re.findall(r"\b(?:const|noexcept)\b", match.group("qualifiers"))
-        )
-        is_explicit = bool(re.search(r"\bexplicit\b", match.group("prefix")))
+        # srcML represents the conversion keyword as a specifier in <type>.
+        result = node.find("type")
+        is_explicit = node.find("type/specifier[.='explicit']") is not None
+        return_type = ""
+        if result is not None and not is_explicit:
+            return_type = _text(result).removeprefix("inline ")
+        parameters = tuple(_text(param) for param in node.findall("parameter_list/parameter"))
+        qualifiers = tuple(_text(child) for child in node if child.tag in {"specifier", "noexcept"})
 
         if return_type != expected["return_type"]:
             raise ApiDocumentationError(
@@ -241,10 +253,10 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
             )
 
         docs = _parse_doxygen(
-            _comment_before(source, match.start(), comments, name)
+            _comment_before(source, start(node), comments, name)
         )
         _validate_callable_docs(docs, name, expected, root)
-        found[name] = match
+        found.add(name)
 
     missing = sorted(set(PUBLIC_CPP_SDK_DECLARATIONS) - set(found))
     if missing:
@@ -259,3 +271,7 @@ def validate_cpp_sdk_docs(root: Path) -> dict[str, int]:
     """Validate the documented public C++ SDK surface in kua.hpp."""
     header = root / "include" / "kicad_unstable_api" / "kua.hpp"
     return validate_cpp_sdk_source(header.read_text(encoding="utf-8"), root)
+
+
+if __name__ == "__main__":
+    print(validate_cpp_sdk_docs(Path(__file__).resolve().parents[1]))

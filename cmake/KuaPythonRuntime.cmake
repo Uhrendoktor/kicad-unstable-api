@@ -58,6 +58,13 @@ function(kua_add_python_runtime)
     set(_kua_runtime_output "${CMAKE_CURRENT_BINARY_DIR}")
     add_library(kua_python_host SHARED "${_kua_root}/src/python/python_host.cpp")
     target_link_libraries(kua_python_host PRIVATE kua_python_runtime)
+    # KiCad is the executable. CPython cannot reliably locate lib-dynload
+    # relative to it, especially when using uv's managed interpreter.
+    get_target_property(python Python3::Interpreter IMPORTED_LOCATION)
+    execute_process(COMMAND "${python}" -I -c
+        "import pathlib, sys; print(pathlib.Path(sys.base_prefix).as_posix())"
+        OUTPUT_VARIABLE python_home OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    target_compile_definitions(kua_python_host PRIVATE KUA_PYTHON_HOME="${python_home}")
     set_target_properties(kua_python_host PROPERTIES
         PREFIX ""
         CXX_VISIBILITY_PRESET hidden
