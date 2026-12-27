@@ -130,6 +130,7 @@ struct DocumentViewResult
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
+    bool document_builtin_field_value_ok{};
     bool project_netclasses_ok{};
     bool view_coordinates_ok{};
     bool view_invalids_ok{};
@@ -140,7 +141,7 @@ struct DocumentViewResult
     bool view_layer_ops_ok{};
     bool view_layer_invalids_ok{};
     char selection_details[1024]{};
-    char document_summary_details[768]{};
+    char document_summary_details[1536]{};
 };
 
 struct ActionDescriptorSmokeResult

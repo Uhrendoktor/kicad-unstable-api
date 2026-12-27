@@ -58,6 +58,9 @@ int32_t ui_project_get_net_class_count(uint64_t editor_frame_handle);
 int32_t ui_project_get_net_class_name(uint64_t editor_frame_handle, uint32_t index, char* buffer, uint32_t capacity);
 int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32_t index,
                                             KUA_NetClassProperties* properties);
+int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
+                                            const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                            int32_t* field_found, char* buffer, uint32_t capacity);
 
 // Candidate lookup reports overlaps as ambiguous; it never guesses visible/topmost draw order.
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
