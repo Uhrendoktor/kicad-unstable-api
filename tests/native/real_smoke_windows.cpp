@@ -104,7 +104,6 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     std::filesystem::path project_path;
     std::filesystem::path schematic_path;
     std::filesystem::path board_path;
-    bool project_file_exists = false;
     bool schematic_file_exists = false;
     bool board_file_exists = false;
 
@@ -117,7 +116,6 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         board_path = document_path;
         board_path.replace_extension(".kicad_pcb");
 
-        project_file_exists = std::filesystem::exists(project_path);
         schematic_file_exists = std::filesystem::exists(schematic_path);
         board_file_exists = std::filesystem::exists(board_path);
     }
@@ -269,7 +267,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         native_preview_probes[1].loaded == 1 || native_preview_probes[3].loaded == 1;
 
     const bool native_previews_ok =
-        all_preview_factories_unsupported ||
+        (all_preview_factories_unsupported && !require_native_previews) ||
         (native_preview_lifecycle_ok && native_preview_common_loads_ok && native_preview_document_loads_ok &&
          (!require_native_previews || native_preview_document_seen));
 
