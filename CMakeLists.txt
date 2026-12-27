@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(kicad_unstable_api VERSION 0.1.0 LANGUAGES C CXX)
+project(kicad_unstable_api VERSION 0.1.1 LANGUAGES C CXX)
 include(CTest)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
