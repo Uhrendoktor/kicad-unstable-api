@@ -1418,6 +1418,43 @@ The interval does not change `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/s
 
 **Conclusion unchanged:** KUA still has no canonical full-`KIID_PATH`, empty-target-sheet navigation operation. A KiCad-owned frame-scoped GUI-thread bridge must resolve the copied path against the live hierarchy and invoke the native sheet transition; no KUA navigation API can be inferred from this master delta. This is source-only re-verification and does not change the accepted production pin, provide live-editor evidence, or close the root #3 / consumer #31 navigation gate.
 
+
+<a id="sheet-navigation-current-upstream-b221dae"></a>
+
+### 12. Current upstream sheet-navigation re-verification — `b221dae` (2026-12-27)
+
+This audit rechecks the exact in-process Eeschema navigation boundary against KiCad source-mirror master [`b221dae1030be378ecad4850ce568f31275511ba`](https://github.com/KiCad/kicad-source-mirror/tree/b221dae1030be378ecad4850ce568f31275511ba). The previously audited source was [`b720909b6cf1e733af35e37b4d6fc0b513bb8731`](https://github.com/KiCad/kicad-source-mirror/tree/b720909b6cf1e733af35e37b4d6fc0b513bb8731). The exact [compare](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...b221dae1030be378ecad4850ce568f31275511ba) contains **20 commits / 42 changed paths**.
+
+The interval contains several adjacent Eeschema editing changes, but does not add a path-only navigation service:
+
+- `eeschema/sch_sheet.cpp` tightens the association of no-connect markers with sheet pins by verifying the marker position after the spatial query. It does not change `SCH_SHEET_PATH` resolution or active-sheet navigation.
+- `eeschema/tools/sch_selection_tool.cpp` excludes drag-selected items from one entered-group edit condition. Other changed Eeschema tool files (`sch_edit_tool.cpp`, `sch_line_wire_bus_tool.cpp`, and `sch_move_tool.cpp`) are editor interaction changes, not a new extension navigation boundary.
+- The only change in `api/proto/common/commands/base_commands.proto` adds the `GetLocale` request/response; `common/api/api_handler_common.cpp` registers the corresponding locale handler. It adds no schematic command or active-sheet request.
+
+The paths that define the navigation and extension boundary are unchanged in this interval: `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/tools/sch_navigate_tool.h`, `eeschema/tools/sch_actions.cpp`, `eeschema/tools/sch_actions.h`, `eeschema/sch_edit_frame.cpp`, `eeschema/sch_edit_frame.h`, `eeschema/api/api_handler_sch.cpp`, `eeschema/api/api_sch_utils.cpp`, `api/proto/common/commands/editor_commands.proto`, `eeschema/cross-probing.cpp`, `common/kiway.cpp`, and `include/kiway.h`.
+
+#### 12.1 The existing native transition is still an internal tool action
+
+`SCH_ACTIONS::changeSheet` is still registered as `eeschema.NavigateTool.changeSheet` with `AS_CONTEXT` scope ([action definition](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/tools/sch_actions.cpp#L1645-L1655), [action declaration](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/tools/sch_actions.h#L268-L280)). `SCH_NAVIGATE_TOOL::ChangeSheet()` obtains a `SCH_SHEET_PATH*` from the internal `TOOL_EVENT` and delegates to its private `changeSheet()` implementation ([handler](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/tools/sch_navigate_tool.cpp#L236-L244), [transition](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/tools/sch_navigate_tool.cpp#L317-L336)).
+
+The transition rejects a path without a screen, cancels interactive work, clears the current selection, stores the outgoing screen's zoom, updates navigation history, clears focus, sets the current schematic path and displays the target sheet. `SCH_EDIT_FRAME::SetCurrentSheet()` also updates page number/count and the canvas ([frame transition](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/sch_edit_frame.cpp#L1195-L1225)). Those behaviors are the native contract a bridge must preserve; calling the frame setter alone is not equivalent.
+
+#### 12.2 No new in-process extension route was added
+
+`API_HANDLER_SCH` still registers `FocusOnItems` on the separate typed KIAPI server, while its `HandleInternalApiRequest()` path unpacks only `GenerateNetlistRequest` ([handler registration and internal request boundary](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/api/api_handler_sch.cpp#L160-L235)). `FocusOnItems` takes a target path together with one or more item identities and zoom-fits the selected items ([request schema](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/api/proto/common/commands/editor_commands.proto#L417-L430), [handler](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/api/api_handler_sch.cpp#L1253-L1285)); it is not an empty-sheet/path-only operation on the in-process KIFACE route.
+
+`KIWAY::ProcessApiRequest()` forwards to `KIFACE::HandleApiRequest()` ([forwarder](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/common/kiway.cpp#L860-L864), [KIFACE virtual](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/include/kiway.h#L310-L329)); it does not dispatch arbitrary requests into the separate `API_HANDLER_SCH` registry. The legacy `MAIL_SCH_NAVIGATE_TO_SHEET` receiver remains filename-first and therefore ambiguous for repeated instances sharing one screen ([receiver](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/cross-probing.cpp#L730-L755)).
+
+KUA's current `KUA_EditorApi` still exposes only read-only `ui_schematic_get_sheet_path_count` and `ui_schematic_get_sheet_path_at` snapshots ([public fields](https://github.com/Uhrendoktor/kicad-unstable-api/blob/8345b51a20403764ece8cb2c886cf1dd11ba7843/include/kicad_unstable_api/extension_api.h#L1063-L1093), [implementation](https://github.com/Uhrendoktor/kicad-unstable-api/blob/8345b51a20403764ece8cb2c886cf1dd11ba7843/src/editor_api.cpp#L881-L910)). There is no KUA path setter or navigation callback. KiCad's top-level CMake configuration also continues to hide unannotated C++ symbols by default ([visibility settings](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/CMakeLists.txt#L297-L300)); an extension must not link to Eeschema's internal `SCH_NAVIGATE_TOOL`, `SCH_ACTIONS`, `SCH_EDIT_FRAME` or `TOOL_MANAGER` objects.
+
+#### 12.3 Required upstream service contract and acceptance
+
+KiCad still needs a frame-scoped, GUI-thread in-process service that accepts a root-document identity and a copied, canonical full `KIID_PATH`; resolves that identity against the owning live schematic hierarchy; and invokes the existing synchronous `SCH_ACTIONS::changeSheet` route with a host-owned `SCH_SHEET_PATH`. The path pointer must remain host-owned and alive for the synchronous `RunAction` call. Return a copied result/current path and explicit invalid-document, invalid-path, wrong-editor and wrong-thread failures; do not expose `SCH_SHEET_PATH*`, `TOOL_MANAGER*` or other KiCad C++ objects across the KUA ABI.
+
+The service must support an existing but blank target sheet without requiring an item or implicitly zoom-fitting. Exact-instance validation must distinguish repeated instances of one screen, reject stale/foreign-root paths without partial state changes, and preserve native cancellation, selection clearing, outgoing zoom, navigation history, focus and display behavior. Live acceptance must cover nested paths, repeated-screen instances, blank sheets, malformed/stale/cross-document paths, back/forward history, modified-state invariants and graceful Eeschema/PCB/KIFACE lifecycle.
+
+**Conclusion unchanged:** this is source-only re-verification against upstream master `b221dae`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`. It adds no KUA API or runtime behavior, does not claim a live editor test on `b221dae`, and does not change root #3 / consumer #31 acceptance status.
+
 ---
 
 <a id="native-cross-probe-and-net-highlight-boundary"></a>
