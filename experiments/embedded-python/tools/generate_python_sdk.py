@@ -42,7 +42,7 @@ def generate(header: Path) -> tuple[str, str]:
     options.namespace_exclude__regex = r"[Ii]nternal|[Dd]etail|embedded_python"
     options.python_convert_to_snake_case = True
     # The standard replacements miss std-qualified fixed-width typedefs.
-    for cpp_type in ("std::int32_t", "std::uint32_t", "std::uint64_t"):
+    for cpp_type in ("std::int32_t", "std::int64_t", "std::uint32_t", "std::uint64_t"):
         options.type_replacements.add_first_replacement(rf"\b{cpp_type}\b", "int")
 
     # Normalize Doxygen syntax once, before it reaches both pybind docstrings

@@ -5,8 +5,8 @@ on:
     branches:
       - "main"
       - "feat/embedded-cpython-prototype-20261226"
-      - "feat/python-sdk-bindings-prototype-20261226
-      - feat/python-sdk-bindings-review-20261227"
+      - "feat/python-sdk-bindings-prototype-20261226"
+      - "feat/python-sdk-bindings-review-20261227"
     paths:
       - ".github/workflows/embedded-python.yml"
       - "cmake/KuaExtension.cmake"
