@@ -661,6 +661,107 @@ def sdk_notebook_operations():
     return True
 
 
+def sdk_property_operations():
+    client = kua.host.properties()
+    frame = kua.current_editor.window()
+
+    if not client.available():
+        raise AssertionError("native Properties capability is unavailable")
+
+    panel = client.panel_for(frame)
+    if not panel.is_nonzero():
+        raise AssertionError("Properties panel lookup failed for the current editor")
+    empty_panel = client.panel_for(kua.WindowHandle())
+    if empty_panel.is_nonzero():
+        raise AssertionError("invalid editor frame unexpectedly resolved a Properties panel")
+
+    resolved = client.grid_for(panel)
+    invalid_grid = client.grid_for(kua.WindowHandle())
+    if not resolved.has_grid or not resolved.grid.is_nonzero() or invalid_grid.has_grid:
+        raise AssertionError("PropertyGrid lookup did not preserve valid versus empty handles")
+
+    grid = resolved.grid
+    copied_grid = kua.PropertyGridHandle(grid)
+    try:
+        kua.PropertyGridHandle(grid.value())
+        numeric_grid_constructor_rejected = False
+    except TypeError:
+        numeric_grid_constructor_rejected = True
+    if copied_grid.value() != grid.value() or not numeric_grid_constructor_rejected:
+        raise AssertionError("PropertyGridHandle copy or opaque-token constructor policy changed")
+
+    applied = kua.PropertyOperationResult.applied
+    not_applied = kua.PropertyOperationResult.not_applied
+    error = kua.PropertyOperationResult.error
+
+    if client.append_string(grid, "Status", "status", "initial") != applied:
+        raise AssertionError("append_string did not preserve native success")
+    editor_label = "action" if kua.current_editor.kind() == kua.EditorKind.schematic else "board"
+    updated_text = f"{editor_label}-updated"
+    if client.set_string(grid, "status", updated_text) != applied:
+        raise AssertionError("set_string did not preserve native success")
+    string_value = client.get_string(grid, "status")
+    if string_value.status != applied or string_value.text != updated_text:
+        raise AssertionError("get_string did not return an owned UTF-8 copy")
+
+    if client.append_bool(grid, "Enabled", "enabled", True) != applied:
+        raise AssertionError("append_bool did not preserve native success")
+    if client.set_bool(grid, "enabled", False) != applied:
+        raise AssertionError("set_bool did not preserve the Boolean update")
+    bool_value = client.get_bool(grid, "enabled")
+    if bool_value.status != applied or bool_value.value:
+        raise AssertionError("get_bool did not preserve the current false value")
+    if client.set_bool(grid, "count", True) != not_applied:
+        raise AssertionError("set_bool did not preserve native type mismatch")
+    if client.get_bool(grid, "count").status != not_applied:
+        raise AssertionError("get_bool did not distinguish type mismatch from error")
+
+    wide_integer = 0x1020304050607080
+    if client.append_int(grid, "Count", "count", wide_integer) != applied:
+        raise AssertionError("append_int did not preserve the signed 64-bit value")
+    updated_integer = 0x112233445566778
+    if client.set_int(grid, "count", updated_integer) != applied:
+        raise AssertionError("set_int did not preserve the signed 64-bit update")
+    int_value = client.get_int(grid, "count")
+    if int_value.status != applied or int_value.value != updated_integer:
+        raise AssertionError("get_int did not return the copied signed 64-bit value")
+    if client.set_int(grid, "enabled", 7) != not_applied:
+        raise AssertionError("set_int did not preserve native type mismatch")
+    if client.get_int(grid, "enabled").status != not_applied:
+        raise AssertionError("get_int did not distinguish type mismatch from error")
+
+    if client.append_float(grid, "Rate", "rate", 1.25) != applied:
+        raise AssertionError("append_float did not preserve native success")
+    if client.set_float(grid, "rate", 3.5) != applied:
+        raise AssertionError("set_float did not preserve the floating-point update")
+    float_value = client.get_float(grid, "rate")
+    if float_value.status != applied or abs(float_value.value - 3.5) > 1e-12:
+        raise AssertionError("get_float did not return the copied floating-point value")
+    if client.set_float(grid, "enabled", 2.0) != not_applied:
+        raise AssertionError("set_float did not preserve native type mismatch")
+    if client.get_float(grid, "enabled").status != not_applied:
+        raise AssertionError("get_float did not distinguish type mismatch from error")
+
+    index_zero = client.property_index(grid, "status")
+    missing_index = client.property_index(grid, "missing")
+    if not index_zero.has_value or index_zero.index != 0 or missing_index.has_value:
+        raise AssertionError("property_index did not preserve valid zero and missing-property results")
+
+    if client.remove(grid, "status") != applied or client.remove(grid, "missing") != not_applied:
+        raise AssertionError("remove did not preserve deleted versus absent property results")
+    if client.append_string(invalid_grid.grid, "Invalid", "invalid", "value") != error:
+        raise AssertionError("an empty PropertyGrid handle was accepted")
+    return True
+
+
+def sdk_property_thread_guard():
+    client = kua.host.properties()
+    frame = kua.current_editor.window()
+    panel = client.panel_for(frame)
+    grid = client.grid_for(frame)
+    return client.available() and not panel.is_nonzero() and not grid.has_grid
+
+
 def sdk_window_children():
     client = kua.host.window()
     snapshot = client.children(kua.current_editor.window())
