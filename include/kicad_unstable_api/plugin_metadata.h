@@ -39,8 +39,11 @@
  * )
  * @endcode
  *
- * kua_add_extension() generates kua_plugin_metadata.h from the manifest and
- * builds a platform-native module with the identity header on its include path.
+ * kua_add_extension() generates kua_plugin_metadata.h from the manifest.
+ * The header contains the extension ID, PEP 621 distribution name and version;
+ * the Python binding module exposes those same constants so the runtime can
+ * reject an archive from a different plugin build before importing its entry.
+ * The native module is built with this identity header on its include path.
  * C11 is the default ABI language; C++17 is enabled for C++ sources.
  *
  * @section kua_manifest_entrypoint Export the entry point
