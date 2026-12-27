@@ -88,17 +88,8 @@ jobs:
 
       - name: Run native window and menu client contract tests
         if: matrix.python-version == '3.13'
-        run: ctest --test-dir build/native-sdk-client-tests -C Release -R '^cpp_sdk_(window|menu)_client
-      - name: Publish generated KUA Python SDK bindings and stubs
-        if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
-        uses: actions/upload-artifact@v4
-        with:
-          name: kua-python-sdk-generated-api
-          path: |
-            build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
-            build/embedded-python/generated/kua.pyi
-          if-no-files-found: error
- --output-on-failure
+        run: ctest --test-dir build/native-sdk-client-tests -C Release -R '^cpp_sdk_(window|menu)_client$' --output-on-failure
+
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         uses: actions/upload-artifact@v4
