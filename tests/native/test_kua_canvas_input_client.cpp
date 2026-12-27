@@ -111,12 +111,6 @@ bool active(std::uint64_t token)
     return slot && slot->active;
 }
 
-void externally_revoke(std::uint64_t token)
-{
-    if (SubscriptionSlot* slot = find_slot(token))
-        slot->active = false;
-}
-
 bool same(double lhs, double rhs) { return std::abs(lhs - rhs) < 1e-9; }
 
 } // namespace
@@ -248,8 +242,9 @@ int main()
         dispatch(original_token, &event) != 0 || moved.reset() != canvas_input_unsubscribe_result::unsubscribed)
         return 18;
 
-    // Move assignment first disposes the destination's token, then adopts the
-    // source token and its stable callback context.
+    // Move assignment must preserve both owners when the destination's
+    // unsubscribe is rejected. A later successful retry can then transfer
+    // the source token and its stable callback context.
     auto destination = observe_canvas_input(&host, editor_frame_handle(kFrame),
                                             [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
     auto source = observe_canvas_input(&host, editor_frame_handle(kFrame),
@@ -260,19 +255,28 @@ int main()
     void* const source_user_data = source_slot ? source_slot->user_data : nullptr;
     if (!destination || !source || !source_user_data)
         return 19;
+    g_forced_unsubscribe_result = 0;
+    destination = std::move(source);
+    if (!destination || !source || !active(destination_token) || !active(source_token))
+        return 20;
+    g_forced_unsubscribe_result = 1;
     destination = std::move(source);
     if (!destination || source || active(destination_token) || !active(source_token) ||
         find_slot(source_token)->user_data != source_user_data || dispatch(source_token, &event) != 0 ||
         destination.reset() != canvas_input_unsubscribe_result::unsubscribed)
-        return 20;
-
-    // A native frame may revoke the token before the wrapper is destroyed.
-    auto revoked = observe_canvas_input(&host, editor_frame_handle(kFrame),
-                                        [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
-    const auto revoked_token = revoked.token().value();
-    externally_revoke(revoked_token);
-    if (revoked.reset() != canvas_input_unsubscribe_result::already_inactive || revoked || active(revoked_token))
         return 21;
+
+    // A host rejection is not assumed to be proof of revocation. Keep the
+    // owner/context until an explicit successful retry confirms removal.
+    auto rejected = observe_canvas_input(&host, editor_frame_handle(kFrame),
+                                         [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
+    const auto rejected_token = rejected.token().value();
+    g_forced_unsubscribe_result = -1;
+    if (rejected.reset() != canvas_input_unsubscribe_result::error || !rejected || !active(rejected_token))
+        return 22;
+    g_forced_unsubscribe_result = 1;
+    if (rejected.reset() != canvas_input_unsubscribe_result::unsubscribed || rejected || active(rejected_token))
+        return 23;
 
     // A callback can unsubscribe itself. The trampoline retains a shared
     // callable copy until dispatch returns, even though reset destroys the
@@ -284,7 +288,7 @@ int main()
         });
     const auto self_token = self_unsubscribe.token().value();
     if (!self_unsubscribe || dispatch(self_token, &event) != 1 || self_unsubscribe || active(self_token))
-        return 22;
+        return 24;
 
     // Destruction performs the same GUI-thread unsubscription automatically.
     std::uint64_t automatic_token{};
@@ -294,10 +298,10 @@ int main()
                                  [](editor_frame_handle, const kua::canvas_input_event&) { return false; });
         automatic_token = automatic.token().value();
         if (!automatic || !active(automatic_token))
-            return 23;
+            return 25;
     }
     if (active(automatic_token))
-        return 24;
+        return 26;
 
     return 0;
 }
