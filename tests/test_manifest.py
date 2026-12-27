@@ -25,7 +25,9 @@ class PluginManifestValidationTests(unittest.TestCase):
         manifest_version: str = "1",
         modules: str = '["native/plugin.so"]',
         kua_version: str = '" 0.1.0 "',
+        python_entry: str | None = None,
     ) -> None:
+        python_entry_line = f'python-entry = "{python_entry}"\n' if python_entry is not None else ""
         self.manifest_path.write_text(
             "[project]\n"
             'name = "example-plugin"\n'
@@ -34,7 +36,8 @@ class PluginManifestValidationTests(unittest.TestCase):
             f"manifest-version = {manifest_version}\n"
             'extension-id = "org.example.plugin"\n'
             f"kua-version = {kua_version}\n"
-            f"extension-modules = {modules}\n",
+            f"extension-modules = {modules}\n"
+            f"{python_entry_line}",
             encoding="utf-8",
         )
 
@@ -45,6 +48,19 @@ class PluginManifestValidationTests(unittest.TestCase):
 
         self.assertEqual(manifest.extension_id, "org.example.plugin")
         self.assertEqual(manifest.kua_version, "0.1.0")
+
+    def test_python_entry_is_optional_but_validated_when_present(self) -> None:
+        self.write_manifest(python_entry="blocks")
+        manifest = read_plugin_manifest(self.manifest_path, require_module_files=False)
+        self.assertEqual(manifest.python_entry, "blocks")
+
+        for encoded_entry in ('"not-a-module"', "17", "true", '"blöcks"'):
+            with self.subTest(python_entry=encoded_entry):
+                self.write_manifest()
+                content = self.manifest_path.read_text(encoding="utf-8")
+                self.manifest_path.write_text(content + f"python-entry = {encoded_entry}\n", encoding="utf-8")
+                with self.assertRaisesRegex(PluginManifestError, "python-entry"):
+                    read_plugin_manifest(self.manifest_path, require_module_files=False)
 
     def test_resolves_extensionless_module_using_current_platform_suffix(self) -> None:
         module = self.root / "native" / f"plugin{platform_extension_suffix()}"
@@ -106,8 +122,17 @@ class PluginManifestValidationTests(unittest.TestCase):
         write_plugin_metadata_header(self.manifest_path, output, expected_module=target)
         self.assertIn("org.example.plugin", output.read_text(encoding="utf-8"))
 
+    def test_native_header_rejects_a_mismatched_expected_python_entry(self) -> None:
+        self.write_manifest(python_entry="blocks")
+        output = self.root / "metadata.h"
+        with self.assertRaisesRegex(PluginManifestError, "does not match native ENTRY"):
+            write_plugin_metadata_header(
+                self.manifest_path, output, expected_python_entry="other"
+            )
+        self.assertFalse(output.exists())
+
     def test_standalone_generator_cli_writes_the_native_identity_header(self) -> None:
-        self.write_manifest(kua_version='"0.1.0"')
+        self.write_manifest(kua_version='"0.1.0"', python_entry="blocks")
         output = self.root / "generated" / "kicad_unstable_api" / "kua_plugin_metadata.h"
         script = Path(__file__).resolve().parents[1] / "kicad_unstable_api" / "manifest.py"
 
@@ -119,6 +144,8 @@ class PluginManifestValidationTests(unittest.TestCase):
                 str(self.manifest_path),
                 "--output",
                 str(output),
+                "--expected-python-entry",
+                "blocks",
             ],
             capture_output=True,
             text=True,
@@ -132,6 +159,7 @@ class PluginManifestValidationTests(unittest.TestCase):
         self.assertIn('#define KUA_PLUGIN_EXTENSION_ID "org.example.plugin"', generated)
         self.assertIn('#define KUA_PLUGIN_DISTRIBUTION_NAME "example-plugin"', generated)
         self.assertIn('#define KUA_PLUGIN_DISTRIBUTION_VERSION "1.0.0"', generated)
+        self.assertIn('#define KUA_PLUGIN_PYTHON_ENTRY "blocks"', generated)
 
 
 if __name__ == "__main__":

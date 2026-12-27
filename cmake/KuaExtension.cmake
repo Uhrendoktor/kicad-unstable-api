@@ -12,7 +12,7 @@ endfunction()
 # Build one KUA native extension and generate its identity header from the
 # plugin's canonical kua-plugin.toml manifest.
 function(kua_add_extension target)
-    cmake_parse_arguments(KUA "STAGE;WX;WARNINGS;CHECK_MODULE" "MANIFEST;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
+    cmake_parse_arguments(KUA "STAGE;WX;WARNINGS;CHECK_MODULE" "MANIFEST;OUTPUT_DIRECTORY;EXPECTED_PYTHON_ENTRY" "SOURCES" ${ARGN})
 
     if(KUA_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "kua_add_extension(${target}): missing values for ${KUA_KEYWORDS_MISSING_VALUES}")
@@ -54,6 +54,10 @@ function(kua_add_extension target)
     if(KUA_STAGE OR KUA_CHECK_MODULE)
         set(_kua_module_check --expected-module "${KUA_OUTPUT_DIRECTORY}/${target}")
     endif()
+    set(_kua_python_entry_check)
+    if(KUA_EXPECTED_PYTHON_ENTRY)
+        list(APPEND _kua_python_entry_check --expected-python-entry "${KUA_EXPECTED_PYTHON_ENTRY}")
+    endif()
 
     find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     get_filename_component(_kua_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
@@ -66,7 +70,7 @@ function(kua_add_extension target)
                 "${_kua_generated}/kicad_unstable_api"
         COMMAND "${Python3_EXECUTABLE}" "${_kua_root}/kicad_unstable_api/manifest.py"
                 --manifest "${_kua_manifest}"
-                --output "${_kua_header}" ${_kua_module_check}
+                --output "${_kua_header}" ${_kua_module_check} ${_kua_python_entry_check}
         DEPENDS "${_kua_manifest}" "${_kua_root}/kicad_unstable_api/manifest.py"
         COMMENT "Generating KUA identity for ${target}"
         VERBATIM)
