@@ -1,0 +1,9 @@
+[project]
+name = "kua-cross-probe-highlight"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.cross-probe-highlight"
+kua-version = "0.1.0"
+extension-modules = ["@KUA_EXTENSION_MODULE@"]
