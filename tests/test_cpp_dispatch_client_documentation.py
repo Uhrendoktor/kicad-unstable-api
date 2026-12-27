@@ -62,11 +62,14 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         self.assertNotIn("@return", constructor)
 
     def test_dispatch_outcomes_and_async_lifetime_boundary_are_documented(self) -> None:
-        for value in ("queued", "rejected", "unavailable", "unexpected_status"):
+        for value in ("queued", "invalid_argument", "unavailable", "shutting_down", "internal_error",
+                      "unexpected_status"):
             with self.subTest(value=value):
                 self.assertRegex(self.source, rf"(?m)^    {value},?$")
         page = self.source.split("@page kua_cpp_gui_dispatch", 1)[1]
         self.assertIn("it does not mean that the callback has run", page)
+        self.assertIn("KUA_Status", page)
+        self.assertIn("shutting_down", page)
         self.assertIn("there is no cancellation token", page)
         self.assertIn("does not copy, own or cancel extension user_data", page)
         self.assertIn("@see KUA_DispatchApi", page)

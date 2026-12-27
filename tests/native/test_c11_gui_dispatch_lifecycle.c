@@ -23,7 +23,7 @@ static RecordedLog g_logs[16];
 static size_t g_log_count;
 static KUA_GuiCallback g_queued_callback;
 static void* g_queued_user_data;
-static int32_t g_queue_result;
+static KUA_Status g_queue_result;
 static size_t g_queue_count;
 
 #define CHECK(condition)                                                                                               \
@@ -43,7 +43,7 @@ static void test_log(int32_t level, const char* message)
     }
 }
 
-static int32_t test_post_to_gui(KUA_GuiCallback callback, void* user_data)
+static KUA_Status test_post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
     ++g_queue_count;
     g_queued_callback = callback;
@@ -58,7 +58,7 @@ static void reset_harness(void)
     g_log_count = 0;
     g_queued_callback = NULL;
     g_queued_user_data = NULL;
-    g_queue_result = 1;
+    g_queue_result = KUA_STATUS_OK;
     g_queue_count = 0;
 }
 
@@ -128,12 +128,12 @@ int main(void)
 
     /* A rejected queue clears pending state and reports the rejection. */
     reset_harness();
-    g_queue_result = 0;
+    g_queue_result = KUA_STATUS_SHUTTING_DOWN;
     CHECK(initialize(&host) == 1);
     on_editor_window_created(&context);
     CHECK(g_queue_count == 1);
     CHECK(g_dispatch_state.pending == 0);
-    CHECK(has_log("queue-rejected|result=0"));
+    CHECK(has_log("queue-failed|status=-9"));
 
     /* A callback with unrelated user_data is ignored. */
     {

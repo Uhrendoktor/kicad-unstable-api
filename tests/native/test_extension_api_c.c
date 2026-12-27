@@ -5,6 +5,12 @@
 #include <string.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
+_Static_assert(sizeof(KUA_Status) == sizeof(int32_t), "KUA_Status must have a fixed 32-bit representation");
+_Static_assert(KUA_STATUS_OK == 0 && KUA_STATUS_INVALID_ARGUMENT == -1 && KUA_STATUS_INVALID_HANDLE == -2 &&
+                   KUA_STATUS_WRONG_THREAD == -3 && KUA_STATUS_UNSUPPORTED == -4 && KUA_STATUS_NOT_APPLICABLE == -5 &&
+                   KUA_STATUS_NOT_FOUND == -6 && KUA_STATUS_INSUFFICIENT_BUFFER == -7 && KUA_STATUS_CANCELLED == -8 &&
+                   KUA_STATUS_SHUTTING_DOWN == -9 && KUA_STATUS_INTERNAL_ERROR == -10 && KUA_STATUS_UNAVAILABLE == -11,
+               "KUA status values are part of the public C contract");
 _Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "ABI version must be fixed-width");
 _Static_assert(offsetof(KUA_HostApi, abi_version) == 0, "Root descriptor must begin with abi_version");
 _Static_assert(offsetof(KUA_HostApi, core) > offsetof(KUA_HostApi, editor_kind),
@@ -170,6 +176,8 @@ static int32_t test_project_get_net_class_properties(uint64_t editor_frame, uint
 
 static int g_log_called;
 static int g_post_called;
+static KUA_GuiCallback g_queued_callback;
+static void* g_queued_user_data;
 
 static void test_log(int32_t level, const char* message)
 {
@@ -181,6 +189,15 @@ static void test_gui_callback(void* user_data)
 {
     if (user_data == (void*)(uintptr_t)0x1234)
         g_post_called = 1;
+}
+
+static KUA_Status test_post_to_gui(KUA_GuiCallback callback, void* user_data)
+{
+    if (!callback)
+        return KUA_STATUS_INVALID_ARGUMENT;
+    g_queued_callback = callback;
+    g_queued_user_data = user_data;
+    return KUA_STATUS_OK;
 }
 
 static int32_t test_initialize(const KUA_HostApi* host)
@@ -201,7 +218,7 @@ int main(void)
     KUA_ExtensionApi extension = {0};
 
     core.log = test_log;
-    dispatch.post_to_gui = NULL;
+    dispatch.post_to_gui = test_post_to_gui;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
     editor_api.ui_document_get_builtin_field_value = test_builtin_field_value;
     editor_api.ui_project_get_net_class_count = test_project_get_net_class_count;
@@ -230,6 +247,13 @@ int main(void)
     host.core->log(3, "C11 capability-table test");
     if (!g_log_called)
         return 2;
+
+    if (host.dispatch->post_to_gui(test_gui_callback, (void*)(uintptr_t)0x1234) != KUA_STATUS_OK || g_post_called ||
+        g_queued_callback != test_gui_callback || g_queued_user_data != (void*)(uintptr_t)0x1234)
+        return 20;
+    g_queued_callback(g_queued_user_data);
+    if (!g_post_called || host.dispatch->post_to_gui(NULL, NULL) != KUA_STATUS_INVALID_ARGUMENT)
+        return 21;
 
     if (editor.editor_kind != KUA_EDITOR_SCHEMATIC || editor.editor_window != UINT64_C(0x1020304050607080))
         return 3;

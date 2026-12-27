@@ -218,7 +218,7 @@ static void queue_reset_cleanup(MenuPresentationWatch* watch)
     g_deferred_cleanup[index].generation = watch->generation;
     watch->cleanup_queued = 1;
 
-    if (g_host->dispatch->post_to_gui(on_deferred_reset_cleanup, &g_deferred_cleanup[index]) != 1) {
+    if (g_host->dispatch->post_to_gui(on_deferred_reset_cleanup, &g_deferred_cleanup[index]) != KUA_STATUS_OK) {
         g_deferred_cleanup[index].watch = NULL;
         watch->cleanup_queued = 0;
         log_message(2, "menu-popup-replace: deferred cleanup could not be queued; "

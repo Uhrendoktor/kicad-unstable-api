@@ -9,12 +9,12 @@ static_assert(std::is_same_v<KUA_GuiCallback, void (*)(void*)>);
 
 namespace
 {
-std::int32_t g_fake_post_result = 1;
+KUA_Status g_fake_post_result = KUA_STATUS_OK;
 KUA_GuiCallback g_queued_callback{};
 void* g_queued_user_data{};
 std::uint32_t g_post_calls{};
 
-std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* user_data)
+KUA_Status fake_post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
     ++g_post_calls;
     g_queued_callback = callback;
@@ -130,7 +130,7 @@ int main()
 
     int queued_call_count = 0;
     auto queued_adapter = kua::make_gui_callback_adapter([&queued_call_count] { ++queued_call_count; });
-    g_fake_post_result = 1;
+    g_fake_post_result = KUA_STATUS_OK;
     const auto queued = dispatch.post(queued_adapter);
     if (queued != kua::dispatch_result::queued || g_post_calls != 1 || g_queued_callback != queued_adapter.callback() ||
         g_queued_user_data != queued_adapter.user_data() || queued_call_count != 0)
@@ -142,31 +142,50 @@ int main()
     if (queued_call_count != 1 || queued_adapter.has_exception())
         return 16;
 
-    g_fake_post_result = 0;
-    const auto rejected = dispatch.post(queued_adapter);
-    if (rejected != kua::dispatch_result::rejected || g_post_calls != 2 || queued_call_count != 1)
+    g_fake_post_result = KUA_STATUS_INVALID_ARGUMENT;
+    const auto invalid_argument = dispatch.post(nullptr, nullptr);
+    if (invalid_argument != kua::dispatch_result::invalid_argument || g_post_calls != 2 || queued_call_count != 1)
         return 17;
 
-    g_fake_post_result = 2;
-    const auto unexpected = dispatch.post(queued_adapter);
-    if (unexpected != kua::dispatch_result::unexpected_status || g_post_calls != 3 || queued_call_count != 1)
+    g_fake_post_result = KUA_STATUS_UNAVAILABLE;
+    const auto unavailable_result = dispatch.post(queued_adapter);
+    if (unavailable_result != kua::dispatch_result::unavailable || g_post_calls != 3 || queued_call_count != 1)
         return 18;
 
-    // Any negative host status is also outside the documented 0/1 contract.
-    g_fake_post_result = -1;
-    const auto negative = dispatch.post(queued_adapter);
-    if (negative != kua::dispatch_result::unexpected_status || g_post_calls != 4 || queued_call_count != 1)
+    g_fake_post_result = KUA_STATUS_SHUTTING_DOWN;
+    const auto shutting_down = dispatch.post(queued_adapter);
+    if (shutting_down != kua::dispatch_result::shutting_down || g_post_calls != 4 || queued_call_count != 1)
         return 19;
+
+    g_fake_post_result = KUA_STATUS_INTERNAL_ERROR;
+    const auto internal_error = dispatch.post(queued_adapter);
+    if (internal_error != kua::dispatch_result::internal_error || g_post_calls != 5 || queued_call_count != 1)
+        return 20;
+
+    g_fake_post_result = KUA_STATUS_NOT_FOUND;
+    const auto unexpected_defined = dispatch.post(queued_adapter);
+    if (unexpected_defined != kua::dispatch_result::unexpected_status || g_post_calls != 6 || queued_call_count != 1)
+        return 21;
+
+    g_fake_post_result = 1;
+    const auto unexpected_legacy = dispatch.post(queued_adapter);
+    if (unexpected_legacy != kua::dispatch_result::unexpected_status || g_post_calls != 7 || queued_call_count != 1)
+        return 22;
+
+    g_fake_post_result = -99;
+    const auto unexpected_unknown = dispatch.post(queued_adapter);
+    if (unexpected_unknown != kua::dispatch_result::unexpected_status || g_post_calls != 8 || queued_call_count != 1)
+        return 23;
 
     // The raw callback overload preserves the callback and user-data addresses.
     int raw_call_count = 0;
-    g_fake_post_result = 1;
-    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 5 ||
+    g_fake_post_result = KUA_STATUS_OK;
+    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 9 ||
         g_queued_callback != &raw_gui_callback || g_queued_user_data != &raw_call_count || raw_call_count != 0)
-        return 20;
+        return 24;
     g_queued_callback(g_queued_user_data);
     if (raw_call_count != 1)
-        return 21;
+        return 25;
 
     return 0;
 }

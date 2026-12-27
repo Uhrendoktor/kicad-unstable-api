@@ -18,8 +18,8 @@
  * @brief Demonstrate deferred GUI-thread dispatch with the C11 KUA capability ABI.
  *
  * The extension queues one callback from its editor-created notification.
- * The callback runs later through the wxWidgets event loop; post_to_gui()
- * returning 1 means queued, not completed.
+ * The callback runs later through the wxWidgets event loop;
+ * post_to_gui() returning KUA_STATUS_OK means queued, not completed.
  */
 
 #include <kicad_unstable_api/plugin_metadata.h>
@@ -77,7 +77,7 @@ static int32_t initialize(const KUA_HostApi* host)
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
     char message[192];
-    int32_t result;
+    KUA_Status result;
 
     if (!g_dispatch_state.host || !context || !context->editor_window)
         return;
@@ -97,9 +97,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     g_dispatch_state.pending = 1;
 
     result = g_dispatch_state.host->dispatch->post_to_gui(on_deferred_gui_callback, &g_dispatch_state);
-    if (result != 1) {
+    if (result != KUA_STATUS_OK) {
         g_dispatch_state.pending = 0;
-        (void)snprintf(message, sizeof(message), "gui-dispatch: queue-rejected|result=%d", (int)result);
+        (void)snprintf(message, sizeof(message), "gui-dispatch: queue-failed|status=%d", (int)result);
         log_message(2, message);
         return;
     }

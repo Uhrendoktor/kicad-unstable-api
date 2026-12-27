@@ -38,7 +38,7 @@ static RecordedCall g_calls[32];
 static size_t g_call_count;
 static KUA_GuiCallback g_queued_callback;
 static void* g_queued_user_data;
-static int32_t g_post_result;
+static KUA_Status g_post_result;
 static uint64_t g_main_menu;
 static MenuPresentationWatch* g_active_watch;
 static int g_popup_mode;
@@ -95,7 +95,7 @@ static int32_t test_menu_popup(uint64_t frame, uint64_t menu, int32_t x, int32_t
     return 1;
 }
 
-static int32_t test_post_to_gui(KUA_GuiCallback callback, void* user_data)
+static KUA_Status test_post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
     record_call(CALL_POST, 0, 0);
     g_queued_callback = callback;
@@ -164,7 +164,7 @@ static void reset_harness(KUA_HostApi* host, KUA_CoreApi* core, KUA_MenusApi* me
     g_call_count = 0;
     g_queued_callback = NULL;
     g_queued_user_data = NULL;
-    g_post_result = 1;
+    g_post_result = KUA_STATUS_OK;
     g_main_menu = UINT64_C(0x300);
     g_active_watch = &g_watches[0];
     g_popup_mode = 0;
@@ -247,7 +247,7 @@ int main(void)
     reset_harness(&host, &core, &menus, &windows, &dispatch);
     watch = g_active_watch;
     g_popup_mode = 1;
-    g_post_result = 0;
+    g_post_result = KUA_STATUS_SHUTTING_DOWN;
     show_popup_menu(watch);
     CHECK(watch->active == 1);
     CHECK(watch->reset_pending == 1);

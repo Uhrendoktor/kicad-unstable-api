@@ -230,8 +230,9 @@ class EditorContext final
     /**
      * @brief Defer a no-argument Python callable to this editor's GUI thread.
      *
-     * @return True when the host accepted the GUI dispatch request. Acceptance
-     * does not guarantee execution before editor reset or plugin shutdown.
+     * @return True only when the host returns KUA_STATUS_OK and accepts the
+     * GUI dispatch request. All operation-specific error statuses return false;
+     * acceptance does not guarantee execution before editor reset or shutdown.
      * @details May be called concurrently from worker threads. Posts are
      * serialized per editor and delivered in FIFO order. Reset/shutdown revoke
      * the session and discard callbacks that have not started. Callback

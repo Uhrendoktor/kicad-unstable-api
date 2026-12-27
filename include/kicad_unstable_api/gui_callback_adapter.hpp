@@ -24,9 +24,10 @@
  * Construct dispatch_client from the process-lifetime KUA_HostApi descriptor.
  * It borrows the optional KUA_DispatchApi table selected by ABI v1. A
  * dispatch_result::queued result means that the host accepted the callback
- * into its event queue; it does not mean that the callback has run. A
- * dispatch_result::rejected result means the host returned zero, while
- * unavailable means that the v1 descriptor did not provide the callback.
+ * into its event queue; it does not mean that the callback has run.
+ * invalid_argument, unavailable, shutting_down and internal_error preserve
+ * the corresponding KUA_Status outcomes; unexpected_status reports a value
+ * outside the result domain defined for this operation.
  *
  * The overload taking gui_callback_adapter queues its stable C trampoline and
  * the adapter's address as user_data. Keep that adapter alive and at the same
@@ -157,10 +158,9 @@ template <typename Callable> [[nodiscard]] auto make_gui_callback_adapter(Callab
  * @brief Outcome of a request to queue work on the editor GUI thread.
  *
  * @details queued means the host accepted the callback, not that it has
- * completed. rejected corresponds to the host's documented zero result.
- * unavailable means the host descriptor or optional dispatch callback is
- * absent. unexpected_status is a defensive result for a host callback that
- * returns a value outside the documented zero/one range.
+ * completed. The remaining values preserve the relevant KUA_Status failures
+ * for this operation. unexpected_status is returned for a valid KUA_Status
+ * value that is not part of this operation's documented result domain.
  * @see KUA_DispatchApi::post_to_gui
  * @see kua_cpp_gui_dispatch
  */
@@ -168,11 +168,15 @@ enum class dispatch_result : std::uint8_t
 {
     /** @brief The host accepted the callback for later GUI-thread delivery. */
     queued,
-    /** @brief The host rejected the callback and did not queue it. */
-    rejected,
-    /** @brief The ABI v1 host did not provide a usable dispatch callback. */
+    /** @brief The callback pointer was NULL. */
+    invalid_argument,
+    /** @brief The host descriptor, dispatch callback or wx event loop is unavailable. */
     unavailable,
-    /** @brief The host returned a value other than the documented zero or one. */
+    /** @brief The host has disabled GUI dispatch during shutdown. */
+    shutting_down,
+    /** @brief The host could not queue the event because of an internal failure. */
+    internal_error,
+    /** @brief The host returned a status outside the documented Dispatch result domain. */
     unexpected_status
 };
 
@@ -220,9 +224,10 @@ class dispatch_client final
      * GUI dispatch remains enabled.
      * @param user_data Extension-owned context pointer passed unchanged to
      * the callback; the host never copies or owns it.
-     * @return queued when the host returns 1, rejected when it returns 0,
-     * unavailable when no dispatch callback is present, or unexpected_status
-     * for any other host result.
+     * @return queued for KUA_STATUS_OK; invalid_argument, unavailable,
+     * shutting_down or internal_error for the corresponding KUA_Status;
+     * unavailable when the Dispatch callback is absent; or unexpected_status
+     * for a status that is not defined for this operation.
      *
      * @details The callback is not invoked inline. A queued result does not
      * prove completion. Keep user_data alive until callback delivery or until
@@ -234,12 +239,21 @@ class dispatch_client final
         if (!available())
             return dispatch_result::unavailable;
 
-        const std::int32_t result = m_dispatch->post_to_gui(callback, user_data);
-        if (result == 1)
+        const KUA_Status result = m_dispatch->post_to_gui(callback, user_data);
+        switch (result) {
+        case KUA_STATUS_OK:
             return dispatch_result::queued;
-        if (result == 0)
-            return dispatch_result::rejected;
-        return dispatch_result::unexpected_status;
+        case KUA_STATUS_INVALID_ARGUMENT:
+            return dispatch_result::invalid_argument;
+        case KUA_STATUS_UNAVAILABLE:
+            return dispatch_result::unavailable;
+        case KUA_STATUS_SHUTTING_DOWN:
+            return dispatch_result::shutting_down;
+        case KUA_STATUS_INTERNAL_ERROR:
+            return dispatch_result::internal_error;
+        default:
+            return dispatch_result::unexpected_status;
+        }
     }
 
     /**

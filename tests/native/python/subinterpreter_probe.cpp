@@ -283,7 +283,7 @@ std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::u
     return 1;
 }
 
-std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
+KUA_Status fake_post_to_gui(KUA_GuiCallback callback, void* data)
 {
     const int attempt = g_dispatch_attempts.fetch_add(1, std::memory_order_relaxed);
     if (attempt == 0 && g_fail_first_dispatch.exchange(false, std::memory_order_acq_rel)) {
@@ -295,7 +295,7 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
         std::unique_lock lock(g_dispatch_mutex);
         (void)g_dispatch_condition.wait_for(lock, std::chrono::milliseconds(150),
                                             [] { return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2; });
-        return 0;
+        return KUA_STATUS_INTERNAL_ERROR;
     }
 
     if (g_block_next_dispatch.exchange(false, std::memory_order_acq_rel)) {
@@ -307,7 +307,7 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
             g_dispatch_condition.wait_for(lock, std::chrono::seconds(2), [] { return g_release_blocked_dispatch; });
         g_dispatch_waiting = false;
         g_release_blocked_dispatch = false;
-        return released ? 1 : 0;
+        return released ? KUA_STATUS_OK : KUA_STATUS_INTERNAL_ERROR;
     }
 
     {
@@ -315,7 +315,7 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
         g_queued_gui_callbacks.emplace_back(callback, data);
     }
     g_dispatch_condition.notify_all();
-    return 1;
+    return KUA_STATUS_OK;
 }
 
 void pump_one_queued_gui_callback()
