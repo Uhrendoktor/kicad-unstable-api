@@ -458,7 +458,9 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         const int32_t active_path_before_length = state.host->editor->ui_schematic_get_current_sheet_path(
             context->editor_window, active_path_before, sizeof(active_path_before));
         const int32_t selection_before = state.host->editor->ui_selection_get_count(context->editor_window);
-        const int32_t modified_before = state.host->editor->ui_document_is_modified(context->editor_window);
+        int32_t modified_before = -1;
+        const KUA_Status modified_before_status =
+            state.host->editor->ui_document_is_modified(context->editor_window, &modified_before);
 
         char class_a[128]{};
         char class_b[128]{};
@@ -534,12 +536,16 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             &invalid_left, &invalid_top, &invalid_right, &invalid_bottom);
 
         const int32_t selection_after = state.host->editor->ui_selection_get_count(context->editor_window);
-        const int32_t modified_after = state.host->editor->ui_document_is_modified(context->editor_window);
+        int32_t modified_after = -1;
+        const KUA_Status modified_after_status =
+            state.host->editor->ui_document_is_modified(context->editor_window, &modified_after);
         const int32_t active_path_after_length = state.host->editor->ui_schematic_get_current_sheet_path(
             context->editor_window, active_path_after, sizeof(active_path_after));
         const bool read_only_unchanged = selection_before >= 0 && selection_after == selection_before &&
-                                         modified_before >= 0 && modified_after == modified_before &&
-                                         active_path_before_length > 0 &&
+                                         modified_before_status == KUA_STATUS_OK &&
+                                         modified_after_status == KUA_STATUS_OK &&
+                                         (modified_before == 0 || modified_before == 1) &&
+                                         modified_after == modified_before && active_path_before_length > 0 &&
                                          active_path_after_length == active_path_before_length &&
                                          std::string(active_path_before) == active_path_after;
         const bool non_active_path_queried =

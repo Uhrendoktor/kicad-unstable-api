@@ -62,9 +62,9 @@
  * out-of-range index without writes, or -1 on error. Indices are snapshot-local;
  * neither method changes the active sheet or retains native state.
  *
- * @c document_is_modified() maps native 1/0 to true/false and returns
- * @c std::nullopt for a missing operation, invalid frame, wrong thread or
- * unexpected host status.
+ * @c document_is_modified() reads the modified flag through a separate output parameter.
+ * It maps KUA_STATUS_OK with output 1/0 to true/false and returns @c std::nullopt for
+ * a missing operation, invalid frame, wrong thread, shutdown or unexpected host status.
  *
  * Calls remain synchronous and subject to the native Editor contract. The
  * wrapper rejects a zero frame token locally, but does not prove that a
@@ -263,8 +263,9 @@ class editor_document_client final
      *
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @return True when modified, false when clean, or std::nullopt when the operation/table/frame is unavailable,
-     * the host reports an error, or it returns an unexpected status.
-     * @details Native status 1 maps to true and 0 maps to false; every other value is treated as unavailable.
+     * the host reports an error, or the output is outside the documented 0/1 domain.
+     * @details The host returns KUA_Status separately from the int32_t modified-state output. Only
+     * KUA_STATUS_OK with output 1 maps to true and output 0 maps to false; every error maps to std::nullopt.
      * The host retains responsibility for stale-handle, editor-context and GUI-thread validation.
      * @see KUA_EditorApi::ui_document_is_modified
      */
@@ -273,14 +274,14 @@ class editor_document_client final
         if (!m_editor || !m_editor->ui_document_is_modified || !editor_frame)
             return std::nullopt;
 
-        switch (m_editor->ui_document_is_modified(editor_frame.value())) {
-        case 1:
-            return true;
-        case 0:
-            return false;
-        default:
+        std::int32_t is_modified = -1;
+        if (m_editor->ui_document_is_modified(editor_frame.value(), &is_modified) != KUA_STATUS_OK)
             return std::nullopt;
-        }
+        if (is_modified == 1)
+            return true;
+        if (is_modified == 0)
+            return false;
+        return std::nullopt;
     }
 
     /**
