@@ -444,6 +444,28 @@ class window_client final
     }
 
     /**
+     * @brief Read a native window size in screen pixels.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param width Required caller-owned output pointer for the window width; it must not overlap `height`.
+     * @param height Required caller-owned output pointer for the window height; it must not overlap `width`.
+     * @return applied when the host returns 1; error when the table, function, handle or output pointers are invalid
+     * or the host rejects the operation. Output storage is unchanged on error.
+     * @details The host rejects aliased or partially overlapping output byte ranges before resolving the native
+     * window. The caller retains ownership of both output values, and the host enforces the GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_get_size
+     */
+    [[nodiscard]] window_operation_result get_size(window_handle window, std::int32_t* width,
+                                                   std::int32_t* height) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_get_size || !window || !width || !height)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_get_size(window.value(), width, height) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
      * @brief Move a native window within its parent's coordinate system.
      *
      * @param window Live editor-scoped KUA window handle.
@@ -462,6 +484,28 @@ class window_client final
             return window_operation_result::error;
 
         return m_windows->ui_window_set_position(window.value(), x, y) == 1 ? window_operation_result::applied
+                                                                            : window_operation_result::error;
+    }
+
+    /**
+     * @brief Read a native window position in its parent's coordinate system.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param x Required caller-owned output pointer for the X position; it must not overlap `y`.
+     * @param y Required caller-owned output pointer for the Y position; it must not overlap `x`.
+     * @return applied when the host returns 1; error when the table, function, handle or output pointers are invalid
+     * or the host rejects the operation. Output storage is unchanged on error.
+     * @details The host rejects aliased or partially overlapping output byte ranges before resolving the native
+     * window. The caller retains ownership of both output values, and the host enforces the GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_get_position
+     */
+    [[nodiscard]] window_operation_result get_position(window_handle window, std::int32_t* x,
+                                                       std::int32_t* y) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_get_position || !window || !x || !y)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_get_position(window.value(), x, y) == 1 ? window_operation_result::applied
                                                                             : window_operation_result::error;
     }
 

@@ -148,10 +148,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
                 )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_builtin_document_field_kind_values_are_stable(self) -> None:
+def test_builtin_document_field_kind_values_are_stable(self) -> None:
         source = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
         self.assertIn("typedef enum KUA_UiDocumentFieldKind", source)
         self.assertEqual(
@@ -171,3 +168,6 @@ if __name__ == "__main__":
         self.assertIn("raw stored EDA_TEXT value", source)
         self.assertIn("PCB_FIELD", source)
         self.assertIn("field_found=1", source)
+
+if __name__ == "__main__":
+    unittest.main()
