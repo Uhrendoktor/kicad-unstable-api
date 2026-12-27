@@ -28,10 +28,10 @@ struct KUA_NativePreviewBridgeV1
     uint32_t editor_kind;
     uint32_t supported_kinds;
 
-    int32_t (*create)(void* kiway, void* parent, uint32_t kind, const KUA_PreviewOptions* options,
-                      void** state_out, void** window_out);
-    int32_t (*load_symbol)(void* state, const char* library_nickname, const char* symbol_name,
-                           int32_t unit, uint32_t body_style);
+    int32_t (*create)(void* kiway, void* parent, uint32_t kind, const KUA_PreviewOptions* options, void** state_out,
+                      void** window_out);
+    int32_t (*load_symbol)(void* state, const char* library_nickname, const char* symbol_name, int32_t unit,
+                           uint32_t body_style);
     int32_t (*load_schematic)(void* state, const char* project_path, const char* schematic_path);
     int32_t (*load_footprint)(void* state, const char* library_nickname, const char* footprint_name);
     int32_t (*load_pcb_layout)(void* state, const char* project_path, const char* board_path);

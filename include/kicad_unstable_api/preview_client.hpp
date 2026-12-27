@@ -70,7 +70,7 @@ struct symbol_preview_source
 /** @brief Typed value identifying a root schematic and the project context for its hierarchy. */
 struct schematic_preview_source
 {
-    std::string project_path;         ///< Path to the owning .kicad_pro file.
+    std::string project_path;        ///< Path to the owning .kicad_pro file.
     std::string root_schematic_path; ///< Path to the root .kicad_sch file.
 };
 
@@ -170,8 +170,7 @@ class preview_widget final
     preview_widget(const preview_widget&) = delete;
     preview_widget& operator=(const preview_widget&) = delete;
     preview_widget(preview_widget&& other) noexcept
-        : m_api(std::exchange(other.m_api, nullptr)),
-          m_handle(std::exchange(other.m_handle, preview_handle{})),
+        : m_api(std::exchange(other.m_api, nullptr)), m_handle(std::exchange(other.m_handle, preview_handle{})),
           m_window(std::exchange(other.m_window, window_handle{})), m_kind(other.m_kind)
     {}
     preview_widget& operator=(preview_widget&&) = delete;
@@ -200,9 +199,9 @@ class preview_widget final
             !detail::valid_preview_string(source.library_nickname, 255) ||
             !detail::valid_preview_string(source.symbol_name, 255) || source.unit < 1)
             return preview_status::error;
-        return detail::preview_outcome(m_api->ui_preview_load_symbol(
-            m_handle.value(), source.library_nickname.c_str(), source.symbol_name.c_str(), source.unit,
-            static_cast<std::uint32_t>(source.body_style)));
+        return detail::preview_outcome(m_api->ui_preview_load_symbol(m_handle.value(), source.library_nickname.c_str(),
+                                                                     source.symbol_name.c_str(), source.unit,
+                                                                     static_cast<std::uint32_t>(source.body_style)));
     }
 
     /**
@@ -217,14 +216,15 @@ class preview_widget final
             !detail::valid_preview_string(source.project_path) ||
             !detail::valid_preview_string(source.root_schematic_path))
             return preview_status::error;
-        return detail::preview_outcome(m_api->ui_preview_load_schematic(
-            m_handle.value(), source.project_path.c_str(), source.root_schematic_path.c_str()));
+        return detail::preview_outcome(m_api->ui_preview_load_schematic(m_handle.value(), source.project_path.c_str(),
+                                                                        source.root_schematic_path.c_str()));
     }
 
     /**
      * @brief Load one configured library footprint into the native PCB footprint preview.
      * @param source Configured footprint-library nickname and exact item name.
-     * @return applied on success; not_applied when the configured library item is missing; error on invalid kind/source.
+     * @return applied on success; not_applied when the configured library item is missing; error on invalid
+     * kind/source.
      * @see KUA_PreviewApi::ui_preview_load_footprint
      */
     [[nodiscard]] preview_status load(const footprint_preview_source& source) const noexcept
@@ -248,8 +248,8 @@ class preview_widget final
         if (!m_api || m_kind != preview_kind::pcb_layout || !m_api->ui_preview_load_pcb_layout ||
             !detail::valid_preview_string(source.project_path) || !detail::valid_preview_string(source.board_path))
             return preview_status::error;
-        return detail::preview_outcome(m_api->ui_preview_load_pcb_layout(
-            m_handle.value(), source.project_path.c_str(), source.board_path.c_str()));
+        return detail::preview_outcome(m_api->ui_preview_load_pcb_layout(m_handle.value(), source.project_path.c_str(),
+                                                                         source.board_path.c_str()));
     }
 
     /**
@@ -395,8 +395,8 @@ class preview_client final
         raw_options.flags = options.flags;
         std::uint64_t preview_token{};
         std::uint64_t window_token{};
-        const auto result = m_api->ui_preview_create(m_editor_frame.value(), parent.value(), numeric_kind,
-                                                     &raw_options, &preview_token, &window_token);
+        const auto result = m_api->ui_preview_create(m_editor_frame.value(), parent.value(), numeric_kind, &raw_options,
+                                                     &preview_token, &window_token);
         if (result == 0)
             return {preview_create_status::unsupported, std::nullopt};
         if (result != 1 || preview_token == 0 || window_token == 0) {
@@ -405,8 +405,8 @@ class preview_client final
             return {};
         }
         return {preview_create_status::created,
-                std::optional<preview_widget>(preview_widget(
-                    m_api, preview_handle(preview_token), window_handle(window_token), kind))};
+                std::optional<preview_widget>(
+                    preview_widget(m_api, preview_handle(preview_token), window_handle(window_token), kind))};
     }
 
     /**
@@ -421,7 +421,7 @@ class preview_client final
      */
     template <typename Source>
     [[nodiscard]] preview_load_creation create_and_load(window_handle parent, const Source& source,
-                                                         preview_options options = {}) const noexcept
+                                                        preview_options options = {}) const noexcept
     {
         auto created = create(parent, detail::source_kind<Source>(), options);
         if (!created.widget)
@@ -439,13 +439,11 @@ class preview_client final
 
     /** @brief Variant convenience overload; the contained source type selects the native renderer. */
     [[nodiscard]] preview_load_creation create_and_load(window_handle parent, const preview_source& source,
-                                                         preview_options options = {}) const noexcept
+                                                        preview_options options = {}) const noexcept
     {
-        return std::visit(
-            [this, parent, options](const auto& typed_source) {
-                return create_and_load(parent, typed_source, options);
-            },
-            source);
+        return std::visit([this, parent, options](
+                              const auto& typed_source) { return create_and_load(parent, typed_source, options); },
+                          source);
     }
 
   private:
@@ -454,4 +452,3 @@ class preview_client final
 };
 
 } // namespace kua
-

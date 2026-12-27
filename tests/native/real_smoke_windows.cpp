@@ -160,8 +160,8 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         if (!panel || !frame_window || !preview_api || !preview_api->ui_preview_create)
             break;
 
-        probe.created = preview_api->ui_preview_create(frame_window, panel, probe.kind, nullptr,
-                                                       &probe.preview, &probe.window);
+        probe.created =
+            preview_api->ui_preview_create(frame_window, panel, probe.kind, nullptr, &probe.preview, &probe.window);
 
         if (probe.created != 1)
             continue;
@@ -171,31 +171,31 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         switch (probe.kind) {
         case KUA_PREVIEW_SYMBOL:
             probe.loaded = preview_api->ui_preview_load_symbol
-                               ? preview_api->ui_preview_load_symbol(
-                                     probe.preview, "Device", "R", 1, KUA_PREVIEW_SYMBOL_BODY_NORMAL)
+                               ? preview_api->ui_preview_load_symbol(probe.preview, "Device", "R", 1,
+                                                                     KUA_PREVIEW_SYMBOL_BODY_NORMAL)
                                : -1;
             break;
 
         case KUA_PREVIEW_SCHEMATIC:
             if (schematic_file_exists && preview_api->ui_preview_load_schematic) {
-                probe.loaded = preview_api->ui_preview_load_schematic(
-                    probe.preview, project_path_utf8.c_str(), schematic_path_utf8.c_str());
+                probe.loaded = preview_api->ui_preview_load_schematic(probe.preview, project_path_utf8.c_str(),
+                                                                      schematic_path_utf8.c_str());
             } else {
                 probe.loaded = 0;
             }
             break;
 
         case KUA_PREVIEW_FOOTPRINT:
-            probe.loaded = preview_api->ui_preview_load_footprint
-                               ? preview_api->ui_preview_load_footprint(
-                                     probe.preview, "Resistor_SMD", "R_0603_1608Metric")
-                               : -1;
+            probe.loaded =
+                preview_api->ui_preview_load_footprint
+                    ? preview_api->ui_preview_load_footprint(probe.preview, "Resistor_SMD", "R_0603_1608Metric")
+                    : -1;
             break;
 
         case KUA_PREVIEW_PCB_LAYOUT:
             if (board_file_exists && preview_api->ui_preview_load_pcb_layout) {
-                probe.loaded = preview_api->ui_preview_load_pcb_layout(
-                    probe.preview, project_path_utf8.c_str(), board_path_utf8.c_str());
+                probe.loaded = preview_api->ui_preview_load_pcb_layout(probe.preview, project_path_utf8.c_str(),
+                                                                       board_path_utf8.c_str());
             } else {
                 probe.loaded = 0;
             }
@@ -207,9 +207,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         }
 
         if (probe.loaded == 1) {
-            probe.refreshed = preview_api->ui_preview_refresh
-                                  ? preview_api->ui_preview_refresh(probe.preview)
-                                  : -1;
+            probe.refreshed = preview_api->ui_preview_refresh ? preview_api->ui_preview_refresh(probe.preview) : -1;
 
             KUA_PreviewViewport viewport{};
             viewport.struct_size = sizeof(viewport);
@@ -225,16 +223,12 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
 #endif
         }
 
-        probe.destroyed = preview_api->ui_preview_destroy
-                              ? preview_api->ui_preview_destroy(probe.preview)
-                              : -1;
-        probe.stale_preview = preview_api->ui_preview_refresh
-                                  ? preview_api->ui_preview_refresh(probe.preview)
-                                  : 0;
+        probe.destroyed = preview_api->ui_preview_destroy ? preview_api->ui_preview_destroy(probe.preview) : -1;
+        probe.stale_preview = preview_api->ui_preview_refresh ? preview_api->ui_preview_refresh(probe.preview) : 0;
 
         char stale_preview_class[64]{};
-        probe.stale_window = state.host->windows->ui_window_get_class_name(
-            probe.window, stale_preview_class, sizeof(stale_preview_class));
+        probe.stale_window = state.host->windows->ui_window_get_class_name(probe.window, stale_preview_class,
+                                                                           sizeof(stale_preview_class));
     }
 
     const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;
@@ -250,32 +244,29 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
                     [](const NativePreviewProbe& probe) { return probe.created == 0; });
 
-    const bool expected_preview_factories_created =
-        native_preview_probes[common_preview_index].created == 1 &&
-        native_preview_probes[document_preview_index].created == 1 &&
-        native_preview_probes[foreign_common_preview_index].created == 0 &&
-        native_preview_probes[foreign_document_preview_index].created == 0;
+    const bool expected_preview_factories_created = native_preview_probes[common_preview_index].created == 1 &&
+                                                    native_preview_probes[document_preview_index].created == 1 &&
+                                                    native_preview_probes[foreign_common_preview_index].created == 0 &&
+                                                    native_preview_probes[foreign_document_preview_index].created == 0;
 
-    const bool native_preview_lifecycle_ok =
-        expected_preview_factories_created &&
-        native_preview_probes[common_preview_index].sized > 0 &&
-        native_preview_probes[common_preview_index].destroyed > 0 &&
-        native_preview_probes[common_preview_index].stale_preview == -1 &&
-        native_preview_probes[common_preview_index].stale_window == -1 &&
-        native_preview_probes[document_preview_index].sized > 0 &&
-        native_preview_probes[document_preview_index].destroyed > 0 &&
-        native_preview_probes[document_preview_index].stale_preview == -1 &&
-        native_preview_probes[document_preview_index].stale_window == -1;
+    const bool native_preview_lifecycle_ok = expected_preview_factories_created &&
+                                             native_preview_probes[common_preview_index].sized > 0 &&
+                                             native_preview_probes[common_preview_index].destroyed > 0 &&
+                                             native_preview_probes[common_preview_index].stale_preview == -1 &&
+                                             native_preview_probes[common_preview_index].stale_window == -1 &&
+                                             native_preview_probes[document_preview_index].sized > 0 &&
+                                             native_preview_probes[document_preview_index].destroyed > 0 &&
+                                             native_preview_probes[document_preview_index].stale_preview == -1 &&
+                                             native_preview_probes[document_preview_index].stale_window == -1;
 
     const NativePreviewProbe& common_preview = native_preview_probes[common_preview_index];
-    const bool native_preview_common_loads_ok =
-        common_preview.loaded == 1 && common_preview.refreshed == 1 &&
-        common_preview.viewport_read == 1 && common_preview.viewport_set == 1;
+    const bool native_preview_common_loads_ok = common_preview.loaded == 1 && common_preview.refreshed == 1 &&
+                                                common_preview.viewport_read == 1 && common_preview.viewport_set == 1;
 
     const bool document_file_exists = schematic_editor ? schematic_file_exists : board_file_exists;
-    const bool native_preview_document_loads_ok =
-        document_file_exists ? native_preview_probes[document_preview_index].loaded == 1
-                             : native_preview_probes[document_preview_index].loaded == 0;
+    const bool native_preview_document_loads_ok = document_file_exists
+                                                      ? native_preview_probes[document_preview_index].loaded == 1
+                                                      : native_preview_probes[document_preview_index].loaded == 0;
     const bool native_preview_document_seen = native_preview_probes[document_preview_index].loaded == 1;
 
     const bool native_previews_ok =

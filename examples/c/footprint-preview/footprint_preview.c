@@ -58,12 +58,11 @@ static void on_editor_window_event(uint64_t window, uint32_t event_kind, void* u
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log ||
-        !host->previews || !host->previews->ui_preview_create || !host->previews->ui_preview_load_footprint ||
-        !host->windows || !host->windows->ui_window_create || !host->windows->ui_window_destroy ||
-        !host->windows->ui_window_observe || !host->windows->ui_window_unobserve ||
-        !host->windows->ui_window_set_position || !host->windows->ui_window_set_size ||
-        !host->windows->ui_window_show || !host->windows->ui_window_layout)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->previews ||
+        !host->previews->ui_preview_create || !host->previews->ui_preview_load_footprint || !host->windows ||
+        !host->windows->ui_window_create || !host->windows->ui_window_destroy || !host->windows->ui_window_observe ||
+        !host->windows->ui_window_unobserve || !host->windows->ui_window_set_position ||
+        !host->windows->ui_window_set_size || !host->windows->ui_window_show || !host->windows->ui_window_layout)
         return 0;
     g_state.host = host;
     return 1;
@@ -87,24 +86,22 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (!g_state.observer)
         goto failed;
 
-    g_state.panel = windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1,
-                                              "Native footprint preview", 0);
+    g_state.panel =
+        windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, "Native footprint preview", 0);
     if (!g_state.panel || windows->ui_window_set_position(g_state.panel, 24, 24) != 1 ||
         windows->ui_window_set_size(g_state.panel, 440, 300) != 1)
         goto failed;
 
     created = previews->ui_preview_create(context->editor_window, g_state.panel, KUA_PREVIEW_FOOTPRINT, &options,
-                                           &g_state.preview, &g_state.preview_window);
+                                          &g_state.preview, &g_state.preview_window);
     if (created != 1 || !g_state.preview || !g_state.preview_window)
         goto failed;
 
     if (windows->ui_window_set_position(g_state.preview_window, 8, 8) != 1 ||
         windows->ui_window_set_size(g_state.preview_window, 420, 260) != 1 ||
         previews->ui_preview_load_footprint(g_state.preview, "Resistor_SMD", "R_0603_1608Metric") != 1 ||
-        previews->ui_preview_fit(g_state.preview) != 1 ||
-        windows->ui_window_layout(g_state.panel) < 0 ||
-        windows->ui_window_show(g_state.preview_window, 1) < 0 ||
-        windows->ui_window_show(g_state.panel, 1) < 0)
+        previews->ui_preview_fit(g_state.preview) != 1 || windows->ui_window_layout(g_state.panel) < 0 ||
+        windows->ui_window_show(g_state.preview_window, 1) < 0 || windows->ui_window_show(g_state.panel, 1) < 0)
         goto failed;
 
     (void)snprintf(message, sizeof(message), "footprint-preview: ready|preview=%llu",
@@ -137,9 +134,6 @@ static void on_editor_reset(uint32_t editor_kind)
     clear_handles();
 }
 
-static void shutdown_extension(void)
-{
-    (void)memset(&g_state, 0, sizeof(g_state));
-}
+static void shutdown_extension(void) { (void)memset(&g_state, 0, sizeof(g_state)); }
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, on_editor_reset, shutdown_extension)

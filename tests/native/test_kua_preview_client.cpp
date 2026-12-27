@@ -33,8 +33,8 @@ std::int32_t fake_create(std::uint64_t frame, std::uint64_t parent, std::uint32_
     return 1;
 }
 
-std::int32_t fake_symbol(std::uint64_t preview, const char* library, const char* symbol,
-                         std::int32_t unit, std::uint32_t body)
+std::int32_t fake_symbol(std::uint64_t preview, const char* library, const char* symbol, std::int32_t unit,
+                         std::uint32_t body)
 {
     ++g_symbol_loads;
     assert(preview == kPreview && std::strcmp(library, "Device") == 0 && std::strcmp(symbol, "R") == 0);
@@ -66,8 +66,16 @@ std::int32_t fake_board(std::uint64_t preview, const char* project, const char* 
     return 0;
 }
 
-std::int32_t fake_fit(std::uint64_t preview) { ++g_fit_calls; return preview == kPreview ? 1 : -1; }
-std::int32_t fake_refresh(std::uint64_t preview) { ++g_refresh_calls; return preview == kPreview ? 1 : -1; }
+std::int32_t fake_fit(std::uint64_t preview)
+{
+    ++g_fit_calls;
+    return preview == kPreview ? 1 : -1;
+}
+std::int32_t fake_refresh(std::uint64_t preview)
+{
+    ++g_refresh_calls;
+    return preview == kPreview ? 1 : -1;
+}
 
 std::int32_t fake_get_viewport(std::uint64_t preview, KUA_PreviewViewport* viewport)
 {
@@ -89,7 +97,11 @@ std::int32_t fake_set_viewport(std::uint64_t preview, const KUA_PreviewViewport*
                : -1;
 }
 
-std::int32_t fake_destroy(std::uint64_t preview) { ++g_destroy_calls; return preview == kPreview ? 1 : -1; }
+std::int32_t fake_destroy(std::uint64_t preview)
+{
+    ++g_destroy_calls;
+    return preview == kPreview ? 1 : -1;
+}
 
 KUA_PreviewApi make_api()
 {
@@ -116,8 +128,7 @@ void test_each_source(const preview_client& client)
     assert(symbol.widget->kind() == preview_kind::symbol && symbol.widget->window().value() == kWindow);
     assert(symbol.widget->load(symbol_preview_source{"Device", "R", 2, preview_symbol_body_style::demorgan}) ==
            preview_status::applied);
-    assert(symbol.widget->load(footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"}) ==
-           preview_status::error);
+    assert(symbol.widget->load(footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"}) == preview_status::error);
     assert(symbol.widget->destroy() == preview_status::applied);
 
     auto schematic = client.create(parent, preview_kind::schematic);

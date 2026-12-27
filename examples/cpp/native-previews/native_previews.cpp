@@ -46,8 +46,8 @@ void on_editor_window_created(const KUA_EditorContext* context)
         return;
 
     const window_client windows(g_host);
-    const auto parent = windows.create(window_handle(context->editor_window), KUA_UI_WINDOW_PANEL, -1,
-                                       "Native preview example", 0);
+    const auto parent =
+        windows.create(window_handle(context->editor_window), KUA_UI_WINDOW_PANEL, -1, "Native preview example", 0);
     if (!parent)
         return;
     g_panel = *parent;
@@ -62,12 +62,10 @@ void on_editor_window_created(const KUA_EditorContext* context)
     panel_window->SetSizer(sizer);
 
     // Extensions choose among these typed sources based on the selected library record or block implementation.
-    const kua::preview_source symbol = kua::symbol_preview_source{"Device", "R", 1,
-                                                                  kua::preview_symbol_body_style::normal};
-    const kua::preview_source schematic =
-        kua::schematic_preview_source{"project.kicad_pro", "root.kicad_sch"};
-    const kua::preview_source footprint =
-        kua::footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"};
+    const kua::preview_source symbol =
+        kua::symbol_preview_source{"Device", "R", 1, kua::preview_symbol_body_style::normal};
+    const kua::preview_source schematic = kua::schematic_preview_source{"project.kicad_pro", "root.kicad_sch"};
+    const kua::preview_source footprint = kua::footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"};
     const kua::preview_source board = kua::pcb_layout_preview_source{"project.kicad_pro", "layout.kicad_pcb"};
     (void)symbol;
     (void)schematic;

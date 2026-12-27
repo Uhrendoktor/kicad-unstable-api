@@ -59,11 +59,9 @@ _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) 
                "Canvas candidate lookup must be appended to the graphics capability");
 _Static_assert(offsetof(KUA_HostApi, previews) > offsetof(KUA_HostApi, graphics),
                "Preview capability pointer must append to the root host descriptor");
-_Static_assert(offsetof(KUA_PreviewApi, ui_preview_destroy) >
-                   offsetof(KUA_PreviewApi, ui_preview_set_viewport),
+_Static_assert(offsetof(KUA_PreviewApi, ui_preview_destroy) > offsetof(KUA_PreviewApi, ui_preview_set_viewport),
                "Preview destroy must follow common viewport operations");
-_Static_assert(sizeof(KUA_PreviewOptions) == 2u * sizeof(uint32_t),
-               "Preview options must use fixed-width fields");
+_Static_assert(sizeof(KUA_PreviewOptions) == 2u * sizeof(uint32_t), "Preview options must use fixed-width fields");
 _Static_assert(offsetof(KUA_PreviewViewport, center_x_iu) ==
                    ((sizeof(uint32_t) + _Alignof(double) - 1u) / _Alignof(double)) * _Alignof(double),
                "Viewport camera values must follow struct_size at natural double alignment");
@@ -140,7 +138,7 @@ static int32_t test_canvas_query_unique_item_candidate(
 }
 
 static int32_t test_preview_create(uint64_t editor_frame, uint64_t parent, uint32_t kind,
-                                    const KUA_PreviewOptions* options, uint64_t* preview, uint64_t* window)
+                                   const KUA_PreviewOptions* options, uint64_t* preview, uint64_t* window)
 {
     if (editor_frame != 7u || parent != 8u || !options || options->struct_size != sizeof(*options) ||
         options->flags != 0u || !preview || !window || kind < KUA_PREVIEW_SYMBOL || kind > KUA_PREVIEW_PCB_LAYOUT)
@@ -150,8 +148,8 @@ static int32_t test_preview_create(uint64_t editor_frame, uint64_t parent, uint3
     return 1;
 }
 
-static int32_t test_preview_load_symbol(uint64_t preview, const char* library, const char* symbol,
-                                        int32_t unit, uint32_t body_style)
+static int32_t test_preview_load_symbol(uint64_t preview, const char* library, const char* symbol, int32_t unit,
+                                        uint32_t body_style)
 {
     return preview == UINT64_C(0x12345678) && library && symbol && unit == 1 &&
                    body_style == KUA_PREVIEW_SYMBOL_BODY_NORMAL
@@ -433,8 +431,8 @@ int main(void)
             host.previews->ui_preview_load_footprint(preview, "Resistor_SMD", "R_0603_1608Metric") != 1 ||
             host.previews->ui_preview_load_pcb_layout(preview, "project.kicad_pro", "layout.kicad_pcb") != 1 ||
             host.previews->ui_preview_fit(preview) != 1 || host.previews->ui_preview_refresh(preview) != 1 ||
-            host.previews->ui_preview_get_viewport(preview, &viewport) != 1 ||
-            viewport.center_x_iu != 125.0 || viewport.center_y_iu != -250.0 || viewport.scale != 0.5 ||
+            host.previews->ui_preview_get_viewport(preview, &viewport) != 1 || viewport.center_x_iu != 125.0 ||
+            viewport.center_y_iu != -250.0 || viewport.scale != 0.5 ||
             host.previews->ui_preview_set_viewport(preview, &viewport) != 1 ||
             host.previews->ui_preview_destroy(preview) != 1)
             return 13;

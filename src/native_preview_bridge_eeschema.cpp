@@ -36,18 +36,18 @@ namespace
 
 class KUA_SYMBOL_PREVIEW final : public SYMBOL_PREVIEW_WIDGET
 {
-public:
-    KUA_SYMBOL_PREVIEW( wxWindow* aParent, KIWAY* aKiway ) :
-            SYMBOL_PREVIEW_WIDGET( aParent, aKiway, false, EDA_DRAW_PANEL_GAL::GAL_TYPE_MODERN )
+  public:
+    KUA_SYMBOL_PREVIEW(wxWindow* aParent, KIWAY* aKiway)
+        : SYMBOL_PREVIEW_WIDGET(aParent, aKiway, false, EDA_DRAW_PANEL_GAL::GAL_TYPE_MODERN)
     {
-        SetMinSize( wxSize( 80, 60 ) );
+        SetMinSize(wxSize(80, 60));
     }
 
     bool HasContent() const { return m_previewItem != nullptr; }
 
     bool Fit()
     {
-        if( !m_previewItem )
+        if (!m_previewItem)
             return false;
 
         fitOnDrawArea();
@@ -57,36 +57,27 @@ public:
 
     bool RefreshPreview()
     {
-        if( !m_preview )
+        if (!m_preview)
             return false;
 
         m_preview->ForceRefresh();
         return true;
     }
 
-    KIGFX::VIEW* NativeView() const
-    {
-        return m_preview ? m_preview->GetView() : nullptr;
-    }
+    KIGFX::VIEW* NativeView() const { return m_preview ? m_preview->GetView() : nullptr; }
 };
-
 
 class KUA_SCHEMATIC_PREVIEW final : public SCH_DESIGN_BLOCK_PREVIEW_WIDGET
 {
-public:
-    KUA_SCHEMATIC_PREVIEW( wxWindow* aParent, KIWAY* aKiway ) :
-            SCH_DESIGN_BLOCK_PREVIEW_WIDGET( aParent, EDA_DRAW_PANEL_GAL::GAL_TYPE_MODERN, false ),
-            m_kiway( aKiway )
+  public:
+    KUA_SCHEMATIC_PREVIEW(wxWindow* aParent, KIWAY* aKiway)
+        : SCH_DESIGN_BLOCK_PREVIEW_WIDGET(aParent, EDA_DRAW_PANEL_GAL::GAL_TYPE_MODERN, false), m_kiway(aKiway)
     {
-        SetMinSize( wxSize( 100, 80 ) );
+        SetMinSize(wxSize(100, 80));
 
-        m_sheetChoice = new wxChoice( this, wxID_ANY );
-        m_outerSizer->Insert( 0, m_sheetChoice, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 4 );
-        m_sheetChoice->Bind( wxEVT_CHOICE,
-                             [this]( wxCommandEvent& aEvent )
-                             {
-                                 renderSheet( aEvent.GetSelection() );
-                             } );
+        m_sheetChoice = new wxChoice(this, wxID_ANY);
+        m_outerSizer->Insert(0, m_sheetChoice, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 4);
+        m_sheetChoice->Bind(wxEVT_CHOICE, [this](wxCommandEvent& aEvent) { renderSheet(aEvent.GetSelection()); });
         Layout();
     }
 
@@ -95,37 +86,33 @@ public:
         // The base preview destructor only removes the SCHEMATIC pointer, but
         // this bridge registers individual SCH_ITEM pointers from its screens.
         // Detach them before the base releases the owning SCHEMATIC.
-        if( m_preview && m_preview->GetView() )
-        {
+        if (m_preview && m_preview->GetView()) {
             m_preview->GetView()->Clear();
             m_preview->GetView()->MarkDirty();
         }
     }
 
-    void DisplayDesignBlock( DESIGN_BLOCK* aBlock ) override
+    void DisplayDesignBlock(DESIGN_BLOCK* aBlock) override
     {
-        if( !aBlock || !m_kiway )
+        if (!aBlock || !m_kiway)
             return;
 
-        load( m_kiway->Prj().GetProjectFullName(), aBlock->GetSchematicFile() );
+        load(m_kiway->Prj().GetProjectFullName(), aBlock->GetSchematicFile());
     }
 
-    int32_t Load( const char* aProjectPath, const char* aSchematicPath )
+    int32_t Load(const char* aProjectPath, const char* aSchematicPath)
     {
-        if( !aProjectPath || !aSchematicPath || !aProjectPath[0] || !aSchematicPath[0] )
+        if (!aProjectPath || !aSchematicPath || !aProjectPath[0] || !aSchematicPath[0])
             return -1;
 
-        return load( wxString::FromUTF8( aProjectPath ), wxString::FromUTF8( aSchematicPath ) );
+        return load(wxString::FromUTF8(aProjectPath), wxString::FromUTF8(aSchematicPath));
     }
 
-    bool HasContent() const
-    {
-        return m_previewItem && !m_sheetPaths.empty();
-    }
+    bool HasContent() const { return m_previewItem && !m_sheetPaths.empty(); }
 
     bool Fit()
     {
-        if( !HasContent() )
+        if (!HasContent())
             return false;
 
         fitOnDrawArea();
@@ -135,51 +122,47 @@ public:
 
     bool RefreshPreview()
     {
-        if( !m_preview )
+        if (!m_preview)
             return false;
 
         m_preview->ForceRefresh();
         return true;
     }
 
-    KIGFX::VIEW* NativeView() const
-    {
-        return m_preview ? m_preview->GetView() : nullptr;
-    }
+    KIGFX::VIEW* NativeView() const { return m_preview ? m_preview->GetView() : nullptr; }
 
-private:
-    int32_t load( const wxString& aProjectPath, const wxString& aSchematicPath )
+  private:
+    int32_t load(const wxString& aProjectPath, const wxString& aSchematicPath)
     {
-        if( !m_preview || !m_kiway || aProjectPath.IsEmpty() || aSchematicPath.IsEmpty() )
+        if (!m_preview || !m_kiway || aProjectPath.IsEmpty() || aSchematicPath.IsEmpty())
             return -1;
 
-        wxFileName projectFile( aProjectPath );
+        wxFileName projectFile(aProjectPath);
         projectFile.MakeAbsolute();
-        wxFileName schematicFile( aSchematicPath );
+        wxFileName schematicFile(aSchematicPath);
         schematicFile.MakeAbsolute();
 
-        if( !schematicFile.FileExists() )
+        if (!schematicFile.FileExists())
             return 0;
 
         SETTINGS_MANAGER& manager = Pgm().GetSettingsManager();
-        PROJECT* project = manager.GetProject( projectFile.GetFullPath() );
+        PROJECT* project = manager.GetProject(projectFile.GetFullPath());
 
         // The KIWAY owns the project used by the requesting editor. Do not silently
         // switch the active project or load an unrelated project into the settings
         // manager as a side effect of rendering a preview.
-        if( !project )
-        {
+        if (!project) {
             PROJECT& kiwayProject = m_kiway->Prj();
-            wxFileName currentProject( kiwayProject.GetProjectFullName() );
+            wxFileName currentProject(kiwayProject.GetProjectFullName());
             currentProject.MakeAbsolute();
 
-            if( currentProject.SameAs( projectFile ) )
+            if (currentProject.SameAs(projectFile))
                 project = &kiwayProject;
-            else if( !projectFile.FileExists() && kiwayProject.IsNullProject() )
+            else if (!projectFile.FileExists() && kiwayProject.IsNullProject())
                 project = &kiwayProject;
         }
 
-        if( !project )
+        if (!project)
             return 0;
 
         KIGFX::VIEW* view = m_preview->GetView();
@@ -188,7 +171,7 @@ private:
         view->Clear();
         view->MarkDirty();
         m_sheetPaths.clear();
-        if( m_sheetChoice )
+        if (m_sheetChoice)
             m_sheetChoice->Clear();
 
         delete m_previewItem;
@@ -199,12 +182,10 @@ private:
         // that case; other already-loaded projects can be passed through directly.
         const bool forceDefaultProject = project == &manager.Prj();
 
-        std::unique_ptr<SCHEMATIC> loaded(
-                EESCHEMA_HELPERS::LoadSchematic( schematicFile.GetFullPath(), SCH_IO_MGR::SCH_KICAD,
-                                                 false, forceDefaultProject, project, false ) );
+        std::unique_ptr<SCHEMATIC> loaded(EESCHEMA_HELPERS::LoadSchematic(
+            schematicFile.GetFullPath(), SCH_IO_MGR::SCH_KICAD, false, forceDefaultProject, project, false));
 
-        if( !loaded )
-        {
+        if (!loaded) {
             m_preview->ForceRefresh();
             return 0;
         }
@@ -212,26 +193,23 @@ private:
         m_previewItem = loaded.release();
         m_sheetPaths = m_previewItem->BuildSheetListSortedByPageNumbers();
 
-        if( m_sheetPaths.empty() )
-        {
+        if (m_sheetPaths.empty()) {
             delete m_previewItem;
             m_previewItem = nullptr;
             m_preview->ForceRefresh();
             return 0;
         }
 
-        for( const SCH_SHEET_PATH& sheetPath : m_sheetPaths )
-        {
-            const wxString label = wxString::Format( "Page %s - %s",
-                                                     sheetPath.GetPageNumber(),
-                                                     sheetPath.PathAsString() );
-            m_sheetChoice->Append( label );
+        for (const SCH_SHEET_PATH& sheetPath : m_sheetPaths) {
+            const wxString label =
+                wxString::Format("Page %s - %s", sheetPath.GetPageNumber(), sheetPath.PathAsString());
+            m_sheetChoice->Append(label);
         }
 
-        m_sheetChoice->SetSelection( 0 );
-        renderSheet( 0 );
+        m_sheetChoice->SetSelection(0);
+        renderSheet(0);
 
-        if( !m_preview->IsShownOnScreen() )
+        if (!m_preview->IsShownOnScreen())
             m_preview->Show();
 
         Layout();
@@ -240,11 +218,9 @@ private:
         return 1;
     }
 
-    void renderSheet( int aIndex )
+    void renderSheet(int aIndex)
     {
-        if( !m_preview || !m_previewItem || aIndex < 0
-            || static_cast<size_t>( aIndex ) >= m_sheetPaths.size() )
-        {
+        if (!m_preview || !m_previewItem || aIndex < 0 || static_cast<size_t>(aIndex) >= m_sheetPaths.size()) {
             return;
         }
 
@@ -252,11 +228,10 @@ private:
         view->Clear();
         view->MarkDirty();
 
-        m_previewItem->SetCurrentSheet( m_sheetPaths[static_cast<size_t>( aIndex )] );
+        m_previewItem->SetCurrentSheet(m_sheetPaths[static_cast<size_t>(aIndex)]);
         SCH_SCREEN* screen = m_previewItem->GetCurrentScreen();
 
-        if( !screen )
-        {
+        if (!screen) {
             m_itemBBox = BOX2I();
             m_preview->ForceRefresh();
             return;
@@ -264,93 +239,83 @@ private:
 
         BOX2I bounds;
 
-        for( SCH_ITEM* item : screen->Items() )
-        {
-            view->Add( item );
+        for (SCH_ITEM* item : screen->Items()) {
+            view->Add(item);
 
-            if( item->Type() == SCH_FIELD_T && !static_cast<const SCH_FIELD*>( item )->IsVisible() )
+            if (item->Type() == SCH_FIELD_T && !static_cast<const SCH_FIELD*>(item)->IsVisible())
                 continue;
 
-            bounds.Merge( item->GetBoundingBox() );
+            bounds.Merge(item->GetBoundingBox());
         }
 
         m_itemBBox = bounds;
 
-        if( m_preview->IsShownOnScreen() )
+        if (m_preview->IsShownOnScreen())
             fitOnDrawArea();
 
         m_preview->ForceRefresh();
     }
 
-    KIWAY*         m_kiway = nullptr;
-    wxChoice*      m_sheetChoice = nullptr;
+    KIWAY* m_kiway = nullptr;
+    wxChoice* m_sheetChoice = nullptr;
     SCH_SHEET_LIST m_sheetPaths;
 };
 
-
-KIGFX::VIEW* nativeView( void* aState )
+KIGFX::VIEW* nativeView(void* aState)
 {
-    auto* window = static_cast<wxWindow*>( aState );
+    auto* window = static_cast<wxWindow*>(aState);
 
-    if( !window )
+    if (!window)
         return nullptr;
 
-    if( auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>( window ) )
+    if (auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>(window))
         return symbol->NativeView();
 
-    if( auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>( window ) )
+    if (auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>(window))
         return schematic->NativeView();
 
     return nullptr;
 }
 
-
-bool validViewportInput( const KUA_PreviewViewport* aViewport )
+bool validViewportInput(const KUA_PreviewViewport* aViewport)
 {
-    return aViewport && aViewport->struct_size == sizeof( KUA_PreviewViewport )
-           && std::isfinite( aViewport->center_x_iu ) && std::isfinite( aViewport->center_y_iu )
-           && std::isfinite( aViewport->scale ) && aViewport->scale > 0.0;
+    return aViewport && aViewport->struct_size == sizeof(KUA_PreviewViewport) &&
+           std::isfinite(aViewport->center_x_iu) && std::isfinite(aViewport->center_y_iu) &&
+           std::isfinite(aViewport->scale) && aViewport->scale > 0.0;
 }
 
-
-int32_t createPreview( void* aKiway, void* aParent, uint32_t aKind, const KUA_PreviewOptions* aOptions,
-                       void** aStateOut, void** aWindowOut )
+int32_t createPreview(void* aKiway, void* aParent, uint32_t aKind, const KUA_PreviewOptions* aOptions, void** aStateOut,
+                      void** aWindowOut)
 {
-    if( !aKiway || !aParent || !aStateOut || !aWindowOut )
+    if (!aKiway || !aParent || !aStateOut || !aWindowOut)
         return -1;
 
-    if( aOptions && ( aOptions->struct_size != sizeof( KUA_PreviewOptions ) || aOptions->flags != 0 ) )
+    if (aOptions && (aOptions->struct_size != sizeof(KUA_PreviewOptions) || aOptions->flags != 0))
         return -1;
 
-    if( aKind != KUA_PREVIEW_SYMBOL && aKind != KUA_PREVIEW_SCHEMATIC )
+    if (aKind != KUA_PREVIEW_SYMBOL && aKind != KUA_PREVIEW_SCHEMATIC)
         return 0;
 
-    auto* parent = static_cast<wxWindow*>( aParent );
-    if( parent->IsBeingDeleted() )
+    auto* parent = static_cast<wxWindow*>(aParent);
+    if (parent->IsBeingDeleted())
         return -1;
 
-    try
-    {
+    try {
         wxWindow* widget = nullptr;
 
-        if( aKind == KUA_PREVIEW_SYMBOL )
-        {
-            auto* symbol = new KUA_SYMBOL_PREVIEW( parent, static_cast<KIWAY*>( aKiway ) );
+        if (aKind == KUA_PREVIEW_SYMBOL) {
+            auto* symbol = new KUA_SYMBOL_PREVIEW(parent, static_cast<KIWAY*>(aKiway));
 
-            if( !symbol->GetCanvas() )
-            {
+            if (!symbol->GetCanvas()) {
                 symbol->Destroy();
                 return -1;
             }
 
             widget = symbol;
-        }
-        else
-        {
-            auto* schematic = new KUA_SCHEMATIC_PREVIEW( parent, static_cast<KIWAY*>( aKiway ) );
+        } else {
+            auto* schematic = new KUA_SCHEMATIC_PREVIEW(parent, static_cast<KIWAY*>(aKiway));
 
-            if( !schematic->IsInitialized() )
-            {
+            if (!schematic->IsInitialized()) {
                 schematic->Destroy();
                 return -1;
             }
@@ -362,163 +327,141 @@ int32_t createPreview( void* aKiway, void* aParent, uint32_t aKind, const KUA_Pr
         *aStateOut = widget;
         *aWindowOut = widget;
         return 1;
-    }
-    catch( ... )
-    {
+    } catch (...) {
         return -1;
     }
 }
 
-
-int32_t loadSymbol( void* aState, const char* aNickname, const char* aName, int32_t aUnit, uint32_t aBodyStyle )
+int32_t loadSymbol(void* aState, const char* aNickname, const char* aName, int32_t aUnit, uint32_t aBodyStyle)
 {
-    auto* widget = dynamic_cast<KUA_SYMBOL_PREVIEW*>( static_cast<wxWindow*>( aState ) );
+    auto* widget = dynamic_cast<KUA_SYMBOL_PREVIEW*>(static_cast<wxWindow*>(aState));
 
-    if( !widget || !aNickname || !aName || !aNickname[0] || !aName[0] || aUnit < 1
-        || ( aBodyStyle != KUA_PREVIEW_SYMBOL_BODY_NORMAL && aBodyStyle != KUA_PREVIEW_SYMBOL_BODY_DEMORGAN ) )
-    {
+    if (!widget || !aNickname || !aName || !aNickname[0] || !aName[0] || aUnit < 1 ||
+        (aBodyStyle != KUA_PREVIEW_SYMBOL_BODY_NORMAL && aBodyStyle != KUA_PREVIEW_SYMBOL_BODY_DEMORGAN)) {
         return -1;
     }
 
-    try
-    {
-        const LIB_ID id( wxString::FromUTF8( aNickname ), wxString::FromUTF8( aName ) );
+    try {
+        const LIB_ID id(wxString::FromUTF8(aNickname), wxString::FromUTF8(aName));
 
-        if( !id.IsValid() )
+        if (!id.IsValid())
             return -1;
 
         const int nativeBodyStyle = aBodyStyle == KUA_PREVIEW_SYMBOL_BODY_DEMORGAN ? 2 : 1;
-        widget->DisplaySymbol( id, aUnit, nativeBodyStyle );
+        widget->DisplaySymbol(id, aUnit, nativeBodyStyle);
         return widget->HasContent() ? 1 : 0;
-    }
-    catch( ... )
-    {
+    } catch (...) {
         return -1;
     }
 }
 
-
-int32_t loadSchematic( void* aState, const char* aProjectPath, const char* aSchematicPath )
+int32_t loadSchematic(void* aState, const char* aProjectPath, const char* aSchematicPath)
 {
-    auto* widget = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>( static_cast<wxWindow*>( aState ) );
-    return widget ? widget->Load( aProjectPath, aSchematicPath ) : -1;
+    auto* widget = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>(static_cast<wxWindow*>(aState));
+    return widget ? widget->Load(aProjectPath, aSchematicPath) : -1;
 }
 
-
-int32_t fitPreview( void* aState )
+int32_t fitPreview(void* aState)
 {
-    if( !aState )
+    if (!aState)
         return -1;
 
-    auto* window = static_cast<wxWindow*>( aState );
+    auto* window = static_cast<wxWindow*>(aState);
 
-    if( auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>( window ) )
+    if (auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>(window))
         return symbol->Fit() ? 1 : 0;
 
-    if( auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>( window ) )
+    if (auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>(window))
         return schematic->Fit() ? 1 : 0;
 
     return -1;
 }
 
-
-int32_t refreshPreview( void* aState )
+int32_t refreshPreview(void* aState)
 {
-    if( !aState )
+    if (!aState)
         return -1;
 
-    auto* window = static_cast<wxWindow*>( aState );
+    auto* window = static_cast<wxWindow*>(aState);
 
-    if( auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>( window ) )
+    if (auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>(window))
         return symbol->RefreshPreview() ? 1 : -1;
 
-    if( auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>( window ) )
+    if (auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>(window))
         return schematic->RefreshPreview() ? 1 : -1;
 
     return -1;
 }
 
-
-int32_t getViewport( void* aState, KUA_PreviewViewport* aViewport )
+int32_t getViewport(void* aState, KUA_PreviewViewport* aViewport)
 {
-    if( !aViewport || aViewport->struct_size != sizeof( KUA_PreviewViewport ) )
+    if (!aViewport || aViewport->struct_size != sizeof(KUA_PreviewViewport))
         return -1;
 
-    KIGFX::VIEW* view = nativeView( aState );
-    if( !view )
+    KIGFX::VIEW* view = nativeView(aState);
+    if (!view)
         return -1;
 
-    try
-    {
+    try {
         const VECTOR2D& center = view->GetCenter();
         KUA_PreviewViewport result{};
-        result.struct_size = sizeof( result );
+        result.struct_size = sizeof(result);
         result.center_x_iu = center.x;
         result.center_y_iu = center.y;
         result.scale = view->GetScale();
         *aViewport = result;
         return 1;
-    }
-    catch( ... )
-    {
+    } catch (...) {
         return -1;
     }
 }
 
-
-int32_t setViewport( void* aState, const KUA_PreviewViewport* aViewport )
+int32_t setViewport(void* aState, const KUA_PreviewViewport* aViewport)
 {
-    if( !validViewportInput( aViewport ) )
+    if (!validViewportInput(aViewport))
         return -1;
 
-    KIGFX::VIEW* view = nativeView( aState );
-    if( !view )
+    KIGFX::VIEW* view = nativeView(aState);
+    if (!view)
         return -1;
 
-    try
-    {
-        view->SetCenter( VECTOR2D( aViewport->center_x_iu, aViewport->center_y_iu ) );
-        view->SetScale( aViewport->scale );
-        refreshPreview( aState );
+    try {
+        view->SetCenter(VECTOR2D(aViewport->center_x_iu, aViewport->center_y_iu));
+        view->SetScale(aViewport->scale);
+        refreshPreview(aState);
         return 1;
-    }
-    catch( ... )
-    {
+    } catch (...) {
         return -1;
     }
 }
 
-
-int32_t destroyPreview( void* aState )
+int32_t destroyPreview(void* aState)
 {
-    auto* window = static_cast<wxWindow*>( aState );
+    auto* window = static_cast<wxWindow*>(aState);
 
-    if( !window || window->IsBeingDeleted() )
+    if (!window || window->IsBeingDeleted())
         return -1;
 
     return window->Destroy() ? 1 : -1;
 }
 
-
-const KUA_NativePreviewBridgeV1 s_bridge = {
-    KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION,
-    sizeof( KUA_NativePreviewBridgeV1 ),
-    KUA_EDITOR_SCHEMATIC,
-    KUA_NATIVE_PREVIEW_KIND_BIT( KUA_PREVIEW_SYMBOL ) | KUA_NATIVE_PREVIEW_KIND_BIT( KUA_PREVIEW_SCHEMATIC ),
-    &createPreview,
-    &loadSymbol,
-    &loadSchematic,
-    nullptr,
-    nullptr,
-    &fitPreview,
-    &refreshPreview,
-    &getViewport,
-    &setViewport,
-    &destroyPreview
-};
+const KUA_NativePreviewBridgeV1 s_bridge = {KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION,
+                                            sizeof(KUA_NativePreviewBridgeV1),
+                                            KUA_EDITOR_SCHEMATIC,
+                                            KUA_NATIVE_PREVIEW_KIND_BIT(KUA_PREVIEW_SYMBOL) |
+                                                KUA_NATIVE_PREVIEW_KIND_BIT(KUA_PREVIEW_SCHEMATIC),
+                                            &createPreview,
+                                            &loadSymbol,
+                                            &loadSchematic,
+                                            nullptr,
+                                            nullptr,
+                                            &fitPreview,
+                                            &refreshPreview,
+                                            &getViewport,
+                                            &setViewport,
+                                            &destroyPreview};
 
 } // namespace
-
 
 extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_NativePreviewBridgeV1* KUA_GetNativePreviewBridgeV1()
 {

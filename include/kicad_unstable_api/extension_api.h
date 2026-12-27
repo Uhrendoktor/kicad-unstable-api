@@ -1678,8 +1678,8 @@ typedef struct KUA_PreviewApi
      * @param preview_handle Required output receiving a new opaque preview token.
      * @param child_window_handle Required output receiving the tracked wxWindow token for native layout/visibility.
      * @return 1 and both nonzero handles when created; 0 when the kind is valid but its native KiCad factory is not
-     * available in this host build; -1 for invalid/overlapping outputs, options, kind, parent/editor, thread or failure.
-     * Outputs are unchanged unless the operation returns 1.
+     * available in this host build; -1 for invalid/overlapping outputs, options, kind, parent/editor, thread or
+     * failure. Outputs are unchanged unless the operation returns 1.
      * @example examples/cpp/native-previews/native_previews.cpp
      */
     int32_t (*ui_preview_create)(uint64_t editor_frame, uint64_t parent_window, uint32_t preview_kind,
@@ -1715,8 +1715,7 @@ typedef struct KUA_PreviewApi
      * stale handle, wrong thread or native failure.
      * @see examples/cpp/native-previews/native_previews.cpp
      */
-    int32_t (*ui_preview_load_schematic)(uint64_t preview_handle, const char* project_path,
-                                         const char* schematic_path);
+    int32_t (*ui_preview_load_schematic)(uint64_t preview_handle, const char* project_path, const char* schematic_path);
 
     /**
      * @brief Load one configured library footprint into a native PCB footprint preview.
@@ -1801,7 +1800,6 @@ typedef struct KUA_PreviewApi
      */
     int32_t (*ui_preview_destroy)(uint64_t preview_handle);
 } KUA_PreviewApi;
-
 
 /**
  * @brief Windows capability table for ABI v1.
