@@ -674,6 +674,7 @@ void verify_example_plugins()
 
     using sdk_sizer_result = std::tuple<bool, bool, bool, std::uint64_t, std::uint64_t, bool, std::int32_t,
                                         std::int32_t, std::int32_t, std::int32_t>;
+    // Exercise native sizer composition and window layout independently in both plugin interpreters.
     const auto action_sizers = runtime.call<sdk_sizer_result>(kActionPluginId, "sdk_sizer_operations");
     require(action_sizers == sdk_sizer_result{true, true, true, UINT64_C(0x5001), UINT64_C(0x5002), true, 1, 1, 1, 1},
             "action-inventory Python sizer client did not preserve handles, ownership calls or layout status");
