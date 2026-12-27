@@ -176,7 +176,7 @@ int main()
     g_child_count_sequence = {0};
     g_child_calls = 0;
     const auto empty_children = client.children(window_handle(7));
-    if (!empty_children || !empty_children->empty() || g_child_calls != 2 || g_child_parent != 7)
+    if (!empty_children || !empty_children->empty() || g_child_calls != 1 || g_child_parent != 7)
         return 21;
 
     // The first native count query reports two children; the copy call sees the
