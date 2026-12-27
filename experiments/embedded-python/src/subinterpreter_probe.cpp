@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <map>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -67,6 +69,18 @@ std::vector<sizer_add_record> g_sizer_add_history;
 std::vector<sizer_root_record> g_sizer_root_history;
 std::uint64_t g_sizer_next_token{UINT64_C(0x5000)};
 
+struct fake_notebook_state
+{
+    std::vector<std::uint64_t> pages;
+    std::vector<std::string> labels;
+    std::int32_t selection{-1};
+};
+
+std::map<std::uint64_t, fake_notebook_state> g_notebooks;
+std::map<std::uint64_t, std::uint64_t> g_window_parents;
+std::map<std::uint64_t, std::uint32_t> g_notebook_page_numbers;
+std::set<std::uint64_t> g_live_windows;
+
 std::uint64_t g_aui_last_window{};
 std::uint64_t g_aui_last_manager{};
 std::uint32_t g_aui_last_index{};
@@ -90,16 +104,27 @@ std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::
         return 0;
 
     std::uint64_t token = 0;
-    if (parent == 101)
+    if (kind == KUA_UI_WINDOW_NOTEBOOK && parent == 101) {
+        token = 1301;
+        g_notebooks[token] = fake_notebook_state{};
+    } else if (kind == KUA_UI_WINDOW_NOTEBOOK && parent == 202) {
+        token = 1402;
+        g_notebooks[token] = fake_notebook_state{};
+    } else if (parent == 1301) {
+        token = 2301 + g_notebook_page_numbers[parent]++;
+    } else if (parent == 1402) {
+        token = 2401 + g_notebook_page_numbers[parent]++;
+    } else if (parent == 101) {
         token = 1101;
-    else if (parent == 202)
+    } else if (parent == 202) {
         token = 1202;
-    else if (parent == 1101)
+    } else if (parent == 1101) {
         token = 2101;
-    else if (parent == 1202)
+    } else if (parent == 1202) {
         token = 2202;
-    else
+    } else {
         return 0;
+    }
 
     ++g_window_create_calls;
     g_window_parent = parent;
@@ -109,13 +134,15 @@ std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::
     g_window_create_text = text;
     g_window_token = token;
     g_window_destroyed = false;
+    g_window_parents[token] = parent;
+    g_live_windows.insert(token);
     return g_window_token;
 }
 
 std::int32_t fake_window_show(std::uint64_t window, std::int32_t visible)
 {
     ++g_window_show_calls;
-    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+    if (std::this_thread::get_id() != g_gui_thread || g_live_windows.find(window) == g_live_windows.end())
         return -1;
     return visible != 0 ? 1 : 0;
 }
@@ -123,8 +150,9 @@ std::int32_t fake_window_show(std::uint64_t window, std::int32_t visible)
 std::int32_t fake_window_destroy(std::uint64_t window)
 {
     ++g_window_destroy_calls;
-    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+    if (std::this_thread::get_id() != g_gui_thread || g_live_windows.find(window) == g_live_windows.end())
         return -1;
+    g_live_windows.erase(window);
     g_window_destroyed = true;
     return 1;
 }
@@ -132,7 +160,7 @@ std::int32_t fake_window_destroy(std::uint64_t window)
 std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
 {
     ++g_window_set_text_calls;
-    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed || !text)
+    if (std::this_thread::get_id() != g_gui_thread || g_live_windows.find(window) == g_live_windows.end() || !text)
         return -1;
     g_window_set_text = text;
     return 1;
@@ -149,6 +177,148 @@ std::int32_t fake_window_layout(std::uint64_t window)
     if (window == 1202)
         return 0;
     return -1;
+}
+
+std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label,
+                                      std::int32_t select)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !label ||
+        g_notebooks.find(notebook) == g_notebooks.end() ||
+        g_live_windows.find(page) == g_live_windows.end() ||
+        g_window_parents[page] != notebook)
+        return -1;
+
+    auto& state = g_notebooks[notebook];
+    if (std::find(state.pages.begin(), state.pages.end(), page) != state.pages.end())
+        return -1;
+    state.pages.push_back(page);
+    state.labels.emplace_back(label);
+    if (select != 0 || state.selection < 0)
+        state.selection = static_cast<std::int32_t>(state.pages.size() - 1);
+    return 1;
+}
+
+std::int32_t fake_notebook_insert_page(std::uint64_t notebook, std::uint32_t index, std::uint64_t page,
+                                       const char* label, std::int32_t select)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !label ||
+        g_notebooks.find(notebook) == g_notebooks.end() ||
+        g_live_windows.find(page) == g_live_windows.end() ||
+        g_window_parents[page] != notebook)
+        return -1;
+
+    auto& state = g_notebooks[notebook];
+    if (index > state.pages.size() || std::find(state.pages.begin(), state.pages.end(), page) != state.pages.end())
+        return -1;
+    state.pages.insert(state.pages.begin() + index, page);
+    state.labels.insert(state.labels.begin() + index, label);
+    if (select != 0)
+        state.selection = static_cast<std::int32_t>(index);
+    else if (state.selection >= static_cast<std::int32_t>(index))
+        ++state.selection;
+    else if (state.selection < 0)
+        state.selection = 0;
+    return 1;
+}
+
+std::int32_t fake_notebook_remove_page(std::uint64_t notebook, std::uint32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    auto& state = g_notebooks[notebook];
+    if (index >= state.pages.size())
+        return -1;
+    state.pages.erase(state.pages.begin() + index);
+    state.labels.erase(state.labels.begin() + index);
+    if (state.pages.empty())
+        state.selection = -1;
+    else if (state.selection == static_cast<std::int32_t>(index))
+        state.selection = std::min<std::int32_t>(static_cast<std::int32_t>(index),
+                                                 static_cast<std::int32_t>(state.pages.size() - 1));
+    else if (state.selection > static_cast<std::int32_t>(index))
+        --state.selection;
+    return 1;
+}
+
+std::int32_t fake_notebook_delete_page(std::uint64_t notebook, std::uint32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    auto& state = g_notebooks[notebook];
+    if (index >= state.pages.size())
+        return -1;
+    const auto page = state.pages[index];
+    state.pages.erase(state.pages.begin() + index);
+    state.labels.erase(state.labels.begin() + index);
+    g_live_windows.erase(page);
+    if (state.pages.empty())
+        state.selection = -1;
+    else if (state.selection == static_cast<std::int32_t>(index))
+        state.selection = std::min<std::int32_t>(static_cast<std::int32_t>(index),
+                                                 static_cast<std::int32_t>(state.pages.size() - 1));
+    else if (state.selection > static_cast<std::int32_t>(index))
+        --state.selection;
+    return 1;
+}
+
+std::int32_t fake_notebook_page_count(std::uint64_t notebook)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    return static_cast<std::int32_t>(g_notebooks[notebook].pages.size());
+}
+
+std::int32_t fake_notebook_set_selection(std::uint64_t notebook, std::int32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    auto& state = g_notebooks[notebook];
+    if (index < 0 || static_cast<std::size_t>(index) >= state.pages.size())
+        return -1;
+    state.selection = index;
+    return 1;
+}
+
+std::int32_t fake_notebook_get_selection(std::uint64_t notebook)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    return g_notebooks[notebook].selection;
+}
+
+std::uint64_t fake_notebook_get_page(std::uint64_t notebook, std::uint32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread || g_notebooks.find(notebook) == g_notebooks.end())
+        return 0;
+    const auto& pages = g_notebooks[notebook].pages;
+    return index < pages.size() ? pages[index] : 0;
+}
+
+std::int32_t fake_notebook_get_page_text(std::uint64_t notebook, std::uint32_t index, char* buffer,
+                                         std::uint32_t capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !buffer || capacity == 0 ||
+        g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    const auto& labels = g_notebooks[notebook].labels;
+    if (index >= labels.size())
+        return -1;
+    const auto copied = std::min<std::size_t>(labels[index].size(), capacity - 1);
+    std::copy_n(labels[index].data(), copied, buffer);
+    buffer[copied] = '\0';
+    return 1;
+}
+
+std::int32_t fake_notebook_set_page_text(std::uint64_t notebook, std::uint32_t index, const char* text)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !text ||
+        g_notebooks.find(notebook) == g_notebooks.end())
+        return -1;
+    auto& labels = g_notebooks[notebook].labels;
+    if (index >= labels.size())
+        return -1;
+    labels[index] = text;
+    return 1;
 }
 
 std::uint64_t fake_sizer_create(std::uint32_t kind, std::int32_t orientation, std::int32_t rows, std::int32_t cols,
@@ -505,6 +675,16 @@ void verify_example_plugins()
     windows_api.ui_sizer_create = &fake_sizer_create;
     windows_api.ui_sizer_add = &fake_sizer_add;
     windows_api.ui_window_set_sizer = &fake_window_set_sizer;
+    windows_api.ui_notebook_add_page = &fake_notebook_add_page;
+    windows_api.ui_notebook_insert_page = &fake_notebook_insert_page;
+    windows_api.ui_notebook_remove_page = &fake_notebook_remove_page;
+    windows_api.ui_notebook_delete_page = &fake_notebook_delete_page;
+    windows_api.ui_notebook_get_page_count = &fake_notebook_page_count;
+    windows_api.ui_notebook_set_selection = &fake_notebook_set_selection;
+    windows_api.ui_notebook_get_selection = &fake_notebook_get_selection;
+    windows_api.ui_notebook_get_page = &fake_notebook_get_page;
+    windows_api.ui_notebook_get_page_text = &fake_notebook_get_page_text;
+    windows_api.ui_notebook_set_page_text = &fake_notebook_set_page_text;
 
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
@@ -703,6 +883,19 @@ void verify_example_plugins()
             "Python sizer client did not forward window/sizer children, flags, proportions or borders");
     require(g_sizer_root_history == std::vector<sizer_root_record>{{1101, UINT64_C(0x5002)}, {1202, UINT64_C(0x5004)}},
             "Python sizer client did not attach each root sizer to the matching panel");
+
+    require(runtime.call<bool>(kActionPluginId, "sdk_notebook_operations"),
+            "action-inventory Python notebook client did not preserve page lifecycle semantics");
+    require(runtime.call<bool>(kSheetPluginId, "sdk_notebook_operations"),
+            "schematic-sheet-paths Python notebook client did not preserve page lifecycle semantics");
+
+    require(g_notebooks.size() == 2 && g_notebooks.at(1301).pages.empty() && g_notebooks.at(1301).labels.empty() &&
+                g_notebooks.at(1402).pages.empty() && g_notebooks.at(1402).labels.empty(),
+            "notebook page state leaked between editor/plugin fixtures or failed to delete its final page");
+    require(g_live_windows.find(2302) != g_live_windows.end() && g_live_windows.find(2402) != g_live_windows.end(),
+            "RemovePage destroyed a detached page window that should remain alive");
+    require(g_live_windows.find(2301) == g_live_windows.end() && g_live_windows.find(2401) == g_live_windows.end(),
+            "DeletePage failed to invalidate the deleted page window handles");
 
     const auto action_versions =
         runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");
