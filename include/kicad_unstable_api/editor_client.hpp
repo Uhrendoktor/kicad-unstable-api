@@ -56,6 +56,28 @@ struct board_counts
     std::uint64_t footprints{}, track_items{}, drawings{}, zones{};
 };
 
+/** @brief Copied explicit electrical values from one project net class, in raw internal units (IU). */
+struct net_class_properties
+{
+    bool is_default{}; ///< True only for the project default class.
+    std::int32_t clearance_iu{-1}; ///< Explicit clearance, or -1 when unspecified.
+    std::int32_t track_width_iu{-1}; ///< Explicit track width, or -1 when unspecified.
+    std::int32_t via_diameter_iu{-1}; ///< Explicit via diameter, or -1 when unspecified.
+    std::int32_t via_drill_iu{-1}; ///< Explicit via drill diameter, or -1 when unspecified.
+    std::int32_t microvia_diameter_iu{-1}; ///< Explicit microvia diameter, or -1 when unspecified.
+    std::int32_t microvia_drill_iu{-1}; ///< Explicit microvia drill diameter, or -1 when unspecified.
+    std::int32_t diff_pair_width_iu{-1}; ///< Explicit differential-pair width, or -1 when unspecified.
+    std::int32_t diff_pair_gap_iu{-1}; ///< Explicit differential-pair gap, or -1 when unspecified.
+    std::int32_t diff_pair_via_gap_iu{-1}; ///< Explicit differential-pair via gap, or -1 when unspecified.
+};
+
+/** @brief A named, copied project net class; no KiCad-owned object is retained. */
+struct net_class_snapshot
+{
+    std::string name; ///< Native class name.
+    net_class_properties properties; ///< Explicit values in IU; -1 means the class leaves that dimension unset.
+};
+
 /** @brief Stable KUA key for a built-in symbol or footprint field. */
 enum class builtin_field_kind : std::uint32_t
 {
@@ -265,6 +287,55 @@ class editor_client final
                                             &counts.zones) != 1)
             return std::nullopt;
         return counts;
+    }
+
+    /**
+     * @brief Copy all project net classes and their explicit electrical properties.
+     * @details Index zero is the default class; other classes follow the native lexical name order. Each property
+     * is a raw internal-unit (IU) value, with -1 meaning that the class does not explicitly set that dimension.
+     * No inheritance, net assignment, composite class or board-resolved value is calculated. The snapshot uses
+     * a count followed by indexed name/property reads; any missing callback, invalid value or inconsistent read
+     * fails the entire operation rather than returning a partial list. Returned strings and scalar values are
+     * owned by the caller and remain independent of KiCad storage.
+     * @return An empty vector when no project net settings are loaded, the complete copied list on success, or
+     * nullopt when the frame/thread/capability is unavailable or the snapshot changes during copying.
+     * @see examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    [[nodiscard]] std::optional<std::vector<net_class_snapshot>> project_net_classes() const
+    {
+        if (!m_api || !m_api->ui_project_get_net_class_count || !m_api->ui_project_get_net_class_name ||
+            !m_api->ui_project_get_net_class_properties)
+            return std::nullopt;
+
+        const auto count = m_api->ui_project_get_net_class_count(m_frame.value());
+        if (count < 0)
+            return std::nullopt;
+
+        std::vector<net_class_snapshot> classes;
+        classes.reserve(static_cast<std::size_t>(count));
+        for (std::int32_t index = 0; index < count; ++index) {
+            auto name = detail::read_text([&](char* buffer, std::uint32_t capacity) {
+                return m_api->ui_project_get_net_class_name(m_frame.value(), static_cast<std::uint32_t>(index),
+                                                             buffer, capacity);
+            });
+            if (!name || name->empty())
+                return std::nullopt;
+
+            KUA_NetClassProperties raw{};
+            if (m_api->ui_project_get_net_class_properties(m_frame.value(), static_cast<std::uint32_t>(index), &raw) !=
+                    1 ||
+                (raw.is_default != 0 && raw.is_default != 1) || raw.is_default != (index == 0 ? 1 : 0))
+                return std::nullopt;
+
+            net_class_properties properties{
+                raw.is_default == 1,       raw.clearance_iu,       raw.track_width_iu,
+                raw.via_diameter_iu,        raw.via_drill_iu,       raw.microvia_diameter_iu,
+                raw.microvia_drill_iu,      raw.diff_pair_width_iu, raw.diff_pair_gap_iu,
+                raw.diff_pair_via_gap_iu
+            };
+            classes.push_back({std::move(*name), properties});
+        }
+        return classes;
     }
 
     /** @brief Count selected items. @return Zero for an empty selection, nullopt on failure. */

@@ -21,6 +21,9 @@ int field_mode{};
 int field_calls{};
 std::uint32_t expected_field_kind{KUA_UI_DOCUMENT_FIELD_REFERENCE};
 std::string field_text;
+int net_class_count_mode{};
+int net_class_name_mode{};
+int net_class_properties_mode{};
 
 std::int32_t copy(const std::string& value, char* out, std::uint32_t capacity)
 {
@@ -110,6 +113,73 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     assert(counts && counts->footprints == frame && counts->track_items == 7 && counts->drawings == 8 &&
            counts->zones == 9);
     host.editor_kind = KUA_EDITOR_SCHEMATIC;
+}
+
+void inspect_project_net_classes(const editor_client& client, KUA_EditorApi& api)
+{
+    api.ui_project_get_net_class_count = nullptr;
+    assert(!client.project_net_classes());
+
+    api.ui_project_get_net_class_name = [](std::uint64_t f, std::uint32_t index, char* buffer,
+                                           std::uint32_t capacity) {
+        assert(f == frame);
+        if (index > 1)
+            return -1;
+        if (net_class_name_mode == 1 && index == 1 && buffer)
+            return copy("changed", buffer, capacity);
+        return copy(index == 0 ? "Default" : "Signal", buffer, capacity);
+    };
+    api.ui_project_get_net_class_properties = [](std::uint64_t f, std::uint32_t index,
+                                                 KUA_NetClassProperties* properties) {
+        assert(f == frame && properties && index < 2);
+        if (net_class_properties_mode == 1 && index == 1)
+            return 0;
+        properties->is_default = net_class_properties_mode == 2 ? 2 : (index == 0 ? 1 : 0);
+        properties->clearance_iu = index == 0 ? 200000 : -1;
+        properties->track_width_iu = index == 0 ? 250000 : 300000;
+        properties->via_diameter_iu = -1;
+        properties->via_drill_iu = -1;
+        properties->microvia_diameter_iu = -1;
+        properties->microvia_drill_iu = -1;
+        properties->diff_pair_width_iu = 400000;
+        properties->diff_pair_gap_iu = 150000;
+        properties->diff_pair_via_gap_iu = -1;
+        return 1;
+    };
+
+    api.ui_project_get_net_class_count = [](std::uint64_t f) {
+        assert(f == frame);
+        if (net_class_count_mode == 1)
+            return -1;
+        return net_class_count_mode == 2 ? 0 : 2;
+    };
+    net_class_count_mode = 1;
+    assert(!client.project_net_classes());
+    net_class_count_mode = 2;
+    auto none = client.project_net_classes();
+    assert(none && none->empty());
+
+    net_class_count_mode = 0;
+    net_class_name_mode = 0;
+    net_class_properties_mode = 0;
+    auto classes = client.project_net_classes();
+    assert(classes && classes->size() == 2);
+    assert(classes->at(0).name == "Default" && classes->at(0).properties.is_default);
+    assert(classes->at(0).properties.clearance_iu == 200000);
+    assert(classes->at(1).name == "Signal" && !classes->at(1).properties.is_default);
+    assert(classes->at(1).properties.clearance_iu == -1);
+    assert(classes->at(1).properties.track_width_iu == 300000);
+
+    net_class_name_mode = 1;
+    assert(!client.project_net_classes());
+    net_class_name_mode = 0;
+    net_class_properties_mode = 1;
+    assert(!client.project_net_classes());
+    net_class_properties_mode = 2;
+    assert(!client.project_net_classes());
+    net_class_properties_mode = 0;
+    api.ui_project_get_net_class_properties = nullptr;
+    assert(!client.project_net_classes());
 }
 
 void inspect_builtin_fields(const editor_client& client, KUA_EditorApi& api, const item_ref& item)
@@ -316,6 +386,7 @@ int main()
     assert(!editor_client(nullptr, token).available() && !editor_client(&host, {}).available());
     read_document(host, api);
     const editor_client client(&host, token);
+    inspect_project_net_classes(client, api);
     use_items(client, api);
     observe_and_inspect(client, api);
 }
