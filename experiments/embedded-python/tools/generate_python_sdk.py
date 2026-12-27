@@ -97,6 +97,14 @@ def generate(header: Path) -> tuple[str, str]:
         "selection", "page", "page_text", "set_page_text",
         "menu_bar_count", "menu_at", "menu_bar_title", "item_count", "item_label",
         "item_enabled", "item_checked",
+        "PropertyOperationResult", "PropertyGridHandle", "PropertyGridResult", "PropertyBoolResult",
+        "PropertyIntResult", "PropertyFloatResult", "PropertyTextResult", "PropertyIndexResult",
+        "PropertiesClient", "properties", "panel_for", "grid_for", "append_string", "append_bool",
+        "append_int", "append_float", "set_string", "get_string", "set_bool", "get_bool", "set_int",
+        "get_int", "set_float", "get_float", "remove", "property_index",
+        "set_label", "get_label", "set_help", "get_help",
+        "set_attribute_string", "get_attribute_string", "set_attribute_bool", "get_attribute_bool",
+        "set_attribute_int", "get_attribute_int", "set_attribute_float", "get_attribute_float", "clear_attribute",
     ]
     required_stub = [
         "class EditorKind", "class WindowHandle", "class EditorContext",
@@ -117,6 +125,15 @@ def generate(header: Path) -> tuple[str, str]:
         "class NotebookClient", "def notebooks", "def add_page", "def insert_page", "def remove_page",
         "def delete_page", "def page_count", "def set_selection", "def selection", "def page",
         "def page_text", "def set_page_text",
+        "class PropertyOperationResult", "class PropertyGridHandle", "class PropertyGridResult",
+        "class PropertyBoolResult", "class PropertyIntResult", "class PropertyFloatResult",
+        "class PropertyTextResult", "class PropertyIndexResult", "class PropertiesClient", "def properties",
+        "def panel_for", "def grid_for", "def append_string", "def append_bool", "def append_int", "def append_float",
+        "def set_string", "def get_string", "def set_bool", "def get_bool", "def set_int", "def get_int",
+        "def set_float", "def get_float", "def remove", "def property_index",
+        "def set_label", "def get_label", "def set_help", "def get_help",
+        "def set_attribute_string", "def get_attribute_string", "def set_attribute_bool", "def get_attribute_bool",
+        "def set_attribute_int", "def get_attribute_int", "def set_attribute_float", "def get_attribute_float", "def clear_attribute",
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
@@ -126,6 +143,7 @@ def generate(header: Path) -> tuple[str, str]:
         "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
         "native KUA sizer trees", "flexible-grid sizer", "root layout",
         "native wxNotebook", "remove_page", "delete_page", "bounded 512-byte",
+        "property label and help", "typed wxVariant attributes",
     ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub

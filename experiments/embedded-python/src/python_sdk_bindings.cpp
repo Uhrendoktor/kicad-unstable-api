@@ -440,6 +440,114 @@ PropertyIndexResult PropertiesClient::property_index(PropertyGridHandle grid, co
     return PropertyIndexResult{index.has_value(), index.value_or(0)};
 }
 
+PropertyOperationResult PropertiesClient::set_label(PropertyGridHandle grid, const std::string& name,
+                                                       const std::string& label) const noexcept
+{
+    return static_cast<PropertyOperationResult>(
+        m_client.set_label(::kua::property_grid_handle(grid.value()), name.c_str(), label.c_str()));
+}
+
+PropertyTextResult PropertiesClient::get_label(PropertyGridHandle grid, const std::string& name) const
+{
+    std::array<char, 512> buffer{};
+    const auto status = m_client.get_label(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                           buffer.data(), static_cast<std::uint32_t>(buffer.size()));
+    return PropertyTextResult{static_cast<PropertyOperationResult>(status),
+                              status == ::kua::property_operation_result::applied ? std::string(buffer.data())
+                                                                                  : std::string{}};
+}
+
+PropertyOperationResult PropertiesClient::set_help(PropertyGridHandle grid, const std::string& name,
+                                                      const std::string& help) const noexcept
+{
+    return static_cast<PropertyOperationResult>(
+        m_client.set_help(::kua::property_grid_handle(grid.value()), name.c_str(), help.c_str()));
+}
+
+PropertyTextResult PropertiesClient::get_help(PropertyGridHandle grid, const std::string& name) const
+{
+    std::array<char, 512> buffer{};
+    const auto status = m_client.get_help(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                          buffer.data(), static_cast<std::uint32_t>(buffer.size()));
+    return PropertyTextResult{static_cast<PropertyOperationResult>(status),
+                              status == ::kua::property_operation_result::applied ? std::string(buffer.data())
+                                                                                  : std::string{}};
+}
+
+PropertyOperationResult PropertiesClient::set_attribute_string(PropertyGridHandle grid, const std::string& name,
+                                                                 const std::string& attribute,
+                                                                 const std::string& value) const noexcept
+{
+    return static_cast<PropertyOperationResult>(m_client.set_attribute_string(
+        ::kua::property_grid_handle(grid.value()), name.c_str(), attribute.c_str(), value.c_str()));
+}
+
+PropertyTextResult PropertiesClient::get_attribute_string(PropertyGridHandle grid, const std::string& name,
+                                                            const std::string& attribute) const
+{
+    std::array<char, 512> buffer{};
+    const auto status = m_client.get_attribute_string(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                                       attribute.c_str(), buffer.data(),
+                                                       static_cast<std::uint32_t>(buffer.size()));
+    return PropertyTextResult{static_cast<PropertyOperationResult>(status),
+                              status == ::kua::property_operation_result::applied ? std::string(buffer.data())
+                                                                                  : std::string{}};
+}
+
+PropertyOperationResult PropertiesClient::set_attribute_bool(PropertyGridHandle grid, const std::string& name,
+                                                               const std::string& attribute, bool value) const noexcept
+{
+    return static_cast<PropertyOperationResult>(m_client.set_attribute_bool(
+        ::kua::property_grid_handle(grid.value()), name.c_str(), attribute.c_str(), value));
+}
+
+PropertyBoolResult PropertiesClient::get_attribute_bool(PropertyGridHandle grid, const std::string& name,
+                                                          const std::string& attribute) const noexcept
+{
+    const auto result = m_client.get_attribute_bool(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                                    attribute.c_str());
+    return PropertyBoolResult{static_cast<PropertyOperationResult>(result.status), result.value.value_or(false)};
+}
+
+PropertyOperationResult PropertiesClient::set_attribute_int(PropertyGridHandle grid, const std::string& name,
+                                                              const std::string& attribute,
+                                                              std::int64_t value) const noexcept
+{
+    return static_cast<PropertyOperationResult>(m_client.set_attribute_int(
+        ::kua::property_grid_handle(grid.value()), name.c_str(), attribute.c_str(), value));
+}
+
+PropertyIntResult PropertiesClient::get_attribute_int(PropertyGridHandle grid, const std::string& name,
+                                                        const std::string& attribute) const noexcept
+{
+    const auto result = m_client.get_attribute_int(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                                   attribute.c_str());
+    return PropertyIntResult{static_cast<PropertyOperationResult>(result.status), result.value.value_or(0)};
+}
+
+PropertyOperationResult PropertiesClient::set_attribute_float(PropertyGridHandle grid, const std::string& name,
+                                                                const std::string& attribute,
+                                                                double value) const noexcept
+{
+    return static_cast<PropertyOperationResult>(m_client.set_attribute_float(
+        ::kua::property_grid_handle(grid.value()), name.c_str(), attribute.c_str(), value));
+}
+
+PropertyFloatResult PropertiesClient::get_attribute_float(PropertyGridHandle grid, const std::string& name,
+                                                            const std::string& attribute) const noexcept
+{
+    const auto result = m_client.get_attribute_float(::kua::property_grid_handle(grid.value()), name.c_str(),
+                                                     attribute.c_str());
+    return PropertyFloatResult{static_cast<PropertyOperationResult>(result.status), result.value.value_or(0.0)};
+}
+
+PropertyOperationResult PropertiesClient::clear_attribute(PropertyGridHandle grid, const std::string& name,
+                                                            const std::string& attribute) const noexcept
+{
+    return static_cast<PropertyOperationResult>(m_client.clear_attribute(
+        ::kua::property_grid_handle(grid.value()), name.c_str(), attribute.c_str()));
+}
+
 NotebookClient::NotebookClient(const KUA_HostApi* api) noexcept : m_client(api) {}
 
 bool NotebookClient::available() const noexcept { return m_client.available(); }

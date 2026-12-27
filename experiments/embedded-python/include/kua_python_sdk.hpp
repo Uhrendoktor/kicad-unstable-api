@@ -1102,9 +1102,10 @@ struct PropertyIndexResult final
 /**
  * @brief Generated Python facade over KUA's native PropertyGrid client.
  *
- * It exposes synchronous value operations only. PropertyGrid event
- * subscriptions and Python callbacks are intentionally not exposed until
- * subinterpreter callback ownership/revocation is implemented.
+ * It exposes synchronous value, label/help and typed wxVariant attribute
+ * operations only. PropertyGrid event subscriptions and Python callbacks are
+ * intentionally not exposed until subinterpreter callback ownership/revocation
+ * is implemented.
  */
 class PropertiesClient final
 {
@@ -1167,6 +1168,51 @@ class PropertiesClient final
 
     /** @brief Return a property's zero-based sibling index, including zero. */
     PropertyIndexResult property_index(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+    /** @brief Set a property's display label; the host consumes the UTF-8 input synchronously. */
+    PropertyOperationResult set_label(PropertyGridHandle grid, const std::string& name,
+                                      const std::string& label) const noexcept;
+    /** @brief Copy a property's display label into an owned UTF-8 result. */
+    PropertyTextResult get_label(PropertyGridHandle grid, const std::string& name) const;
+
+    /** @brief Set a property's help text; the host consumes the UTF-8 input synchronously. */
+    PropertyOperationResult set_help(PropertyGridHandle grid, const std::string& name,
+                                      const std::string& help) const noexcept;
+    /** @brief Copy a property's help text into an owned UTF-8 result. */
+    PropertyTextResult get_help(PropertyGridHandle grid, const std::string& name) const;
+
+    /** @brief Set a string-valued wxVariant attribute on a property. */
+    PropertyOperationResult set_attribute_string(PropertyGridHandle grid, const std::string& name,
+                                                  const std::string& attribute,
+                                                  const std::string& value) const noexcept;
+    /** @brief Read a copied string-valued wxVariant attribute. */
+    PropertyTextResult get_attribute_string(PropertyGridHandle grid, const std::string& name,
+                                            const std::string& attribute) const;
+
+    /** @brief Set a Boolean wxVariant attribute. */
+    PropertyOperationResult set_attribute_bool(PropertyGridHandle grid, const std::string& name,
+                                               const std::string& attribute, bool value) const noexcept;
+    /** @brief Read a Boolean wxVariant attribute; NotApplied preserves absence/type mismatch. */
+    PropertyBoolResult get_attribute_bool(PropertyGridHandle grid, const std::string& name,
+                                          const std::string& attribute) const noexcept;
+
+    /** @brief Set a signed 64-bit integer wxVariant attribute. */
+    PropertyOperationResult set_attribute_int(PropertyGridHandle grid, const std::string& name,
+                                              const std::string& attribute, std::int64_t value) const noexcept;
+    /** @brief Read a signed 64-bit integer wxVariant attribute. */
+    PropertyIntResult get_attribute_int(PropertyGridHandle grid, const std::string& name,
+                                        const std::string& attribute) const noexcept;
+
+    /** @brief Set a finite floating-point wxVariant attribute. */
+    PropertyOperationResult set_attribute_float(PropertyGridHandle grid, const std::string& name,
+                                                const std::string& attribute, double value) const noexcept;
+    /** @brief Read a floating-point wxVariant attribute. */
+    PropertyFloatResult get_attribute_float(PropertyGridHandle grid, const std::string& name,
+                                            const std::string& attribute) const noexcept;
+
+    /** @brief Remove one wxVariant attribute from a property. */
+    PropertyOperationResult clear_attribute(PropertyGridHandle grid, const std::string& name,
+                                            const std::string& attribute) const noexcept;
 
   private:
     explicit PropertiesClient(const KUA_HostApi* api) noexcept;
