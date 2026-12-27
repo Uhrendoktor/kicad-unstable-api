@@ -29,8 +29,16 @@
  *
  * If reset is attempted from another thread, it returns `error` without
  * touching the host. A destructor on that wrong thread deliberately retains
- * the callback context rather than leave a dangling user-data pointer. Do not
- * move a live subscription between GUI threads.
+ * the callback context rather than leave a dangling user-data pointer. The
+ * callback may therefore remain active until the host revokes it; any objects
+ * referenced by the handler must outlive that interval. Prefer value captures
+ * and always reset on the creating GUI thread. Do not move a live subscription
+ * between GUI threads.
+ *
+ * The host snapshots and revalidates matching subscription tokens before
+ * dispatching callbacks, so the current subscription can safely reset itself
+ * or another subscription from a callback. The trampoline retains the callable
+ * while it runs, even if its owner resets during invocation.
  *
  * @section kua_canvas_input_values Event values
  *
