@@ -138,6 +138,7 @@ struct window_observer_token_tag;
 struct selection_observer_token_tag;
 struct canvas_input_subscription_token_tag;
 struct property_grid_event_binding_token_tag;
+struct preview_handle_tag;
 } // namespace detail
 
 /** @brief Handle identifying a host-tracked wxWindow, including editor-owned parents.
@@ -209,6 +210,9 @@ using canvas_input_subscription_token = opaque_handle<detail::canvas_input_subsc
  * @see kua_typed_handles
  */
 using property_grid_event_binding_token = opaque_handle<detail::property_grid_event_binding_token_tag>;
+
+/** @brief Handle identifying one host-owned native preview renderer instance. */
+using preview_handle = opaque_handle<detail::preview_handle_tag>;
 
 } // namespace kua
 
