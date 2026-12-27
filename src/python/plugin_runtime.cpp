@@ -512,6 +512,8 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
             sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context, host, session));
             plugin.editor_lifetime = std::move(session);
             if (py::hasattr(entry, "on_editor_created")) {
+                // Arm rollback before entering Python: the callback may allocate
+                // native UI or register handlers before its first later failure.
                 editor_created_callback_started = true;
                 entry.attr("on_editor_created")();
             }
