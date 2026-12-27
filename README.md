@@ -149,6 +149,8 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 
 The native canvas-input C++ client wraps the existing pointer/keyboard subscription API with a move-only, GUI-thread-affine RAII owner and copied event snapshots. It adds no C ABI entries and exposes no KiCad or GAL pointers.
 
+A failed unsubscribe keeps the callback context until removal is confirmed. The C ABI uses the same failure result for stale tokens and wrong-thread calls, so the C++ owner does not free callback state based on that result alone; a destructor that cannot confirm removal conservatively retains the context.
+
 Start with the compiled [C examples](examples/c/) or [C++ examples](examples/cpp/). Their source comments and the public declarations are the API documentation source of truth; this README is a project overview, not a replacement API reference.
 
 ### Generate the Doxygen reference locally
