@@ -311,16 +311,14 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                         std::string(final_output) == expected_value;
 
     if (diagnostic && diagnostic_capacity > 0) {
-        std::snprintf(
-            diagnostic, diagnostic_capacity,
-            "symbol=%d|root_path_symbol=%d|native_match=%d|truncation=%d|reference=%d|datasheet=%d|"
-            "description=%d|footprint_scope=%d|missing_item=%d|invalids=%d|"
-            "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-            symbol_ok ? 1 : 0, root_path_symbol_ok ? 1 : 0, native_match ? 1 : 0, truncation_ok ? 1 : 0,
-            reference_match ? 1 : 0, datasheet_match ? 1 : 0, description_match ? 1 : 0,
-            footprint_field_scope_ok ? 1 : 0,
-            missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0,
-            overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
+        std::snprintf(diagnostic, diagnostic_capacity,
+                      "symbol=%d|root_path_symbol=%d|native_match=%d|truncation=%d|reference=%d|datasheet=%d|"
+                      "description=%d|footprint_scope=%d|missing_item=%d|invalids=%d|"
+                      "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
+                      symbol_ok ? 1 : 0, root_path_symbol_ok ? 1 : 0, native_match ? 1 : 0, truncation_ok ? 1 : 0,
+                      reference_match ? 1 : 0, datasheet_match ? 1 : 0, description_match ? 1 : 0,
+                      footprint_field_scope_ok ? 1 : 0, missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0,
+                      wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
     }
 
     record(result ? "document-builtin-field-ready" : "document-builtin-field-failed",
