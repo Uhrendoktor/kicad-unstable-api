@@ -208,10 +208,10 @@ template <class Read> std::optional<item_bounds> read_bounds(Read read, bool all
  * operation. The host descriptor is borrowed for the loaded process lifetime;
  * this object stores the table pointer and opaque frame token, not a native
  * editor pointer or ownership reference. Call methods on the editor GUI
- * thread, while the frame is live and before host shutdown. The host validates
- * the frame and document scope on each operation. available() reports only
- * whether a callback table was found; it does not prove that the frame token
- * is nonzero or that the native frame remains alive.
+ * thread, while the frame is live and before host shutdown. The constructor
+ * accepts the callback table only when the host ABI is v1 and the supplied
+ * frame token is nonzero. available() reflects those construction-time
+ * checks; it does not prove that the native frame remains alive later.
  *
  * Optional queries return nullopt on unavailable callbacks, invalid scope or
  * host errors. Copying strings and collections may allocate; do not let C++
