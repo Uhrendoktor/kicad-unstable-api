@@ -43,6 +43,12 @@ class EditorClientSourceDocumentationTests(unittest.TestCase):
                 for phrase in phrases:
                     self.assertIn(phrase, comment)
 
+    def test_symbol_snapshot_documents_narrow_root_sheet_resolution(self):
+        comment = _comment_before(self.source, "symbol(const item_ref& item)")
+        self.assertIn("selected root-sheet", comment)
+        self.assertIn('exactly "/root"', comment)
+        self.assertIn("nested sheets and PCB are rejected", comment)
+
     def test_bounded_copy_and_bounds_snapshot_semantics_are_documented(self):
         contracts = (
             ("read_text(Read read)", "length changes", "truncated prefix", "valid empty string"),

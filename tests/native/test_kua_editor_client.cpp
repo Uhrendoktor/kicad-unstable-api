@@ -16,6 +16,7 @@ std::int32_t status = 1;
 int mutations{};
 bool fail_second{};
 int path_calls{};
+int symbol_reads{};
 
 std::int32_t copy(const std::string& value, char* out, std::uint32_t capacity)
 {
@@ -236,14 +237,19 @@ int main()
     const editor_client client(&host, token);
     const item_ref symbol{{"root", "/root/child"}, "instance"};
     assert(!client.symbol(symbol));
+    symbol_reads = 0;
     api.ui_schematic_read_symbol = [](uint64_t f, const char* doc, const char* path, const char* id,
                                       KUA_SchematicSymbolVisitor copy, void* context) {
-        if (f != frame || std::string(doc) != "root" || std::string(path) != "/root/child" ||
-            std::string(id) != "instance")
+        if (f != frame || std::string(doc) != "root")
             return -1;
-        std::string value = "${VOLTAGE}";
+        const bool child = std::string(path) == "/root/child" && std::string(id) == "instance";
+        const bool root = std::string(path) == "/root" && std::string(id) == "root-instance";
+        if (!child && !root)
+            return -1;
+        ++symbol_reads;
+        std::string value = root ? "root-rail" : "${VOLTAGE}";
         const KUA_SymbolFieldView fields[] = {{"Rail", value.c_str()}, {"Empty", ""}};
-        const KUA_SchematicSymbolView view{"/project/top.kicad_sch", "power", "Rail", "X1", fields, 2};
+        const KUA_SchematicSymbolView view{"/project/top.kicad_sch", "power", "Rail", root ? "X2" : "X1", fields, 2};
         const auto accepted = copy(&view, context);
         value.clear();
         return accepted;
@@ -253,7 +259,19 @@ int main()
            snapshot->fields.size() == 2 && snapshot->fields.front().second == "${VOLTAGE}" &&
            snapshot->fields.back().second.empty());
     assert(!client.symbol({{"root", "/root/other"}, "instance"}));
-    assert(!client.symbol({{"root", ""}, "instance"}));
+
+    // KUA's selected root occurrence carries an empty item path even though
+    // the live Eeschema editor identifies its root sheet as "/root".
+    api.ui_schematic_get_current_sheet_path = [](uint64_t, char* p, uint32_t n) { return copy("/root", p, n); };
+    const item_ref root_symbol{{"root", ""}, "root-instance"};
+    const auto root_snapshot = client.symbol(root_symbol);
+    assert(root_snapshot && root_snapshot->reference == "X2" && root_snapshot->fields.front().second == "root-rail");
+    assert(symbol_reads == 2);
+
+    // Empty identity must not be guessed as the root when a child sheet is active.
+    api.ui_schematic_get_current_sheet_path = [](uint64_t, char* p, uint32_t n) { return copy("/root/1", p, n); };
+    assert(!client.symbol(root_symbol));
+    assert(symbol_reads == 2);
     use_items(client, api);
     observe_and_inspect(client, api);
 }
