@@ -152,15 +152,21 @@ int main()
     if (unexpected != kua::dispatch_result::unexpected_status || g_post_calls != 3 || queued_call_count != 1)
         return 18;
 
+    // Any negative host status is also outside the documented 0/1 contract.
+    g_fake_post_result = -1;
+    const auto negative = dispatch.post(queued_adapter);
+    if (negative != kua::dispatch_result::unexpected_status || g_post_calls != 4 || queued_call_count != 1)
+        return 19;
+
     // The raw callback overload preserves the callback and user-data addresses.
     int raw_call_count = 0;
     g_fake_post_result = 1;
-    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 4 ||
+    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 5 ||
         g_queued_callback != &raw_gui_callback || g_queued_user_data != &raw_call_count || raw_call_count != 0)
-        return 19;
+        return 20;
     g_queued_callback(g_queued_user_data);
     if (raw_call_count != 1)
-        return 20;
+        return 21;
 
     return 0;
 }
