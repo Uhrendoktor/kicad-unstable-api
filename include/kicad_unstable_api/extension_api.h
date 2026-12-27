@@ -2222,7 +2222,6 @@ typedef struct KUA_WindowsApi
      * @return The first selected row index, or -1 when no row is selected or the handle/type/thread is invalid.
      */
     int32_t (*ui_list_ctrl_get_selected_item)(uint64_t list);
-    int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
 } KUA_WindowsApi;
 
 /**
