@@ -346,8 +346,7 @@ class menu_client final
      * host rejection.
      * @details Ownership of the attached menu returns to the caller.
      * The menu handle previously obtained from menu_bar_menu_at() remains
-     * valid for the now-detached menu. This operation does not create or
-     * return a second handle.
+     * valid for the now-detached menu. The operation does not create or return a second handle.
      * @see KUA_MenusApi::ui_menu_bar_remove
      */
     [[nodiscard]] menu_operation_result remove_menu_at(menu_bar_handle menu_bar, std::uint32_t index) const noexcept
