@@ -369,7 +369,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
             if (readiness_path && *readiness_path) {
                 if (FILE* readiness_file = std::fopen(readiness_path, "a")) {
                     std::fprintf(readiness_file,
-                                 "selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\\n",
+                                 "selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\n",
                                  static_cast<unsigned>(stable_state->editor_kind),
                                  static_cast<unsigned long long>(stable_state->editor_frame),
                                  static_cast<unsigned long long>(stable_state->observer_token));
