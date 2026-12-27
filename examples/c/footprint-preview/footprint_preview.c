@@ -63,11 +63,10 @@ static void on_editor_window_event(uint64_t window, uint32_t event_kind, void* u
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log ||
-        !host->editor || !host->editor->ui_footprint_preview_create ||
-        !host->editor->ui_footprint_preview_display || !host->editor->ui_footprint_preview_refresh ||
-        !host->windows || !host->windows->ui_window_create || !host->windows->ui_window_destroy ||
-        !host->windows->ui_window_observe || !host->windows->ui_window_unobserve ||
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->editor ||
+        !host->editor->ui_footprint_preview_create || !host->editor->ui_footprint_preview_display ||
+        !host->editor->ui_footprint_preview_refresh || !host->windows || !host->windows->ui_window_create ||
+        !host->windows->ui_window_destroy || !host->windows->ui_window_observe || !host->windows->ui_window_unobserve ||
         !host->windows->ui_window_set_position || !host->windows->ui_window_set_size ||
         !host->windows->ui_window_show || !host->windows->ui_window_layout)
         return 0;
@@ -90,13 +89,12 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     editor = g_state.host->editor;
     g_state.editor_frame = context->editor_window;
     g_state.editor_kind = context->editor_kind;
-    g_state.window_observer =
-        windows->ui_window_observe(context->editor_window, on_editor_window_event, &g_state);
+    g_state.window_observer = windows->ui_window_observe(context->editor_window, on_editor_window_event, &g_state);
     if (!g_state.window_observer)
         goto failed;
 
-    g_state.panel = windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1,
-                                              "Native footprint preview", 0);
+    g_state.panel =
+        windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, "Native footprint preview", 0);
     if (!g_state.panel || windows->ui_window_set_position(g_state.panel, 24, 24) != 1 ||
         windows->ui_window_set_size(g_state.panel, 440, 300) != 1)
         goto failed;
@@ -113,10 +111,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
     }
 
-    if (editor->ui_footprint_preview_refresh(g_state.preview) != 1 ||
-        windows->ui_window_layout(g_state.panel) < 0 ||
-        windows->ui_window_show(g_state.preview, 1) < 0 ||
-        windows->ui_window_show(g_state.panel, 1) < 0)
+    if (editor->ui_footprint_preview_refresh(g_state.preview) != 1 || windows->ui_window_layout(g_state.panel) < 0 ||
+        windows->ui_window_show(g_state.preview, 1) < 0 || windows->ui_window_show(g_state.panel, 1) < 0)
         goto failed;
 
     (void)snprintf(message, sizeof(message), "footprint-preview: ready|window=%llu",

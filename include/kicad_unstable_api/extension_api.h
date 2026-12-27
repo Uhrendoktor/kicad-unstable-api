@@ -1493,10 +1493,11 @@ typedef struct KUA_EditorApi
      * owns its own dummy board, renderer and view; native wheel zoom and drag panning remain enabled. The preview does
      * not reuse or mutate the active board, selection, editor camera, modified state or undo history. The returned
      * window is parent-owned and can be positioned, sized, laid out, observed and destroyed through KUA_WindowsApi.
-     * This operation previews one PCB footprint only; it is not a symbol, schematic, full-board or design-block preview.
-     * Call on the GUI thread.
+     * This operation previews one PCB footprint only; it is not a symbol, schematic, full-board or design-block
+     * preview. Call on the GUI thread.
      * @param editor_frame Live primary editor frame handle supplied in KUA_EditorContext.
-     * @param parent Live KUA window handle belonging to the same editor frame; the preview panel is created as its child.
+     * @param parent Live KUA window handle belonging to the same editor frame; the preview panel is created as its
+     * child.
      * @return Nonzero KUA window handle for the preview panel, or zero when arguments, parent, KIFACE or factory are
      * unavailable. The wx parent owns the panel; extensions must destroy it through ui_window_destroy, not delete it.
      * @example examples/c/footprint-preview/footprint_preview.c

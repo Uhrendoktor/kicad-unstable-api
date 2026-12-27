@@ -137,10 +137,7 @@ static int32_t test_footprint_preview_display(uint64_t preview, const char* libr
     return preview == UINT64_C(0x12345678) && library != NULL && footprint != NULL ? 1 : -1;
 }
 
-static int32_t test_footprint_preview_refresh(uint64_t preview)
-{
-    return preview == UINT64_C(0x12345678) ? 1 : -1;
-}
+static int32_t test_footprint_preview_refresh(uint64_t preview) { return preview == UINT64_C(0x12345678) ? 1 : -1; }
 
 static int32_t test_project_get_net_class_count(uint64_t editor_frame) { return editor_frame != 0 ? 2 : -1; }
 

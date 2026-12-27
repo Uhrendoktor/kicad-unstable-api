@@ -1083,8 +1083,7 @@ uint64_t ui_footprint_preview_create(uint64_t editor_frame_handle, uint64_t pare
     }
 }
 
-int32_t ui_footprint_preview_display(uint64_t preview_handle, const char* library_nickname,
-                                    const char* footprint_name)
+int32_t ui_footprint_preview_display(uint64_t preview_handle, const char* library_nickname, const char* footprint_name)
 {
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;

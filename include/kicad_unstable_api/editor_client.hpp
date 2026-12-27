@@ -336,9 +336,7 @@ class editor_client final
 
         const auto result =
             m_api->ui_footprint_preview_display(preview.value(), library_nickname.c_str(), footprint_name.c_str());
-        return result == 1   ? editor_result::applied
-               : result == 0 ? editor_result::not_applied
-                             : editor_result::error;
+        return result == 1 ? editor_result::applied : result == 0 ? editor_result::not_applied : editor_result::error;
     }
 
     /**

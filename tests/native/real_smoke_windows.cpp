@@ -90,20 +90,18 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     // The preview owns a private FPHOLDER board/view; it must not borrow the active
     // board or pass its C++ interface through the KUA C ABI.
     const KUA_EditorApi* editor_api = state.host ? state.host->editor : nullptr;
-    const uint64_t footprint_preview =
-        panel && editor_api && editor_api->ui_footprint_preview_create
-            ? editor_api->ui_footprint_preview_create(frame_window, panel)
-            : 0;
+    const uint64_t footprint_preview = panel && editor_api && editor_api->ui_footprint_preview_create
+                                           ? editor_api->ui_footprint_preview_create(frame_window, panel)
+                                           : 0;
     const int32_t footprint_preview_sized =
         footprint_preview ? state.host->windows->ui_window_set_size(footprint_preview, 320, 220) : -1;
     const int32_t footprint_preview_loaded =
         footprint_preview && editor_api->ui_footprint_preview_display
             ? editor_api->ui_footprint_preview_display(footprint_preview, "Resistor_SMD", "R_0603_1608Metric")
             : -1;
-    const int32_t footprint_preview_refreshed =
-        footprint_preview && editor_api->ui_footprint_preview_refresh
-            ? editor_api->ui_footprint_preview_refresh(footprint_preview)
-            : -1;
+    const int32_t footprint_preview_refreshed = footprint_preview && editor_api->ui_footprint_preview_refresh
+                                                    ? editor_api->ui_footprint_preview_refresh(footprint_preview)
+                                                    : -1;
 #if defined(KUA_SMOKE_WITH_WX)
     if (footprint_preview_loaded == 1)
         wxYieldIfNeeded();
@@ -112,13 +110,12 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         footprint_preview ? state.host->windows->ui_window_destroy(footprint_preview) : -1;
     char footprint_preview_stale_class[64]{};
     const int32_t footprint_preview_stale =
-        footprint_preview
-            ? state.host->windows->ui_window_get_class_name(
-                  footprint_preview, footprint_preview_stale_class, sizeof(footprint_preview_stale_class))
-            : 0;
-    const bool footprint_preview_ok =
-        footprint_preview != 0 && footprint_preview_sized > 0 && footprint_preview_loaded == 1 &&
-        footprint_preview_refreshed == 1 && footprint_preview_destroyed > 0 && footprint_preview_stale == -1;
+        footprint_preview ? state.host->windows->ui_window_get_class_name(
+                                footprint_preview, footprint_preview_stale_class, sizeof(footprint_preview_stale_class))
+                          : 0;
+    const bool footprint_preview_ok = footprint_preview != 0 && footprint_preview_sized > 0 &&
+                                      footprint_preview_loaded == 1 && footprint_preview_refreshed == 1 &&
+                                      footprint_preview_destroyed > 0 && footprint_preview_stale == -1;
 
     const uint64_t notebook =
         panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
