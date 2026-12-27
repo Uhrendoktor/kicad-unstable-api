@@ -2388,6 +2388,15 @@ KUA_HostApi make_host_api_internal()
         api.ui_notebook_get_selection = &kua::proxy_internal::ui_notebook_get_selection;
         api.ui_notebook_set_page_text = &kua::proxy_internal::ui_notebook_set_page_text;
         api.ui_notebook_delete_page = &ui_notebook_delete_page;
+        api.ui_list_ctrl_append_column = &kua::proxy_internal::ui_list_ctrl_append_column;
+        api.ui_list_ctrl_insert_item = &kua::proxy_internal::ui_list_ctrl_insert_item;
+        api.ui_list_ctrl_set_item_text = &kua::proxy_internal::ui_list_ctrl_set_item_text;
+        api.ui_list_ctrl_get_item_text = &kua::proxy_internal::ui_list_ctrl_get_item_text;
+        api.ui_list_ctrl_delete_item = &kua::proxy_internal::ui_list_ctrl_delete_item;
+        api.ui_list_ctrl_delete_all_items = &kua::proxy_internal::ui_list_ctrl_delete_all_items;
+        api.ui_list_ctrl_get_item_count = &kua::proxy_internal::ui_list_ctrl_get_item_count;
+        api.ui_list_ctrl_set_item_selected = &kua::proxy_internal::ui_list_ctrl_set_item_selected;
+        api.ui_list_ctrl_get_selected_item = &kua::proxy_internal::ui_list_ctrl_get_selected_item;
         return api;
     }();
 

@@ -402,6 +402,146 @@ class window_client final
     }
 
     /**
+     * @brief Append a column to a native report-mode wxListCtrl.
+     * @param list Live editor-scoped list-control handle.
+     * @param heading UTF-8 column heading consumed synchronously.
+     * @param width Positive pixels, -1 for autosize, or -2 to size to the heading.
+     * @return The new zero-based column index, including zero; nullopt on an unavailable/failed native operation.
+     * @see KUA_WindowsApi::ui_list_ctrl_append_column
+     */
+    [[nodiscard]] std::optional<std::int32_t> append_list_column(window_handle list, const char* heading,
+                                                                 std::int32_t width) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_append_column || !list || !heading)
+            return std::nullopt;
+        const std::int32_t index = m_windows->ui_list_ctrl_append_column(list.value(), heading, width);
+        return index >= 0 ? std::optional<std::int32_t>{index} : std::nullopt;
+    }
+
+    /**
+     * @brief Insert a row into a native report-mode wxListCtrl.
+     * @param list Live editor-scoped list-control handle with at least one column.
+     * @param index Insertion position from zero through the current item count.
+     * @param text First-column UTF-8 text consumed synchronously.
+     * @return The inserted zero-based row index; nullopt on failure.
+     * @see KUA_WindowsApi::ui_list_ctrl_insert_item
+     */
+    [[nodiscard]] std::optional<std::int32_t> insert_list_item(window_handle list, std::uint32_t index,
+                                                               const char* text) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_insert_item || !list || !text)
+            return std::nullopt;
+        const std::int32_t row = m_windows->ui_list_ctrl_insert_item(list.value(), index, text);
+        return row >= 0 ? std::optional<std::int32_t>{row} : std::nullopt;
+    }
+
+    /**
+     * @brief Set one cell's UTF-8 text in a native report-mode wxListCtrl.
+     * @param list Live editor-scoped list-control handle.
+     * @param row Existing zero-based row index.
+     * @param column Existing zero-based column index.
+     * @param text UTF-8 text consumed synchronously.
+     * @return The native SetItem result mapped to applied/not_applied/error.
+     * @see KUA_WindowsApi::ui_list_ctrl_set_item_text
+     */
+    [[nodiscard]] window_operation_result set_list_item_text(window_handle list, std::uint32_t row,
+                                                             std::uint32_t column, const char* text) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_set_item_text || !list || !text)
+            return window_operation_result::error;
+        return detail::map_window_operation_result(
+            m_windows->ui_list_ctrl_set_item_text(list.value(), row, column, text));
+    }
+
+    /**
+     * @brief Copy one cell's text to a bounded caller-owned UTF-8 buffer.
+     * @param list Live editor-scoped list-control handle.
+     * @param row Existing zero-based row index.
+     * @param column Existing zero-based column index.
+     * @param buffer Non-null output storage.
+     * @param capacity Buffer size in bytes including the terminator; must be nonzero.
+     * @return applied on copy (possibly truncated), error on invalid inputs or host rejection.
+     * @see KUA_WindowsApi::ui_list_ctrl_get_item_text
+     */
+    [[nodiscard]] window_operation_result get_list_item_text(window_handle list, std::uint32_t row,
+                                                             std::uint32_t column, char* buffer,
+                                                             std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_get_item_text || !list || !buffer || capacity == 0)
+            return window_operation_result::error;
+        return m_windows->ui_list_ctrl_get_item_text(list.value(), row, column, buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Delete one row.
+     * @param list Live editor-scoped list-control handle.
+     * @param row Existing zero-based row index.
+     * @return The native 1/0/-1 result mapped to applied/not_applied/error.
+     */
+    [[nodiscard]] window_operation_result delete_list_item(window_handle list, std::uint32_t row) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_delete_item || !list)
+            return window_operation_result::error;
+        return detail::map_window_operation_result(m_windows->ui_list_ctrl_delete_item(list.value(), row));
+    }
+
+    /**
+     * @brief Delete all rows while retaining list columns.
+     * @param list Live editor-scoped list-control handle.
+     * @return The native 1/0/-1 result mapped to applied/not_applied/error.
+     */
+    [[nodiscard]] window_operation_result clear_list_items(window_handle list) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_delete_all_items || !list)
+            return window_operation_result::error;
+        return detail::map_window_operation_result(m_windows->ui_list_ctrl_delete_all_items(list.value()));
+    }
+
+    /**
+     * @brief Return a valid row count, including zero, or nullopt for an invalid list/operation.
+     * @param list Live editor-scoped list-control handle.
+     * @return An optional non-negative row count.
+     */
+    [[nodiscard]] std::optional<std::uint32_t> list_item_count(window_handle list) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_get_item_count || !list)
+            return std::nullopt;
+        const std::int32_t count = m_windows->ui_list_ctrl_get_item_count(list.value());
+        return count >= 0 ? std::optional<std::uint32_t>{static_cast<std::uint32_t>(count)} : std::nullopt;
+    }
+
+    /**
+     * @brief Set or clear the selected state of one existing row.
+     * @param list Live editor-scoped list-control handle.
+     * @param row Existing zero-based row index.
+     * @param selected True to select; false to clear selection.
+     * @return The native 1/0/-1 result mapped to applied/not_applied/error.
+     */
+    [[nodiscard]] window_operation_result set_list_item_selected(window_handle list, std::uint32_t row,
+                                                                 bool selected) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_set_item_selected || !list)
+            return window_operation_result::error;
+        return detail::map_window_operation_result(
+            m_windows->ui_list_ctrl_set_item_selected(list.value(), row, selected ? 1 : 0));
+    }
+
+    /**
+     * @brief Return the first selected row index, or -1 when none/invalid.
+     * @param list Live editor-scoped list-control handle.
+     * @return The first selected row or -1.
+     * @details For multi-selection style controls the native first selected row is returned.
+     */
+    [[nodiscard]] std::int32_t selected_list_item(window_handle list) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_list_ctrl_get_selected_item || !list)
+            return -1;
+        return m_windows->ui_list_ctrl_get_selected_item(list.value());
+    }
+
+    /**
      * @brief Enable or disable a native window.
      *
      * @param window Live editor-scoped KUA window handle.
