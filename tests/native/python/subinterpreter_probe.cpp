@@ -2,6 +2,7 @@
 #include <kicad_unstable_api/python_sdk.hpp>
 
 #include <pybind11/stl.h>
+#include <Python.h>
 
 #include <algorithm>
 
@@ -42,6 +43,10 @@ constexpr const char* kActionPluginId = "org.kicad-unstable-api.action-inventory
 constexpr const char* kActionModuleName = "kua_action_inventory_python";
 constexpr const char* kSheetPluginId = "org.kicad-unstable-api.schematic-sheet-paths";
 constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths_python";
+
+#ifndef KUA_NATIVE_DEPENDENCY_FIXTURE_DIR
+#error "KUA_NATIVE_DEPENDENCY_FIXTURE_DIR must identify the compiled dependency fixtures."
+#endif
 
 std::thread::id g_gui_thread;
 struct Observer
@@ -337,6 +342,36 @@ void require(bool condition, const std::string& message)
 {
     if (!condition)
         throw std::runtime_error(message);
+}
+
+void verify_native_dependency_compatibility()
+{
+    const py::module_ sys = py::module_::import("sys");
+    sys.attr("path").attr("insert")(0, KUA_NATIVE_DEPENDENCY_FIXTURE_DIR);
+
+    // This downstream-style compiled dependency uses multi-phase module
+    // initialization, per-interpreter module state, and explicitly opts in to
+    // own-GIL subinterpreters. Its state must be independent in each plugin.
+    const py::module_ dependency = py::module_::import("kua_native_dependency_fixture");
+    require(dependency.attr("next_value")().cast<Py_ssize_t>() == 1,
+            "compiled dependency did not start with fresh module state");
+    require(dependency.attr("next_value")().cast<Py_ssize_t>() == 2,
+            "compiled dependency did not retain state within its interpreter");
+
+    // A native extension that explicitly opts out must be rejected by CPython
+    // before plugin code can use it. Do not silently downgrade this to a
+    // shared-GIL or process-global import.
+    bool incompatible_rejected = false;
+    try {
+        (void)py::module_::import("kua_incompatible_native_fixture");
+    } catch (const py::error_already_set& error) {
+        incompatible_rejected = error.matches(PyExc_ImportError);
+    }
+    require(incompatible_rejected,
+            "CPython accepted a native extension declaring subinterpreter support unavailable");
+    const py::dict modules = sys.attr("modules").cast<py::dict>();
+    require(!modules.contains("kua_incompatible_native_fixture"),
+            "rejected native extension remained registered in the plugin interpreter");
 }
 
 void verify_incompatible_target_environment_is_rejected(kua::embedded_python::plugin_runtime& runtime,
@@ -814,6 +849,11 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
     runtime.set_editor_context(kSheetPluginId, KUA_EditorContext{KUA_EDITOR_PCB, 202});
 
+    // Exercise both halves of CPython's native-extension compatibility gate
+    // in both independently owned plugin interpreters.
+    for (const auto* plugin : {kActionPluginId, kSheetPluginId})
+        runtime.with_interpreter(plugin, [](pybind11::module_&) { verify_native_dependency_compatibility(); });
+
     const auto smoke = [&](const char* id, const char* function) { runtime.call<void>(id, function); };
     smoke(kActionPluginId, "check_editor");
     smoke(kSheetPluginId, "check_editor");
@@ -1221,6 +1261,7 @@ void verify_example_plugins()
     require(!observers[0].callback && !observers[1].callback, "unload retained a Python observer");
     require(runtime.plugin_count() == 0, "action-inventory interpreter did not unload");
 
+    std::cout << "CPython runtime: " << Py_GetVersion() << '\n';
     std::cout << "PASS existing KUA C example plugins: native loading, CPython extension import, "
                  "own-GIL module isolation, concurrent worker calls, exception containment and teardown\n";
 }
