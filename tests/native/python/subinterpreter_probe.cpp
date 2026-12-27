@@ -288,6 +288,7 @@ struct reentrant_post_state
     kua::python_sdk::EditorContext editor;
     std::mutex mutex;
     std::condition_variable condition;
+    bool destructor_started{};
     bool completed{};
     bool completed_before_destructor_return{};
     bool accepted{};
@@ -297,11 +298,18 @@ struct reentrant_post_state
 
 struct reentrant_post_capture
 {
+    explicit reentrant_post_capture(std::shared_ptr<reentrant_post_state> shared) : state(std::move(shared)) {}
+
     std::shared_ptr<reentrant_post_state> state;
 
     ~reentrant_post_capture()
     {
         const auto shared = state;
+        {
+            std::lock_guard lock(shared->mutex);
+            shared->destructor_started = true;
+        }
+        shared->condition.notify_one();
         try {
             std::thread([shared] {
                 bool accepted = false;
@@ -640,13 +648,11 @@ void verify_example_plugins()
     // the broken implementation times out here, releases the mutex afterward,
     // and lets the nested worker finish so the probe can report a clean failure.
     auto reentrant_state = std::make_shared<reentrant_post_state>(editor_context);
-    auto reentrant_capture = std::make_shared<reentrant_post_capture>();
-    reentrant_capture->state = reentrant_state;
-    std::function<void()> rejected_callback = [capture = reentrant_capture] { (void)capture; };
-    reentrant_capture.reset();
+    std::function<void()> rejected_callback{reentrant_post_capture{reentrant_state}};
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
     const bool reentrant_outer_accepted = editor_context.post_to_gui(std::move(rejected_callback));
+    bool reentrant_destructor_started = false;
     bool reentrant_completed = false;
     bool reentrant_completed_before_return = false;
     bool reentrant_inner_accepted = false;
@@ -655,11 +661,13 @@ void verify_example_plugins()
         std::unique_lock lock(reentrant_state->mutex);
         reentrant_completed = reentrant_state->condition.wait_for(lock, std::chrono::seconds(2),
                                                                   [&] { return reentrant_state->completed; });
+        reentrant_destructor_started = reentrant_state->destructor_started;
         reentrant_completed_before_return = reentrant_state->completed_before_destructor_return;
         reentrant_inner_accepted = reentrant_state->accepted;
         reentrant_worker_error = reentrant_state->worker_error;
     }
     require(!reentrant_outer_accepted, "the controlled outer GUI post should be rejected");
+    require(reentrant_destructor_started, "the rejected callback capture destructor did not run");
     require(reentrant_completed, "the re-entrant worker did not finish after the outer post returned");
     if (reentrant_worker_error)
         std::rethrow_exception(reentrant_worker_error);
