@@ -278,8 +278,7 @@ struct WindowChildrenResult final
   private:
     WindowChildrenResult(bool snapshot, std::vector<WindowHandle> child_handles)
         : has_snapshot(snapshot), children(std::move(child_handles))
-    {
-    }
+    {}
 
     friend class WindowClient;
 };
