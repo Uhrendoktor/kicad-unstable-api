@@ -59,10 +59,10 @@ struct board_counts
 /** @brief Stable KUA key for a built-in symbol or footprint field. */
 enum class builtin_field_kind : std::uint32_t
 {
-    reference = KUA_UI_DOCUMENT_FIELD_REFERENCE,     ///< Reference field.
-    value = KUA_UI_DOCUMENT_FIELD_VALUE,             ///< Value field.
-    footprint = KUA_UI_DOCUMENT_FIELD_FOOTPRINT,     ///< Schematic symbol footprint field.
-    datasheet = KUA_UI_DOCUMENT_FIELD_DATASHEET,     ///< Datasheet field.
+    reference = KUA_UI_DOCUMENT_FIELD_REFERENCE,    ///< Reference field.
+    value = KUA_UI_DOCUMENT_FIELD_VALUE,            ///< Value field.
+    footprint = KUA_UI_DOCUMENT_FIELD_FOOTPRINT,    ///< Schematic symbol footprint field.
+    datasheet = KUA_UI_DOCUMENT_FIELD_DATASHEET,    ///< Datasheet field.
     description = KUA_UI_DOCUMENT_FIELD_DESCRIPTION ///< Description field.
 };
 
@@ -361,7 +361,7 @@ class editor_client final
      * @see KUA_UiDocumentFieldKind
      */
     [[nodiscard]] std::optional<builtin_field_snapshot> builtin_field(const item_ref& item,
-                                                                       builtin_field_kind kind) const
+                                                                      builtin_field_kind kind) const
     {
         if (!m_api || !m_api->ui_document_get_builtin_field_value || !detail::valid(item))
             return std::nullopt;
@@ -380,9 +380,9 @@ class editor_client final
         }
 
         const auto read = [&](std::int32_t* found, char* buffer, std::uint32_t capacity) {
-            return m_api->ui_document_get_builtin_field_value(
-                m_frame.value(), item.scope.document_uuid.c_str(), item.scope.sheet_path.c_str(), item.uuid.c_str(),
-                native_kind, found, buffer, capacity);
+            return m_api->ui_document_get_builtin_field_value(m_frame.value(), item.scope.document_uuid.c_str(),
+                                                              item.scope.sheet_path.c_str(), item.uuid.c_str(),
+                                                              native_kind, found, buffer, capacity);
         };
 
         std::int32_t found = -1;

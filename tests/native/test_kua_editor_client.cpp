@@ -114,40 +114,40 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
 
 void inspect_builtin_fields(const editor_client& client, KUA_EditorApi& api, const item_ref& item)
 {
-    api.ui_document_get_builtin_field_value =
-        [](std::uint64_t f, const char* document, const char* sheet, const char* uuid, std::uint32_t kind,
-           std::int32_t* found, char* buffer, std::uint32_t capacity) {
-            assert(f == frame && std::strcmp(document, "root") == 0 && std::strcmp(sheet, "/root/b") == 0);
-            assert(std::strcmp(uuid, "same-symbol") == 0 && kind == expected_field_kind && found);
-            ++field_calls;
+    api.ui_document_get_builtin_field_value = [](std::uint64_t f, const char* document, const char* sheet,
+                                                 const char* uuid, std::uint32_t kind, std::int32_t* found,
+                                                 char* buffer, std::uint32_t capacity) {
+        assert(f == frame && std::strcmp(document, "root") == 0 && std::strcmp(sheet, "/root/b") == 0);
+        assert(std::strcmp(uuid, "same-symbol") == 0 && kind == expected_field_kind && found);
+        ++field_calls;
 
-            if (field_mode == 6)
-                return -1;
-            if (field_mode == 0) {
-                *found = 0;
-                return 0;
-            }
-            if (field_mode == 5) {
-                *found = 2;
-                return 0;
-            }
+        if (field_mode == 6)
+            return -1;
+        if (field_mode == 0) {
+            *found = 0;
+            return 0;
+        }
+        if (field_mode == 5) {
+            *found = 2;
+            return 0;
+        }
 
-            *found = 1;
-            std::string text = field_text;
-            if (field_mode == 3 && buffer)
-                text = "changed";
-            if (buffer) {
-                if (field_mode == 4) {
-                    std::memset(buffer, 0x7f, capacity);
-                } else {
-                    assert(capacity > 0);
-                    const auto written = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
-                    std::memcpy(buffer, text.data(), written);
-                    buffer[written] = '\0';
-                }
+        *found = 1;
+        std::string text = field_text;
+        if (field_mode == 3 && buffer)
+            text = "changed";
+        if (buffer) {
+            if (field_mode == 4) {
+                std::memset(buffer, 0x7f, capacity);
+            } else {
+                assert(capacity > 0);
+                const auto written = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
+                std::memcpy(buffer, text.data(), written);
+                buffer[written] = '\0';
             }
-            return static_cast<std::int32_t>(text.size());
-        };
+        }
+        return static_cast<std::int32_t>(text.size());
+    };
 
     field_calls = 0;
     field_mode = 0;
