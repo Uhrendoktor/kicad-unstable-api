@@ -469,9 +469,13 @@ def main() -> int:
             )
             print("PASS: pinned KiCad issue10926_1 hierarchy exposes seven unique sheet-instance paths.")
 
-        lifecycle_environment = (
-            {"KUA_WX_LIFECYCLE_SMOKE": "1"} if cpp_wx_extension is not None else None
-        )
+        lifecycle_environment: dict[str, str] = {}
+        if cpp_wx_extension is not None:
+            lifecycle_environment["KUA_WX_LIFECYCLE_SMOKE"] = "1"
+        if cpp_selection_extension is not None and args.graceful_exit:
+            lifecycle_environment["KUA_SMOKE_SELECTION_CLOSE_VETO"] = "1"
+        if not lifecycle_environment:
+            lifecycle_environment = None
         for module, _, executable, editor_kind, arguments, label in install_specs:
             run_editor(
                 label, editor_kind, executable, arguments,

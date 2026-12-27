@@ -179,7 +179,7 @@ void SelectionObserverState::on_close(wxCloseEvent& event)
                                                       selected_document_uuid, sizeof(selected_document_uuid),
                                                       selected_sheet_path, sizeof(selected_sheet_path))
             : -1;
-    if (identity_result != 1 || selected_item_uuid[0] == '\\0' || selected_document_uuid[0] == '\\0') {
+    if (identity_result != 1 || selected_item_uuid[0] == '\0' || selected_document_uuid[0] == '\0') {
         log_lifecycle_event("close-veto-failed", editor_kind, editor_frame, observer_token, selection_count,
                             callback_count, callbacks_after_unsubscribe, unsubscribed, false, false, false);
         event.Skip();
@@ -384,7 +384,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
 void shutdown()
 {
     for (const auto& state : g_observers) {
-        if (state->frame)
+        if (state->frame && !state->frame->IsBeingDeleted())
             state->frame->Unbind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, state.get());
         if (state->mutation_timer)
             state->mutation_timer->Stop();
@@ -399,7 +399,7 @@ void shutdown()
         state->unsubscribed = state->unsubscribed || removed;
         log_lifecycle_event("shutdown", state->editor_kind, state->editor_frame, state->observer_token, -1,
                             state->callback_count, state->callbacks_after_unsubscribe, state->unsubscribed, removed,
-                            host_revoked);
+                            host_revoked, state->close_vetoed);
     }
 
     g_observers.clear();
