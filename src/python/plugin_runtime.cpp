@@ -344,16 +344,16 @@ struct editor_session
             snapshot.reserve(selected->size());
             for (const auto& item : *selected) {
                 const auto& address = item.item;
-                snapshot.push_back({address.uuid, item.class_name, address.scope.document_uuid,
-                                    address.scope.sheet_path});
+                snapshot.push_back(
+                    {address.uuid, item.class_name, address.scope.document_uuid, address.scope.sheet_path});
             }
 
             for (auto& entry : callbacks) {
                 bool still_registered = false;
                 {
                     std::lock_guard lock(session.selection_mutex);
-                    still_registered = session.selection_callbacks.find(entry.first) !=
-                                       session.selection_callbacks.end();
+                    still_registered =
+                        session.selection_callbacks.find(entry.first) != session.selection_callbacks.end();
                 }
                 if (!still_registered)
                     continue;
@@ -459,8 +459,8 @@ bool kua::python_sdk::SelectionSubscription::active() const noexcept
     return session && session->has_selection_callback(m_subscription);
 }
 
-kua::python_sdk::SelectionSubscription kua::python_sdk::EditorContext::subscribe_selection(
-    std::function<void(std::vector<SelectionItem>)> callback) const
+kua::python_sdk::SelectionSubscription
+kua::python_sdk::EditorContext::subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback) const
 {
     (void)host();
     if (!callback)

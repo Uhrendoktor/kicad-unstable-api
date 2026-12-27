@@ -301,8 +301,7 @@ class EditorContext final
      * @throws RuntimeError If the editor context is stale, registration is
      * attempted off the GUI thread, or native selection observation is unavailable.
      */
-    SelectionSubscription subscribe_selection(
-        std::function<void(std::vector<SelectionItem>)> callback) const;
+    SelectionSubscription subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback) const;
 
     /**
      * @brief Defer a no-argument Python callable to this editor's GUI thread.

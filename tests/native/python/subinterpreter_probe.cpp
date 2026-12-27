@@ -916,13 +916,12 @@ void verify_example_plugins()
         runtime.call<std::vector<std::string>>(kActionPluginId, "selection_subscription_events");
     const auto sheet_subscription_events =
         runtime.call<std::vector<std::string>>(kSheetPluginId, "selection_subscription_events");
-    const auto action_snapshot =
-        std::string("selection-symbol-001|SCH_SYMBOL|schematic-root-001|/root/1;"
-                    "selection-text-002|SCH_TEXT|schematic-root-001|/root/1");
+    const auto action_snapshot = std::string("selection-symbol-001|SCH_SYMBOL|schematic-root-001|/root/1;"
+                                             "selection-text-002|SCH_TEXT|schematic-root-001|/root/1");
     const auto sheet_snapshot = std::string("selection-track-001|PCB_TRACK|board-root-001|");
-    require(action_subscription_events ==
-                std::vector<std::string>{"first:" + action_snapshot, "second:" + action_snapshot,
-                                         "self:" + action_snapshot},
+    require(action_subscription_events == std::vector<std::string>{"first:" + action_snapshot,
+                                                                   "second:" + action_snapshot,
+                                                                   "self:" + action_snapshot},
             "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe");
     require(sheet_subscription_events == std::vector<std::string>{"sheet:" + sheet_snapshot},
             "selection snapshot was routed into the wrong plugin subinterpreter");
@@ -935,10 +934,9 @@ void verify_example_plugins()
     bool subscriber_exception_logged = false;
     {
         std::lock_guard lock(g_log_mutex);
-        subscriber_exception_logged =
-            std::any_of(g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
-                return entry.second.find("expected selection subscription callback exception") != std::string::npos;
-            });
+        subscriber_exception_logged = std::any_of(g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
+            return entry.second.find("expected selection subscription callback exception") != std::string::npos;
+        });
     }
     require(subscriber_exception_logged, "Python selection callback exception was not contained and logged");
     require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "first"),
@@ -1325,7 +1323,8 @@ else:
                 const auto registration_error =
                     runtime.call<std::string>(kActionPluginId, "subscribe_selection_from_wrong_thread");
                 if (registration_error.find("GUI thread") == std::string::npos)
-                    throw std::runtime_error("Python selection subscription registration did not reject a worker thread");
+                    throw std::runtime_error(
+                        "Python selection subscription registration did not reject a worker thread");
                 if (!runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "worker-reset"))
                     throw std::runtime_error("Python selection subscription could not be removed from a worker thread");
                 if (runtime.call<bool>(kActionPluginId, "selection_subscription_active", "worker-reset"))
