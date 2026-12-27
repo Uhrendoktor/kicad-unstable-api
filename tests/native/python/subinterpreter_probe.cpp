@@ -527,7 +527,7 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
 
     previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     const auto events = [&](const char* id) { return runtime.call<std::vector<int>>(id, "events"); };
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
@@ -772,13 +772,13 @@ void verify_example_plugins()
     require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
             "schematic-sheet-paths final interpreter counter is incorrect");
 
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     require(events(kActionPluginId).back() == 12, "worker dispatch failed to activate the owner interpreter on GUI");
     smoke(kActionPluginId, "queue_gui");
     runtime.unload_plugin(kSheetPluginId);
     require(runtime.plugin_count() == 1, "schematic-sheet-paths interpreter did not unload");
     runtime.unload_plugin(kActionPluginId);
-    queued(queued_data);
+    pump_one_queued_gui_callback();
     require(!observers[0].callback && !observers[1].callback, "unload retained a Python observer");
     require(runtime.plugin_count() == 0, "action-inventory interpreter did not unload");
 
