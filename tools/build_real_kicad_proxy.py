@@ -24,6 +24,10 @@ EDITOR_SOURCES = {
     "eeschema": "eeschema/eeschema.cpp",
     "pcbnew": "pcbnew/pcbnew.cpp",
 }
+EDITOR_KIND_DEFINITIONS = {
+    "eeschema": "KUA_EDITOR_KIND_SCHEMATIC",
+    "pcbnew": "KUA_EDITOR_KIND_PCB",
+}
 
 
 def resolve_entry(entries: list[dict[str, Any]], relative_source: str) -> dict[str, Any]:
@@ -130,6 +134,12 @@ def make_link_command(
     gal_library: Path,
     pcbnew_include_dir: Path,
 ) -> list[str]:
+    try:
+        editor_kind = EDITOR_KIND_DEFINITIONS[editor]
+    except KeyError as error:
+        expected = ", ".join(sorted(EDITOR_KIND_DEFINITIONS))
+        raise ValueError(f"Unsupported editor {editor!r}; expected one of: {expected}.") from error
+
     compiler, flags = compiler_and_flags(entry)
     project_include = Path(__file__).resolve().parents[1] / "include"
     flags.extend(["-I", str(project_include)])
@@ -144,7 +154,7 @@ def make_link_command(
 
     flags.extend([
         f'-DKUA_KICAD_ABI_TAG="{abi_tag}"',
-        "-DKUA_BUILD_EDITOR_PCB" if editor == "pcbnew" else "-DKUA_BUILD_EDITOR_SCHEMATIC",
+        f"-DKUA_EDITOR_KIND={editor_kind}",
     ])
     # KiCad loads this module eagerly before it loads the original KIFACE.
     # Therefore every KiCad symbol referenced directly by the proxy must be
