@@ -125,6 +125,34 @@ def missing_gal_symbols(proxy_undefined: str, gal_defined: str) -> list[str]:
     return sorted(required - defined)
 
 
+def build_kiapi_target(build_root: Path) -> tuple[Path, Path]:
+    """Generate KiCad's pinned API protobuf headers and build the KIAPI shared library."""
+    subprocess.run(
+        ["cmake", "--build", str(build_root), "--target", "kiapi", "--parallel", "2"],
+        check=True,
+    )
+
+    generated_api_include_dir = build_root / "api" / "cpp"
+    required_headers = (
+        generated_api_include_dir / "api" / "common" / "envelope.pb.h",
+        generated_api_include_dir / "api" / "internal" / "cross_probe_commands.pb.h",
+    )
+    missing_headers = [path for path in required_headers if not path.is_file()]
+    if missing_headers:
+        raise ValueError(
+            "KiCad target 'kiapi' did not generate required protobuf headers: "
+            + ", ".join(str(path) for path in missing_headers)
+        )
+
+    api_build_dir = build_root / "api"
+    libraries = [path for path in api_build_dir.rglob("libkiapi.so*") if path.is_file()]
+    if not libraries:
+        raise ValueError(f"KiCad target 'kiapi' did not produce libkiapi.so under {api_build_dir}.")
+
+    libraries.sort(key=lambda path: (path.name != "libkiapi.so", len(path.name), path.name))
+    return generated_api_include_dir, libraries[0].resolve()
+
+
 def make_link_command(
     entry: dict[str, Any],
     source_files: list[Path],
@@ -133,6 +161,8 @@ def make_link_command(
     abi_tag: str,
     gal_library: Path,
     pcbnew_include_dir: Path,
+    generated_api_include_dir: Path | None = None,
+    kiapi_library: Path | None = None,
 ) -> list[str]:
     try:
         editor_kind = EDITOR_KIND_DEFINITIONS[editor]
@@ -147,6 +177,8 @@ def make_link_command(
     # Some transitive native headers referenced by common KiCad types live
     # under pcbnew/ even for the Eeschema build.
     flags.extend(["-I", str(pcbnew_include_dir)])
+    if generated_api_include_dir is not None:
+        flags.extend(["-I", str(generated_api_include_dir)])
     if not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++20")
     if "-fPIC" not in flags:
@@ -160,11 +192,18 @@ def make_link_command(
     # Therefore every KiCad symbol referenced directly by the proxy must be
     # resolvable at dlopen(RTLD_NOW) time. GAL's VIEW/VIEW_OVERLAY methods live
     # in libkigal, which the editor launcher itself does not load.
+    linked_libraries = [str(gal_library)]
+    runtime_paths = ["-Wl,-rpath,$ORIGIN/../common/gal"]
+    if kiapi_library is not None:
+        linked_libraries.append(str(kiapi_library))
+        relative_kiapi_dir = Path(os.path.relpath(kiapi_library.parent, output_file.parent)).as_posix()
+        runtime_paths.append(f"-Wl,-rpath,$ORIGIN/{relative_kiapi_dir}")
+
     return [
         compiler, *flags, "-shared", *(str(source_file) for source_file in source_files),
-        str(gal_library),
+        *linked_libraries,
         *(["-lprotobuf"] if editor == "eeschema" else []),
-        "-Wl,-rpath,$ORIGIN/../common/gal",
+        *runtime_paths,
         "-ldl", "-o", str(output_file),
     ]
 
@@ -226,6 +265,12 @@ def main() -> int:
                 f"KiCad source commit mismatch: expected {args.expected_source_sha}, found {head}."
             )
 
+        if args.dry_run:
+            generated_api_include_dir = build_root / "api" / "cpp"
+            kiapi_library = build_root / "api" / "libkiapi.so"
+        else:
+            generated_api_include_dir, kiapi_library = build_kiapi_target(build_root)
+
         entries = json.loads(compile_db.read_text(encoding="utf-8"))
         gal_candidates = list((build_root / "common" / "gal").glob("libkigal.so"))
         if not gal_candidates:
@@ -248,7 +293,8 @@ def main() -> int:
             if not pcbnew_include_dir.is_dir():
                 raise ValueError(f"KiCad PCB source include directory is missing: {pcbnew_include_dir}")
             command = make_link_command(
-                entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir
+                entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir,
+                generated_api_include_dir, kiapi_library,
             )
             print(f"[{editor}] compiler command from {relative_source}")
             if args.dry_run:
@@ -271,6 +317,12 @@ def main() -> int:
                 raise ValueError(f"{output} does not declare a DT_NEEDED dependency on KiCad libkigal.")
             if "$ORIGIN/../common/gal" not in dynamic:
                 raise ValueError(f"{output} is missing its relative KiCad build-tree GAL RUNPATH.")
+            if kiapi_library is not None:
+                if "libkiapi.so" not in dynamic:
+                    raise ValueError(f"{output} does not declare a DT_NEEDED dependency on KiCad libkiapi.")
+                relative_kiapi_dir = os.path.relpath(kiapi_library.parent, output.parent)
+                if f"$ORIGIN/{relative_kiapi_dir}" not in dynamic:
+                    raise ValueError(f"{output} is missing its relative KIAPI build-tree RUNPATH.")
 
             undefined = subprocess.run(
                 ["nm", "-D", "--undefined-only", str(output)],

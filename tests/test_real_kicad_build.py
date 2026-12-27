@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -111,6 +112,48 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
         self.assertIn("-ldl", command)
         self.assertEqual(command[-1], str(output))
+
+    def test_kiapi_command_links_generated_protobuf_and_build_relative_runtime_path(self) -> None:
+        entry = {
+            "directory": str(self.build_dir),
+            "file": str(self.source_file),
+            "arguments": ["/usr/bin/c++", "-std=c++20", "-c", str(self.source_file), "-o", "eeschema.o"],
+        }
+        generated = self.build_dir / "api" / "cpp"
+        kiapi = self.build_dir / "api" / "libkiapi.so"
+        command = build_proxy.make_link_command(
+            entry,
+            [ROOT / "src" / "editor_api.cpp"],
+            self.root / "real-kicad" / "_eeschema.kiface",
+            "eeschema",
+            "test-abi",
+            self.root / "libkigal.so",
+            self.source_dir / "pcbnew",
+            generated,
+            kiapi,
+        )
+        self.assertIn(str(generated), command)
+        self.assertIn(str(kiapi), command)
+        self.assertIn("-Wl,-rpath,$ORIGIN/../build/api", command)
+        self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
+
+    def test_build_kiapi_target_requires_generated_headers_and_library(self) -> None:
+        generated = self.build_dir / "api" / "cpp"
+        (generated / "api" / "common").mkdir(parents=True)
+        (generated / "api" / "internal").mkdir(parents=True)
+        (generated / "api" / "common" / "envelope.pb.h").touch()
+        (generated / "api" / "internal" / "cross_probe_commands.pb.h").touch()
+        library_dir = self.build_dir / "api"
+        library_dir.mkdir(parents=True, exist_ok=True)
+        (library_dir / "libkiapi.so").touch()
+        with mock.patch.object(build_proxy.subprocess, "run") as run:
+            include_dir, library = build_proxy.build_kiapi_target(self.build_dir)
+        run.assert_called_once_with(
+            ["cmake", "--build", str(self.build_dir), "--target", "kiapi", "--parallel", "2"],
+            check=True,
+        )
+        self.assertEqual(include_dir, generated)
+        self.assertEqual(library, library_dir / "libkiapi.so")
 
     def test_rejects_unknown_editor_kind(self) -> None:
         entry = {
