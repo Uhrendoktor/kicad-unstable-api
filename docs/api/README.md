@@ -4,6 +4,7 @@ This legacy path is retained for issue and provenance links. It is not a separat
 
 - [C ABI declarations](../../include/kicad_unstable_api/extension_api.h)
 - [Typed handles](../../include/kicad_unstable_api/typed_handles.hpp)
+- [C++ Editor document and selection client](../../include/kicad_unstable_api/editor_client.hpp)
 - [C++ window client](../../include/kicad_unstable_api/window_client.hpp)
 - [C++ menu client](../../include/kicad_unstable_api/menu_client.hpp)
 - [C++ AUI client](../../include/kicad_unstable_api/aui_client.hpp)
