@@ -53,6 +53,9 @@ std::mutex g_dispatch_mutex;
 std::condition_variable g_dispatch_condition;
 std::atomic<int> g_dispatch_attempts{};
 std::atomic<bool> g_fail_first_dispatch{};
+std::atomic<bool> g_block_next_dispatch{};
+bool g_dispatch_waiting{};
+bool g_release_blocked_dispatch{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
 
@@ -234,6 +237,19 @@ std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
             return g_dispatch_attempts.load(std::memory_order_relaxed) >= 2;
         });
         return 0;
+    }
+
+    if (g_block_next_dispatch.exchange(false, std::memory_order_acq_rel)) {
+        std::unique_lock lock(g_dispatch_mutex);
+        g_queued_gui_callbacks.emplace_back(callback, data);
+        g_dispatch_waiting = true;
+        g_dispatch_condition.notify_all();
+        const bool released = g_dispatch_condition.wait_for(lock, std::chrono::seconds(2), [] {
+            return g_release_blocked_dispatch;
+        });
+        g_dispatch_waiting = false;
+        g_release_blocked_dispatch = false;
+        return released ? 1 : 0;
     }
 
     {
@@ -550,6 +566,39 @@ void verify_example_plugins()
                 std::get<2>(callback_results) == accepted_posts.first &&
                 std::get<3>(callback_results) == accepted_posts.second,
             "a rejected concurrent GUI post removed or executed another worker's callback");
+
+    // Keep a worker inside post_to_gui while the editor is reset. Reset must
+    // wait for the in-flight host dispatch, revoke the session on the owner
+    // thread, and suppress the already-queued host callback afterward.
+    {
+        std::lock_guard lock(g_dispatch_mutex);
+        g_dispatch_waiting = false;
+        g_release_blocked_dispatch = false;
+    }
+    g_block_next_dispatch.store(true, std::memory_order_release);
+    smoke(kActionPluginId, "start_blocked_gui_post");
+    {
+        std::unique_lock lock(g_dispatch_mutex);
+        require(g_dispatch_condition.wait_for(lock, std::chrono::seconds(1), [] {
+                    return g_dispatch_waiting;
+                }),
+                "worker did not enter the deliberately blocked GUI dispatch");
+    }
+    std::thread release_dispatch([] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        {
+            std::lock_guard lock(g_dispatch_mutex);
+            g_release_blocked_dispatch = true;
+        }
+        g_dispatch_condition.notify_all();
+    });
+    runtime.set_editor_context(kActionPluginId, {});
+    release_dispatch.join();
+    pump_one_queued_gui_callback();
+    const auto blocked_post = runtime.call<std::pair<int, int>>(kActionPluginId, "finish_blocked_gui_post");
+    require(blocked_post.first == 1 && blocked_post.second == 0,
+            "an in-flight GUI post executed after its editor context was reset");
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
 
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
