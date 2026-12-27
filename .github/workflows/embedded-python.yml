@@ -89,7 +89,10 @@ jobs:
 
       - name: Run native window, menu and Properties client contract tests
         if: matrix.python-version == '3.13'
-        run: ctest --test-dir build/native-sdk-client-tests -C Release -R cpp_sdk_ --output-on-failure
+        run: |
+          ctest --test-dir build/native-sdk-client-tests -C Release -R cpp_sdk_window_client --output-on-failure
+          ctest --test-dir build/native-sdk-client-tests -C Release -R cpp_sdk_menu_client --output-on-failure
+          ctest --test-dir build/native-sdk-client-tests -C Release -R cpp_sdk_properties_client --output-on-failure
 
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
