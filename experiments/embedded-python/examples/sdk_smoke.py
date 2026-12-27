@@ -59,10 +59,12 @@ def _normalize_type_text(value):
     result = "".join(result.split())
     if result.startswith("tuple["):
         result = "Tuple[" + result[len("tuple[") :]
-    # pybind11 advertises the integer caster's accepted Python protocols;
-    # the generated public stub intentionally exposes the value type as int.
+    # pybind11 advertises accepted Python numeric protocols; the generated
+    # public stub keeps canonical Python int/float annotations.
     if result == "SupportsInt|SupportsIndex":
         return "int"
+    if result == "SupportsFloat|SupportsIndex":
+        return "float"
     return result
 
 
