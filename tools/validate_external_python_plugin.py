@@ -26,7 +26,7 @@ def main() -> int:
     build_dir = args.build_dir.resolve()
     runtime_dir = args.runtime_dir.resolve()
     host_suffix = ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"
-    module_suffix = ".dll" if sys.platform == "win32" else ".so"
+    module_suffix = ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"
     host = runtime_dir / f"kua_python_host{host_suffix}"
     if not host.is_file():
         raise FileNotFoundError(f"built KUA Python host was not found: {host}")
