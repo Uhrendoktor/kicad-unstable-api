@@ -204,11 +204,25 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
             "borrowed_wx_window class: missing @see KUA_WindowsApi backing capability relationship"
         )
 
+    # The observer RAII facade has its own focused declaration and lifecycle
+    # documentation suite. Keep this inventory scoped to the original borrowed-
+    # window facade while still parsing the complete header with srcML.
+    selection_class_start = source.find("class selection_subscription final")
+    selection_class_end = (
+        source.find("\n};", selection_class_start) + 3
+        if selection_class_start >= 0 else -1
+    )
+
     found: set[str] = set()
     for node in declarations:
         if node.tag == "class":
             continue
+        declaration_offset = start(node)
+        if selection_class_start >= 0 and selection_class_start <= declaration_offset < selection_class_end:
+            continue
         name = _text(node.find("name"))
+        if name == "observe_selection":
+            continue
         if name not in PUBLIC_CPP_SDK_DECLARATIONS:
             raise ApiDocumentationError(
                 f"Unexpected public C++ SDK callable declaration: {name}"

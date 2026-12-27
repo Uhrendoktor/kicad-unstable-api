@@ -176,6 +176,16 @@ bool ensure_native_selection_observer(EDA_DRAW_FRAME* aFrame, uint64_t aEditorFr
     return true;
 }
 
+bool pause_native_selection_observer(uint64_t aEditorFrameHandle)
+{
+    const auto it = g_selection_observer_timers.find(aEditorFrameHandle);
+    if (it == g_selection_observer_timers.end())
+        return false;
+
+    it->second->Stop();
+    return true;
+}
+
 void release_native_selection_observer(uint64_t aEditorFrameHandle)
 {
     const auto it = g_selection_observer_timers.find(aEditorFrameHandle);
