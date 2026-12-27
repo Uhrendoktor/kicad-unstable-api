@@ -100,7 +100,8 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/native-loader.yml").read_text(encoding="utf-8")
         self.assertIn("--cpp-selection-subscription-example-extension", runner)
         self.assertIn("stage_cpp_selection_subscription_extension", runner)
-        self.assertIn("validate_selection_lifecycle(temp_root)", runner)
+        self.assertIn("validate_selection_lifecycle(temp_root, require_close_veto=args.graceful_exit)", runner)
+        self.assertIn('KUA_SMOKE_SELECTION_CLOSE_VETO', runner)
         self.assertIn("kua_cpp_selection_subscription_example", workflow)
         self.assertIn("validate_cpp_selection_lifecycle", runner)
 

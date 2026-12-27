@@ -94,7 +94,7 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             event("unsubscribed", 1, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
             event("shutdown", 1, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
         )
-        process_log = "\\n".join((
+        process_log = "\n".join((
             "selection-close-veto-armed",
             "graceful-window-close-veto-observed",
             "graceful-window-close-retried",
@@ -104,7 +104,7 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
 
     def test_close_veto_validation_rejects_missing_resumed_callback(self) -> None:
         frame, token = 1001, 2001
-        process_log = "\\n".join((
+        process_log = "\n".join((
             "selection-close-veto-armed",
             "graceful-window-close-veto-observed",
             "graceful-window-close-retried",
