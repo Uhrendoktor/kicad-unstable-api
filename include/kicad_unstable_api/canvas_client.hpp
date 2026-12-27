@@ -14,8 +14,8 @@
  */
 
 /**
- * @page kua_canvas_candidate_client C++ geometric GAL candidate client
- * @brief Query copied geometric candidates through the KUA C++ Graphics client.
+ * @page kua_canvas_candidate_client C++ Canvas and geometric GAL client
+ * @brief Query geometric candidates and manage explicit GAL input subscriptions through the KUA C++ Graphics client.
  *
  * @details The header-only client wraps one existing ABI v1 operation and
  * converts its exact result domain to @ref kua::canvas_candidate_result.
@@ -96,7 +96,7 @@ enum class canvas_input_subscription_result : std::int32_t
 };
 
 /**
- * @brief Non-owning convenience client for geometric GAL queries and explicit Canvas input subscriptions.
+ * @brief Non-owning convenience client for geometric GAL queries and Canvas input subscriptions.
  *
  * @details The client borrows the immutable KUA_GraphicsApi table from a v1
  * KUA_HostApi. The host descriptor and graphics table must remain valid while
@@ -128,6 +128,17 @@ class canvas_client final
     }
 
     /**
+     * @brief Check whether both explicit Canvas input subscription callbacks are available.
+     *
+     * @details A subscription can be created only when the matching unsubscribe callback is also present, so callers
+     * can explicitly release the token before their user_data is destroyed.
+     */
+    [[nodiscard]] bool input_subscriptions_available() const noexcept
+    {
+        return m_graphics && m_graphics->ui_canvas_input_subscribe && m_graphics->ui_canvas_input_unsubscribe;
+    }
+
+    /**
      * @brief Subscribe to native pointer and keyboard events on this editor's GAL canvas.
      *
      * @details The host observes events targeted at the canvas or its native child windows, not the editor's other UI.
@@ -148,7 +159,7 @@ class canvas_client final
     [[nodiscard]] std::optional<canvas_input_subscription_token>
     subscribe_input(editor_frame_handle editor_frame, KUA_UiCanvasInputCallback callback, void* user_data) const noexcept
     {
-        if (!m_graphics || !m_graphics->ui_canvas_input_subscribe || !editor_frame || !callback)
+        if (!input_subscriptions_available() || !editor_frame || !callback)
             return std::nullopt;
 
         const auto token = m_graphics->ui_canvas_input_subscribe(editor_frame.value(), callback, user_data);
