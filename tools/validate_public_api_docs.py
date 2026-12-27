@@ -27,7 +27,7 @@ CAPABILITY_TABLES = (
     ("KUA_PropertiesApi", "properties"),
     ("KUA_GraphicsApi", "graphics"),
 )
-EXPECTED_OPERATION_COUNT = 192
+EXPECTED_OPERATION_COUNT = 193
 
 C_TYPE_PRELUDE = """\
 typedef signed char int8_t;
@@ -411,14 +411,15 @@ def _parse_operations(header_path: Path) -> list[ApiOperation]:
 
 
 
-PUBLIC_STRUCT_COUNT = 17
-PUBLIC_DATA_FIELD_COUNT = 104
+PUBLIC_STRUCT_COUNT = 19
+PUBLIC_DATA_FIELD_COUNT = 112
 PUBLIC_NAMED_ENUM_COUNT = 17
 PUBLIC_ANONYMOUS_ENUM_COUNT = 1
 PUBLIC_ENUM_VALUE_COUNT = 103
-PUBLIC_CALLBACK_TYPEDEF_COUNT = 7
+PUBLIC_CALLBACK_TYPEDEF_COUNT = 8
 PUBLIC_LIFECYCLE_CALLBACK_COUNT = 4
 PUBLIC_CALLBACK_TYPEDEFS = {
+    "KUA_SchematicSymbolVisitor",
     "KUA_GuiCallback",
     "KUA_UiWindowEventCallback",
     "KUA_UiSelectionEventCallback",

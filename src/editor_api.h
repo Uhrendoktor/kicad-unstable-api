@@ -62,6 +62,9 @@ int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const 
                                             const char* sheet_path, const char* item_uuid, uint32_t field_kind,
                                             int32_t* field_found, char* buffer, uint32_t capacity);
 
+int32_t ui_schematic_read_symbol(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                 const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
+
 // Candidate lookup reports overlaps as ambiguous; it never guesses visible/topmost draw order.
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
