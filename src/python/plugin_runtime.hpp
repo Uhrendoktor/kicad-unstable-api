@@ -125,7 +125,7 @@ class plugin_runtime final
      *
      * Reset revokes the editor session on the owner/GUI thread before native
      * subscriptions are removed or the owning reference is dropped. Concurrent
-     * post_to_gui() calls are serialized with revocation; accepted but not-yet-
+     * @ref kua::python_sdk::EditorContext::post_to_gui calls are serialized with revocation; accepted but not-yet-
      * started callbacks are discarded, and worker-held temporary references do
      * not keep the old editor callbacks active.
      */
