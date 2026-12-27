@@ -414,8 +414,9 @@ def _parse_operations(header_path: Path) -> list[ApiOperation]:
 PUBLIC_STRUCT_COUNT = 17
 PUBLIC_DATA_FIELD_COUNT = 104
 PUBLIC_NAMED_ENUM_COUNT = 17
-PUBLIC_ANONYMOUS_ENUM_COUNT = 1
-PUBLIC_ENUM_VALUE_COUNT = 103
+PUBLIC_ANONYMOUS_ENUM_COUNT = 2
+PUBLIC_ENUM_VALUE_COUNT = 115
+PUBLIC_STATUS_TYPEDEFS = {"KUA_Status": "int32_t"}
 PUBLIC_CALLBACK_TYPEDEF_COUNT = 7
 PUBLIC_LIFECYCLE_CALLBACK_COUNT = 4
 PUBLIC_CALLBACK_TYPEDEFS = {
@@ -614,6 +615,21 @@ def _validate_public_c_declaration_inventory(root: Path) -> dict[str, int]:
         docs = _declaration_comment(source, offsets, comments, item, item.name)
         _validate_public_callable(docs, function, item.name, root)
 
+    status_typedefs = {item.name: item for item in typedefs if item.name in PUBLIC_STATUS_TYPEDEFS}
+    if set(status_typedefs) != set(PUBLIC_STATUS_TYPEDEFS):
+        missing = sorted(set(PUBLIC_STATUS_TYPEDEFS) - set(status_typedefs))
+        raise ApiDocumentationError(f"Missing public status typedefs: {missing}")
+    generator = c_generator.CGenerator()
+    for type_name, expected_type in PUBLIC_STATUS_TYPEDEFS.items():
+        declaration = status_typedefs[type_name]
+        actual_type = generator.visit(declaration.type)
+        if actual_type != expected_type:
+            raise ApiDocumentationError(
+                f"{type_name}: expected underlying type {expected_type}, found {actual_type}"
+            )
+        docs = _declaration_comment(source, offsets, comments, declaration, f"{type_name} typedef")
+        _validate_brief(docs, f"{type_name} typedef")
+
     return {
         "structs": len(structures),
         "data_fields": data_fields,
@@ -622,6 +638,7 @@ def _validate_public_c_declaration_inventory(root: Path) -> dict[str, int]:
         "enum_values": enum_values,
         "callback_typedefs": len(callback_typedefs),
         "lifecycle_callbacks": lifecycle_callbacks,
+        "status_typedefs": len(status_typedefs),
     }
 
 

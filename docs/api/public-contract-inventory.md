@@ -20,9 +20,10 @@ compares the extracted operation set with the reference's function index and
 checks the published operation count.
 
 The same structured parse now also inventories the fixed-layout public C
-declarations: all 17 structs and their 104 data fields; 16 named enums, the
-anonymous AUI flag enum and all 98 enumerators; all seven public callback
-typedefs; and the four lifecycle callback fields in `KUA_ExtensionApi`.
+declarations: all 17 structs and their 104 data fields; 17 named enums and two
+anonymous enums (AUI flags and the KUA status constants), with 115 enumerators;
+all seven public callback typedefs, the four lifecycle callback fields in
+`KUA_ExtensionApi`, and the documented fixed-width `KUA_Status` typedef.
 Doxygen brief/parameter/return/example contracts are checked for callable
 typedefs and lifecycle fields, while each type, field and enumerator must have
 a non-empty brief. The plugin registration macros and ABI version macro are

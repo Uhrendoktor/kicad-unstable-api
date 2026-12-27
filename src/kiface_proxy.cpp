@@ -2196,10 +2196,14 @@ void log_message(int level, const char* message)
     std::fflush(stderr);
 }
 
-int post_to_gui(KUA_GuiCallback callback, void* user_data)
+KUA_Status post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
-    if (!callback || !wxTheApp || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
-        return 0;
+    if (!callback)
+        return KUA_STATUS_INVALID_ARGUMENT;
+    if (!wxTheApp)
+        return KUA_STATUS_UNAVAILABLE;
+    if (!g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return KUA_STATUS_SHUTTING_DOWN;
 
     // wx owns the closure even if shutdown discards the queued event.
     // The extension still owns user_data until delivery or shutdown.
@@ -2209,9 +2213,9 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
                 kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", callback, user_data);
         });
     } catch (...) {
-        return 0;
+        return KUA_STATUS_INTERNAL_ERROR;
     }
-    return 1;
+    return KUA_STATUS_OK;
 }
 
 uint64_t overlay_create(uint64_t editor_window_handle)

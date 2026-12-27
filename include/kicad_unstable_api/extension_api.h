@@ -33,8 +33,9 @@
  * lifetime. Opaque handles are owner-scoped and must not be interpreted as
  * native pointers. Each callback, operation and member describes its exact
  * thread, ownership, return-value and lifetime requirements. Do not treat
- * every nonzero integer as generic success: counts, indexes, Boolean results,
- * status values and required UTF-8 byte lengths are operation-specific.
+ * every nonzero integer as generic success. Migrated operations use the
+ * fixed-width KUA_Status contract; operations that still return int32_t keep
+ * their member-specific count, index, Boolean, status or UTF-8 length domain.
  *
  * @section kua_main_build Build compatibility
  *
@@ -93,9 +94,13 @@
  *
  * @section kua_results Operation-specific results
  *
- * ABI v1 does not define one universal int32_t success convention. Do not cast
- * every integer result to Boolean and do not assume every nonzero value means
- * success. Common patterns are:
+ * KUA_Status is the standard fixed-width host-operation result type: zero means
+ * success and the negative KUA_STATUS_* values identify stable failures. The
+ * Dispatch operation below is the first capability member migrated to this
+ * type. Other ABI-v1 operations that still declare int32_t retain their
+ * operation-specific result domains until migrated. Do not cast every integer
+ * result to Boolean or assume every nonzero value means success. Common legacy
+ * patterns are:
  *
  * - Status operations commonly return 1 for an applied native operation, 0
  *   when a valid request is not applied (for example an absent item or native
@@ -274,6 +279,50 @@ extern "C" {
 
 /** @brief First supported fixed-layout native extension ABI version. */
 #define KUA_EXTENSION_ABI_V1 1u
+
+/**
+ * @brief Fixed-width signed result code returned by migrated KUA host operations.
+ * @details KUA_Status is exactly int32_t. Success is zero and defined errors
+ * are negative. Not every operation can return every status. ABI v1
+ * operations that still declare int32_t retain their member-specific result
+ * contract until they are migrated to this type.
+ * @see KUA_DispatchApi::post_to_gui
+ */
+typedef int32_t KUA_Status;
+
+/**
+ * @brief Standard KUA host-operation status values.
+ * @details These stable values are shared across capability tables. A member
+ * documents which statuses it can return; callers must not assume every
+ * operation uses every value.
+ */
+enum
+{
+    /** @brief The operation completed successfully or work was accepted as documented. */
+    KUA_STATUS_OK = 0,
+    /** @brief One or more caller-supplied arguments are invalid. */
+    KUA_STATUS_INVALID_ARGUMENT = -1,
+    /** @brief A supplied opaque handle is zero, stale, foreign or of the wrong resource type. */
+    KUA_STATUS_INVALID_HANDLE = -2,
+    /** @brief The operation was invoked from a thread other than the required thread. */
+    KUA_STATUS_WRONG_THREAD = -3,
+    /** @brief The host build does not support the requested operation. */
+    KUA_STATUS_UNSUPPORTED = -4,
+    /** @brief The operation does not apply to the current editor or document context. */
+    KUA_STATUS_NOT_APPLICABLE = -5,
+    /** @brief The requested native object or value does not exist. */
+    KUA_STATUS_NOT_FOUND = -6,
+    /** @brief A caller-owned output buffer is too small for the required result. */
+    KUA_STATUS_INSUFFICIENT_BUFFER = -7,
+    /** @brief The native operation or request was explicitly cancelled. */
+    KUA_STATUS_CANCELLED = -8,
+    /** @brief The host is shutting down and no longer accepts the operation. */
+    KUA_STATUS_SHUTTING_DOWN = -9,
+    /** @brief An unexpected host-side failure prevented the operation. */
+    KUA_STATUS_INTERNAL_ERROR = -10,
+    /** @brief A required host subsystem or runtime is not currently available. */
+    KUA_STATUS_UNAVAILABLE = -11
+};
 
     /** @brief Identifies the editor context that owns an extension callback or native handle. */
     typedef enum KUA_EditorKind
@@ -941,18 +990,19 @@ typedef struct KUA_DispatchApi
     /**
      * @brief Queue deferred extension work for the editor GUI thread.
      * @details The host schedules the callback through the wxWidgets event loop; it is not invoked inline by this
-     * operation. A return value of 1 confirms that the callback was queued, not that it has completed. The host does
-     * not copy or own user_data. A queued callback may be suppressed if GUI dispatch is disabled before delivery,
+     * operation. KUA_STATUS_OK confirms that the callback was queued, not that it has completed. The host does not
+     * copy or own user_data. A queued callback may be suppressed if GUI dispatch is disabled before delivery,
      * including during shutdown; there is no cancellation token.
      * @param callback Non-NULL extension callback invoked asynchronously on the editor GUI thread while dispatch
      * remains enabled.
      * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state
      * alive until the callback runs or shutdown has made further delivery impossible.
-     * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
-     * callback dispatch is disabled, or queueing fails. This entry does not return -1.
+     * @return KUA_STATUS_OK when queued; KUA_STATUS_INVALID_ARGUMENT for a NULL callback;
+     * KUA_STATUS_UNAVAILABLE when wxTheApp is unavailable; KUA_STATUS_SHUTTING_DOWN when GUI callback dispatch is
+     * disabled; KUA_STATUS_INTERNAL_ERROR when wx event-loop queueing throws.
      * @see examples/c/gui-dispatch/gui_dispatch.c
      */
-    int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
+    KUA_Status (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
 } KUA_DispatchApi;
 
 /**
