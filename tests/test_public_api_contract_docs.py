@@ -159,7 +159,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
                 "KUA_UI_DOCUMENT_FIELD_DATASHEET = 4",
                 "KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5",
             ],
-            [line.strip().lstrip("* ") for line in source.splitlines() if "KUA_UI_DOCUMENT_FIELD_" in line and "=" in line],
+            [line.strip().lstrip("* ").rstrip(",") for line in source.splitlines() if "KUA_UI_DOCUMENT_FIELD_" in line and "=" in line],
         )
 
     def test_builtin_document_field_is_documented_as_raw_active_sheet_value(self) -> None:
