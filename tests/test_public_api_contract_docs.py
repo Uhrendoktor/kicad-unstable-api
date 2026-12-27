@@ -49,7 +49,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
             inventory,
             {
                 "structs": 17,
-                "data_fields": 107,
+                "data_fields": 104,
                 "named_enums": 17,
                 "anonymous_enums": 1,
                 "enum_values": 103,
