@@ -472,12 +472,75 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 const auto format_version = metadata.attr("get")("format_version").cast<std::uint32_t>();
                 const auto package_api_version = metadata.attr("get")("api_version").cast<std::uint32_t>();
                 const auto runtime_api_version = py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
-                if (format_version != 1)
+                if (format_version != 2)
                     throw std::runtime_error("Unsupported KUA Python archive format version.");
                 if (package_api_version != runtime_api_version)
                     throw std::runtime_error("KUA Python SDK API version mismatch: plugin requires " +
                                              std::to_string(package_api_version) + ", host provides " +
                                              std::to_string(runtime_api_version) + ".");
+
+                const py::object target_value = metadata.attr("get")("target_environment");
+                if (!py::isinstance<py::dict>(target_value))
+                    throw std::runtime_error("KUA Python archive is missing target environment metadata.");
+                const py::dict target = target_value.cast<py::dict>();
+                const py::object sys = py::module_::import("sys");
+                const py::object implementation = sys.attr("implementation");
+                const py::object os_module = py::module_::import("os");
+                const py::object platform = py::module_::import("platform");
+                const auto require_string = [&](const char* key, const std::string& actual) {
+                    const py::str field(key);
+                    if (!target.contains(field) || !py::isinstance<py::str>(target[field]))
+                        throw std::runtime_error(
+                            std::string("KUA Python archive has invalid target environment field '") + key + "'.");
+                    const auto expected = target[field].cast<std::string>();
+                    if (expected != actual)
+                        throw std::runtime_error(std::string("KUA Python archive target environment mismatch for '") +
+                                                 key + "': archive requires '" + expected + "', host provides '" +
+                                                 actual + "'.");
+                };
+                require_string("implementation_name", implementation.attr("name").cast<std::string>());
+                const py::object implementation_info = implementation.attr("version");
+                std::string implementation_version =
+                    std::to_string(implementation_info.attr("major").cast<std::uint32_t>()) + "." +
+                    std::to_string(implementation_info.attr("minor").cast<std::uint32_t>()) + "." +
+                    std::to_string(implementation_info.attr("micro").cast<std::uint32_t>());
+                const auto release_level = implementation_info.attr("releaselevel").cast<std::string>();
+                if (release_level != "final")
+                    implementation_version += release_level.substr(0, 1) +
+                                              std::to_string(implementation_info.attr("serial").cast<std::uint32_t>());
+                require_string("implementation_version", implementation_version);
+                require_string("os_name", os_module.attr("name").cast<std::string>());
+                require_string("platform_python_implementation",
+                               platform.attr("python_implementation")().cast<std::string>());
+                require_string("platform_release", platform.attr("release")().cast<std::string>());
+                require_string("platform_system", platform.attr("system")().cast<std::string>());
+                require_string("platform_version", platform.attr("version")().cast<std::string>());
+                const py::tuple python_version = platform.attr("python_version_tuple")().cast<py::tuple>();
+                require_string("python_version",
+                               python_version[0].cast<std::string>() + "." + python_version[1].cast<std::string>());
+                const py::object cache_tag = implementation.attr("cache_tag");
+                if (cache_tag.is_none())
+                    throw std::runtime_error(
+                        "The embedded CPython runtime does not expose an implementation cache tag.");
+                require_string("python_cache_tag", cache_tag.cast<std::string>());
+                require_string("python_full_version", platform.attr("python_version")().cast<std::string>());
+                require_string("sys_platform", sys.attr("platform").cast<std::string>());
+                require_string("platform_machine", platform.attr("machine")().cast<std::string>());
+
+                const py::str pointer_bits_field("pointer_bits");
+                if (!target.contains(pointer_bits_field))
+                    throw std::runtime_error("KUA Python archive has an invalid target pointer width.");
+                const py::object pointer_bits_value = target[pointer_bits_field];
+                if (!PyLong_CheckExact(pointer_bits_value.ptr()))
+                    throw std::runtime_error("KUA Python archive has an invalid target pointer width.");
+                const auto archive_pointer_bits = pointer_bits_value.cast<std::uint32_t>();
+                const auto runtime_pointer_bits =
+                    py::module_::import("struct").attr("calcsize")("P").cast<std::uint32_t>() * 8u;
+                if (archive_pointer_bits != runtime_pointer_bits)
+                    throw std::runtime_error("KUA Python archive target environment mismatch for 'pointer_bits': " +
+                                             std::to_string(archive_pointer_bits) + " vs host " +
+                                             std::to_string(runtime_pointer_bits) + ".");
+
                 archived_python_entry = metadata.attr("get")("python_entry").cast<std::string>();
                 if (!valid_python_identifier(archived_python_entry))
                     throw std::runtime_error("KUA Python archive contains an invalid entry module name.");

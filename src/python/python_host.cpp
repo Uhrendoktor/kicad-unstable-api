@@ -14,8 +14,11 @@
  * Reset revokes callbacks and clears the active context. Python shutdown runs
  * before native shutdown. Pure Python packages come from the private archive.
  * Its __kua__/plugin.json metadata is checked against the host's Python SDK API
- * version and compiled ENTRY before initialize() is invoked. Native wheels are
- * not included; native dependencies share process-global state.
+ * version and compiled ENTRY before initialize() is invoked. Archive format 2
+ * records every base PEP 508 marker value exposed by pinned uv 0.13.15, plus
+ * CPython's cache tag and pointer width. Every marker value is compared before
+ * Python entry import. Native wheels are not included; native dependencies
+ * share process-global state.
  */
 #include "plugin_runtime.hpp"
 #include "python_bridge.hpp"
