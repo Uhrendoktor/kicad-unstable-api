@@ -8,6 +8,7 @@ This legacy path is retained for issue and provenance links. It is not a separat
 - [C++ window client](../../include/kicad_unstable_api/window_client.hpp)
 - [C++ menu client](../../include/kicad_unstable_api/menu_client.hpp)
 - [C++ AUI client](../../include/kicad_unstable_api/aui_client.hpp)
+- [Embedded Python SDK](../../include/kicad_unstable_api/python_sdk.hpp) — editor-scoped `subscribe_selection()` with move-only listener handles and copied selection snapshots.
 - [C++ Properties client](../../include/kicad_unstable_api/properties_client.hpp)
 - [C++ canvas input client](../../include/kicad_unstable_api/canvas_input_client.hpp) — move-only GUI-thread subscription with copied event snapshots and lifetime-safe teardown.
 - [C++ callback adapter](../../include/kicad_unstable_api/gui_callback_adapter.hpp)
