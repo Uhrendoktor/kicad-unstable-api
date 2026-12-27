@@ -117,7 +117,10 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
                           is_editor_frame ? 1 : 0);
             record("graceful-window-close-begin", editor_kind, details);
 
-            const bool close_ok = window->Close(true);
+            // The close-veto lifecycle probe must send a vetoable event. Keep
+            // the existing forced-close behavior for all ordinary smoke runs.
+            const bool close_ok =
+                window->Close(is_editor_frame && require_selection_close_veto ? false : true);
             wxYieldIfNeeded();
             wxWindow* remaining = weak_window.get();
             const bool vetoed_editor_close =

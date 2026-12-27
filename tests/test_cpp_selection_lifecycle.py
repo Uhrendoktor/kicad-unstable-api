@@ -44,6 +44,16 @@ def valid_process_log(editor_kind: int) -> str:
 
 
 class CppSelectionLifecycleValidationTests(unittest.TestCase):
+    def test_live_close_veto_probe_uses_vetoable_first_close_and_forced_retry(self) -> None:
+        source = (ROOT / "tests" / "native" / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
+        self.assertIn(
+            "window->Close(is_editor_frame && require_selection_close_veto ? false : true);",
+            source,
+        )
+        self.assertIn("(void)remaining->Close(true);", source)
+        self.assertIn("selection-close-veto-armed", source)
+        self.assertIn("graceful-window-close-retried", source)
+
     def test_close_resume_uses_delayed_app_timer_not_closing_frame_events(self) -> None:
         source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
         handler_start = source.index("window->Bind(wxEVT_CLOSE_WINDOW")
