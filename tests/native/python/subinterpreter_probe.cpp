@@ -303,8 +303,8 @@ struct reentrant_post_capture
     {
         const auto shared = state;
         shared->worker = std::thread([shared] {
-            const bool accepted = shared->editor.post_to_gui(
-                [shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
+            const bool accepted =
+                shared->editor.post_to_gui([shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
             {
                 std::lock_guard lock(shared->mutex);
                 shared->accepted = accepted;
