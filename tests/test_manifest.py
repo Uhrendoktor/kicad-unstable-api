@@ -54,7 +54,7 @@ class PluginManifestValidationTests(unittest.TestCase):
         manifest = read_plugin_manifest(self.manifest_path, require_module_files=False)
         self.assertEqual(manifest.python_entry, "blocks")
 
-        for encoded_entry in ('"not-a-module"', "17", "true"):
+        for encoded_entry in ('"not-a-module"', "17", "true", '"blöcks"'):
             with self.subTest(python_entry=encoded_entry):
                 self.write_manifest()
                 content = self.manifest_path.read_text(encoding="utf-8")
