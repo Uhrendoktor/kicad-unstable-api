@@ -25,7 +25,8 @@ std::uint32_t g_menu_bar_get_menu_calls{};
 std::uint32_t g_menu_bar_set_label_calls{};
 std::uint32_t g_menu_bar_get_label_calls{};
 
-std::uint32_t g_menu_bar_append_calls{}, g_menu_bar_insert_calls{}, g_menu_bar_remove_calls{}, g_menu_bar_replace_calls{};
+std::uint32_t g_menu_bar_append_calls{}, g_menu_bar_insert_calls{}, g_menu_bar_remove_calls{},
+    g_menu_bar_replace_calls{};
 std::int32_t g_menu_bar_append_result{1}, g_menu_bar_insert_result{1}, g_menu_bar_remove_result{1},
     g_menu_bar_replace_result{1};
 std::uint64_t g_replaced_menu_token{UINT64_C(0x8877665544332299)};
@@ -293,7 +294,6 @@ std::int32_t fake_insert_item(std::uint64_t menu, std::uint32_t index, std::int3
     return g_insert_item_result;
 }
 
-
 std::int32_t fake_menu_bar_append(std::uint64_t menu_bar, std::uint64_t menu, const char* title)
 {
     ++g_menu_bar_append_calls;
@@ -321,8 +321,8 @@ std::int32_t fake_menu_bar_remove(std::uint64_t menu_bar, std::uint32_t index)
     return g_menu_bar_remove_result;
 }
 
-std::int32_t fake_menu_bar_replace(std::uint64_t menu_bar, std::uint32_t index, std::uint64_t menu,
-                                   const char* title, std::uint64_t* replaced_menu)
+std::int32_t fake_menu_bar_replace(std::uint64_t menu_bar, std::uint32_t index, std::uint64_t menu, const char* title,
+                                   std::uint64_t* replaced_menu)
 {
     ++g_menu_bar_replace_calls;
     g_last_menu_bar = menu_bar;
@@ -334,8 +334,8 @@ std::int32_t fake_menu_bar_replace(std::uint64_t menu_bar, std::uint32_t index, 
     return g_menu_bar_replace_result;
 }
 
-std::int32_t fake_append_submenu(std::uint64_t parent_menu, std::uint64_t submenu, std::int32_t id,
-                                 const char* label, const char* help)
+std::int32_t fake_append_submenu(std::uint64_t parent_menu, std::uint64_t submenu, std::int32_t id, const char* label,
+                                 const char* help)
 {
     ++g_append_submenu_calls;
     g_last_menu = parent_menu;
@@ -346,8 +346,8 @@ std::int32_t fake_append_submenu(std::uint64_t parent_menu, std::uint64_t submen
     return g_append_submenu_result;
 }
 
-std::int32_t fake_insert_submenu(std::uint64_t parent_menu, std::uint32_t index, std::uint64_t submenu,
-                                 std::int32_t id, const char* label, const char* help)
+std::int32_t fake_insert_submenu(std::uint64_t parent_menu, std::uint32_t index, std::uint64_t submenu, std::int32_t id,
+                                 const char* label, const char* help)
 {
     ++g_insert_submenu_calls;
     g_last_menu = parent_menu;
@@ -787,7 +787,6 @@ int main()
     if (client.get_item_label(*menu, 48, item_label_buffer, sizeof(item_label_buffer)) != menu_operation_result::error)
         return fail_check(69);
 
-
     // Menu-bar attachment operations preserve tri-state results and ownership handles.
     if (client.append_menu(kua::menu_bar_handle{}, *menu, "File") != menu_operation_result::error ||
         client.append_menu(*menu_bar, menu_handle{}, "File") != menu_operation_result::error ||
@@ -795,7 +794,8 @@ int main()
         return fail_check(91);
     g_menu_bar_append_result = 1;
     if (client.append_menu(*menu_bar, *menu, "File") != menu_operation_result::applied ||
-        g_last_menu_bar != menu_bar_value || g_last_menu != menu_value || std::strcmp(g_last_menu_bar_title, "File") != 0)
+        g_last_menu_bar != menu_bar_value || g_last_menu != menu_value ||
+        std::strcmp(g_last_menu_bar_title, "File") != 0)
         return fail_check(92);
     g_menu_bar_append_result = 0;
     if (client.append_menu(*menu_bar, *menu, "File") != menu_operation_result::not_applied)
@@ -806,7 +806,8 @@ int main()
 
     if (client.insert_menu(kua::menu_bar_handle{}, 0, *menu, "Tools") != menu_operation_result::error ||
         client.insert_menu(*menu_bar, 0, menu_handle{}, "Tools") != menu_operation_result::error ||
-        client.insert_menu(*menu_bar, 0, *menu, nullptr) != menu_operation_result::error || g_menu_bar_insert_calls != 0)
+        client.insert_menu(*menu_bar, 0, *menu, nullptr) != menu_operation_result::error ||
+        g_menu_bar_insert_calls != 0)
         return fail_check(95);
     g_menu_bar_insert_result = 1;
     if (client.insert_menu(*menu_bar, 2, *menu, "Tools") != menu_operation_result::applied ||
@@ -874,8 +875,7 @@ int main()
     if (client.append_submenu(*menu, submenu, 80, "Sub") != menu_operation_result::not_applied)
         return fail_check(109);
     g_append_submenu_result = -1;
-    if (client.append_submenu(*menu, submenu, 80, "Sub") != menu_operation_result::error ||
-        g_append_submenu_calls != 3)
+    if (client.append_submenu(*menu, submenu, 80, "Sub") != menu_operation_result::error || g_append_submenu_calls != 3)
         return fail_check(110);
 
     if (client.insert_submenu(menu_handle{}, 0, submenu, 81, "Sub", nullptr) != menu_operation_result::error ||
@@ -954,8 +954,7 @@ int main()
         wrong_version.replace_menu(*menu_bar, 0, *menu, "File", &displaced_menu) != menu_operation_result::error ||
         wrong_version.append_submenu(*menu, submenu, 1, "Sub") != menu_operation_result::error ||
         wrong_version.insert_submenu(*menu, 0, submenu, 1, "Sub") != menu_operation_result::error ||
-        wrong_version.item_details(*menu, 0, details_label, sizeof(details_label), details_help,
-                                   sizeof(details_help)))
+        wrong_version.item_details(*menu, 0, details_label, sizeof(details_label), details_help, sizeof(details_help)))
         return fail_check(70);
 
     return 0;

@@ -87,7 +87,6 @@ enum class menu_operation_result : std::int32_t
     applied = 1
 };
 
-
 /**
  * @brief Menu-item kind values returned by an item-detail snapshot.
  *
@@ -280,7 +279,6 @@ class menu_client final
                    : menu_operation_result::error;
     }
 
-
     /**
      * @brief Append a detached menu to a native menu bar.
      *
@@ -374,9 +372,8 @@ class menu_client final
             return menu_operation_result::error;
 
         std::uint64_t displaced_token{};
-        const auto result =
-            detail::map_menu_operation_result(m_menus->ui_menu_bar_replace(menu_bar.value(), index, menu.value(),
-                                                                           title, &displaced_token));
+        const auto result = detail::map_menu_operation_result(
+            m_menus->ui_menu_bar_replace(menu_bar.value(), index, menu.value(), title, &displaced_token));
         if (result != menu_operation_result::applied)
             return result;
         if (displaced_token == 0)
@@ -516,7 +513,6 @@ class menu_client final
             m_menus->ui_menu_insert(menu.value(), index, command_id, label, help, static_cast<std::uint32_t>(kind)));
     }
 
-
     /**
      * @brief Append a detached menu as a submenu item.
      *
@@ -564,8 +560,8 @@ class menu_client final
      * @see KUA_MenusApi::ui_menu_insert_submenu
      */
     [[nodiscard]] menu_operation_result insert_submenu(menu_handle parent_menu, std::uint32_t index,
-                                                       menu_handle submenu, std::int32_t command_id,
-                                                       const char* label, const char* help = nullptr) const noexcept
+                                                       menu_handle submenu, std::int32_t command_id, const char* label,
+                                                       const char* help = nullptr) const noexcept
     {
         if (!m_menus || !m_menus->ui_menu_insert_submenu || !parent_menu || !submenu ||
             parent_menu.value() == submenu.value() || !label)
@@ -734,7 +730,6 @@ class menu_client final
                    : menu_operation_result::error;
     }
 
-
     /**
      * @brief Copy one menu item's metadata and expose its label/help as views.
      *
@@ -761,7 +756,8 @@ class menu_client final
      */
     [[nodiscard]] std::optional<menu_item_snapshot> item_details(menu_handle menu, std::uint32_t index,
                                                                  char* label_buffer, std::uint32_t label_capacity,
-                                                                 char* help_buffer, std::uint32_t help_capacity) const noexcept
+                                                                 char* help_buffer,
+                                                                 std::uint32_t help_capacity) const noexcept
     {
         if (!m_menus || !m_menus->ui_menu_get_item_details || !menu || !label_buffer || label_capacity == 0 ||
             !help_buffer || help_capacity == 0)
@@ -776,8 +772,7 @@ class menu_client final
                                               label_buffer, label_capacity, help_buffer, help_capacity) != 1)
             return std::nullopt;
 
-        if ((enabled != 0 && enabled != 1) || (checked != 0 && checked != 1) ||
-            (has_submenu != 0 && has_submenu != 1))
+        if ((enabled != 0 && enabled != 1) || (checked != 0 && checked != 1) || (has_submenu != 0 && has_submenu != 1))
             return std::nullopt;
 
         switch (kind) {
@@ -795,14 +790,13 @@ class menu_client final
         if (!label_end || !help_end)
             return std::nullopt;
 
-        return menu_item_snapshot{
-            command_id,
-            static_cast<menu_item_details_kind>(kind),
-            enabled == 1,
-            checked == 1,
-            has_submenu == 1,
-            std::string_view(label_buffer, static_cast<std::size_t>(label_end - label_buffer)),
-            std::string_view(help_buffer, static_cast<std::size_t>(help_end - help_buffer))};
+        return menu_item_snapshot{command_id,
+                                  static_cast<menu_item_details_kind>(kind),
+                                  enabled == 1,
+                                  checked == 1,
+                                  has_submenu == 1,
+                                  std::string_view(label_buffer, static_cast<std::size_t>(label_end - label_buffer)),
+                                  std::string_view(help_buffer, static_cast<std::size_t>(help_end - help_buffer))};
     }
 
     /**
