@@ -370,7 +370,8 @@ class menu_client final
      * @return applied on success, not_applied when the native replacement
      * does not return the displaced menu, or error for invalid arguments or
      * host rejection.
-     * @details The replacement transfers to the menu bar only on success.
+     * @details Ownership of the replacement transfers to the menu bar only
+     * on success.
      * The displaced menu is returned as a detached KUA-owned menu and can
      * be reused, attached elsewhere, or passed to destroy_detached().
      * displaced_menu is left unchanged on failure.
