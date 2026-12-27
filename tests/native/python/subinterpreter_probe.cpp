@@ -511,16 +511,15 @@ void verify_example_plugins()
     bool rollback_cleanup_error_logged = false;
     {
         std::lock_guard lock(g_log_mutex);
-        rollback_cleanup_error_logged = std::any_of(
-            g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
+        rollback_cleanup_error_logged =
+            std::any_of(g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
                 return entry.second.find("expected editor reset cleanup failure") != std::string::npos;
             });
         // Keep the later CoreClient log-forwarding assertion independent of this
         // deliberately injected rollback-cleanup diagnostic.
         g_log_messages.clear();
     }
-    require(rollback_cleanup_error_logged,
-            "editor reset cleanup failure was not logged during creation rollback");
+    require(rollback_cleanup_error_logged, "editor reset cleanup failure was not logged during creation rollback");
     require(!observers[0].callback, "failed editor creation retained its selection observer");
     require(runtime.call<bool>(kActionPluginId, "stale_editor_handler_is_rejected"),
             "failed editor creation retained a callable native-to-Python handler");
