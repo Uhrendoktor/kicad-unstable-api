@@ -96,7 +96,7 @@ class PluginManifest:
         plugin_version: Release version from project.version.
         extension_modules: Resolved paths listed in extension-modules.
         kua_version: Optional KUA proxy version; required by register_plugin.
-        python_entry: Optional Python module identifier for mixed-language plugins.
+        python_entry: Optional ASCII Python module identifier for mixed-language plugins.
     """
 
     path: Path
@@ -184,7 +184,7 @@ def read_plugin_manifest(
         not isinstance(python_entry, str) or not python_entry.isascii() or not python_entry.isidentifier()
     ):
         raise PluginManifestError(
-            "[tool.kicad-unstable-api].python-entry must be a simple Python module identifier."
+            "[tool.kicad-unstable-api].python-entry must be an ASCII module identifier."
         )
 
     raw_modules = kua_tool.get("extension-modules")
@@ -300,7 +300,7 @@ def write_plugin_metadata_header(
                 f"Staged target {binary.name!r} is missing from extension-modules in {manifest.path}"
             )
     if expected_python_entry is not None:
-        if not expected_python_entry.isidentifier():
+        if not expected_python_entry.isascii() or not expected_python_entry.isidentifier():
             raise PluginManifestError(
                 f"Expected Python entry must be an ASCII module identifier: {expected_python_entry!r}"
             )
