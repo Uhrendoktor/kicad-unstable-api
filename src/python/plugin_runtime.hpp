@@ -34,6 +34,14 @@
  * native calls. It does not prove arbitrary third-party extension safety,
  * Python package dependency installation or KUA live-editor lifecycle wiring.
  *
+ * The lifecycle probe also imports a compiled downstream-style C-API fixture
+ * that declares Py_MOD_PER_INTERPRETER_GIL_SUPPORTED and verifies that its
+ * module state is isolated per plugin interpreter. A second fixture declares
+ * Py_MOD_MULTIPLE_INTERPRETERS_NOT_SUPPORTED and must fail with ImportError.
+ * These fixtures verify CPython's compatibility gate; they are not a vendor
+ * compatibility certification or permission to package native wheels. KUA's
+ * v1 dependency installer continues to reject all compiled/native wheels.
+ *
  * @page kua_python_plugin_dependency_contract Per-plugin Python dependency contract
  * @brief Build a locked, isolated import archive for one mixed C++/Python plugin.
  *
