@@ -237,34 +237,46 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             probe.window, stale_preview_class, sizeof(stale_preview_class));
     }
 
+    const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;
+    const size_t common_preview_index = schematic_editor ? 0u : 2u;
+    const size_t document_preview_index = schematic_editor ? 1u : 3u;
+    const size_t foreign_common_preview_index = schematic_editor ? 2u : 0u;
+    const size_t foreign_document_preview_index = schematic_editor ? 3u : 1u;
+
+    // Each native KIFACE owns exactly two renderer implementations. The two
+    // other kinds must fail closed in this process and are exercised by the
+    // paired editor smoke (Eeschema + PCB Editor).
     const bool all_preview_factories_unsupported =
         std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
                     [](const NativePreviewProbe& probe) { return probe.created == 0; });
 
-    const bool all_preview_factories_created =
-        std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
-                    [](const NativePreviewProbe& probe) { return probe.created == 1; });
+    const bool expected_preview_factories_created =
+        native_preview_probes[common_preview_index].created == 1 &&
+        native_preview_probes[document_preview_index].created == 1 &&
+        native_preview_probes[foreign_common_preview_index].created == 0 &&
+        native_preview_probes[foreign_document_preview_index].created == 0;
 
     const bool native_preview_lifecycle_ok =
-        all_preview_factories_created &&
-        std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
-                    [](const NativePreviewProbe& probe) {
-                        return probe.sized > 0 && probe.destroyed > 0 &&
-                               probe.stale_preview == -1 && probe.stale_window == -1;
-                    });
+        expected_preview_factories_created &&
+        native_preview_probes[common_preview_index].sized > 0 &&
+        native_preview_probes[common_preview_index].destroyed > 0 &&
+        native_preview_probes[common_preview_index].stale_preview == -1 &&
+        native_preview_probes[common_preview_index].stale_window == -1 &&
+        native_preview_probes[document_preview_index].sized > 0 &&
+        native_preview_probes[document_preview_index].destroyed > 0 &&
+        native_preview_probes[document_preview_index].stale_preview == -1 &&
+        native_preview_probes[document_preview_index].stale_window == -1;
 
+    const NativePreviewProbe& common_preview = native_preview_probes[common_preview_index];
     const bool native_preview_common_loads_ok =
-        native_preview_probes[0].loaded == 1 && native_preview_probes[2].loaded == 1 &&
-        native_preview_probes[0].refreshed == 1 && native_preview_probes[2].refreshed == 1 &&
-        native_preview_probes[0].viewport_read == 1 && native_preview_probes[0].viewport_set == 1 &&
-        native_preview_probes[2].viewport_read == 1 && native_preview_probes[2].viewport_set == 1;
+        common_preview.loaded == 1 && common_preview.refreshed == 1 &&
+        common_preview.viewport_read == 1 && common_preview.viewport_set == 1;
 
+    const bool document_file_exists = schematic_editor ? schematic_file_exists : board_file_exists;
     const bool native_preview_document_loads_ok =
-        (!schematic_file_exists || native_preview_probes[1].loaded == 1) &&
-        (!board_file_exists || native_preview_probes[3].loaded == 1);
-
-    const bool native_preview_document_seen =
-        native_preview_probes[1].loaded == 1 || native_preview_probes[3].loaded == 1;
+        document_file_exists ? native_preview_probes[document_preview_index].loaded == 1
+                             : native_preview_probes[document_preview_index].loaded == 0;
+    const bool native_preview_document_seen = native_preview_probes[document_preview_index].loaded == 1;
 
     const bool native_previews_ok =
         (all_preview_factories_unsupported && !require_native_previews) ||
@@ -273,10 +285,10 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
 
     if (require_native_previews && !native_previews_ok)
         record("native-preview-bridge-failed", state.editor_kind,
-               "required overlay bridge did not create/load/refresh/destroy all four native renderers");
-    else if (all_preview_factories_created)
+               "owning KIFACE failed its two renderer factories, model/viewport operations or lifetime checks");
+    else if (expected_preview_factories_created)
         record("native-preview-bridge-live", state.editor_kind,
-               "all four native factories created; common models, viewport and lifecycle checked");
+               "owning KIFACE renderer pair created; model loads, viewport and lifecycle checked");
     else if (all_preview_factories_unsupported)
         record("native-preview-bridge-unsupported", state.editor_kind,
                "stock KIFACE modules do not contain the optional KUA bridge");
