@@ -1103,14 +1103,17 @@ typedef struct KUA_EditorApi
      * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
      * rechecks them before each callback. At primary-frame close-begin the host pauses sampling before KiCad
      * document teardown but retains observer tokens. If the close is vetoed, the same tokens remain valid and sampling
-     * resumes automatically from a fresh snapshot after a delayed close decision. If the close is accepted, the delayed weak-frame check prevents resumption and frame
-     * destruction revokes the tokens and stops the timer. The timer also stops after the last unsubscription.
+     * resumes automatically from a fresh snapshot after a delayed close decision.
+     * If the close is accepted, the delayed weak-frame check prevents
+     * resumption; frame destruction revokes the tokens and stops the timer.
+     * The timer also stops after the last unsubscription.
      * @param editor_frame Live primary editor-frame handle.
      * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
      * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
      * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
-     * repeatedly while subscribed. Keep it alive until unobserve and any callback already in progress has returned;
-     * accepted frame destruction revokes the token, while a vetoed close preserves it.
+     * repeatedly while subscribed. Keep it alive until unobserve and any
+     * callback already in progress has returned. Accepted frame destruction
+     * revokes the token, while a vetoed close preserves it.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
