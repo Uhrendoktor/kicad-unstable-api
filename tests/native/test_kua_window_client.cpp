@@ -498,9 +498,11 @@ std::int32_t fake_window_unobserve(std::uint64_t token)
 
 void fake_window_event_callback(std::uint64_t, std::uint32_t, void*) {}
 
-int exercise_extended_window_client(window_client& client, KUA_WindowsApi& windows, window_handle child)
+int exercise_extended_window_client(kua::window_client& client, KUA_WindowsApi& windows,
+                                   kua::window_handle child)
 {
     using kua::sizer_handle;
+    using kua::window_handle;
     using kua::window_operation_result;
 
     windows.ui_window_get_children = fake_children;

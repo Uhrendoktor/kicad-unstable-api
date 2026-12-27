@@ -20,7 +20,7 @@ class CppSdkDocumentationTests(unittest.TestCase):
     def test_every_public_cpp_sdk_declaration_has_a_complete_doc_contract(self) -> None:
         self.assertEqual(
             validate_cpp_sdk_docs(ROOT),
-            {"classes": 1, "public_callables": 6},
+            {"classes": 1, "public_callables": 7},
         )
 
     def test_borrowed_window_class_links_to_backing_capability(self) -> None:
@@ -53,7 +53,29 @@ class CppSdkDocumentationTests(unittest.TestCase):
 
     def test_private_helpers_are_outside_the_public_contract(self) -> None:
         source = self.source.replace("  private:", "  private:\n    bool ready() const { return true; }")
-        self.assertEqual(validate_cpp_sdk_source(source, ROOT)["public_callables"], 6)
+        self.assertEqual(validate_cpp_sdk_source(source, ROOT)["public_callables"], 7)
+
+    def test_window_handle_from_native_is_part_of_the_public_contract(self) -> None:
+        self.assertIn("window_handle_from_native", self.source)
+        self.assertIn("@see KUA_WindowsApi::ui_window_get_handle", self.source)
+
+    def test_window_handle_from_native_requires_parameter_documentation(self) -> None:
+        source = self.source.replace(
+            "* @param native_window Borrowed wxWindow pointer from the wxWidgets runtime loaded by KiCad; it must not be null.",
+            "* @param native_window",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "window_handle_from_native: one or more @param descriptions are empty"):
+            validate_cpp_sdk_source(source, ROOT)
+
+    def test_window_handle_from_native_requires_return_documentation(self) -> None:
+        source = self.source.replace(
+            "* @return A nonzero window_handle when the pointer belongs to a registered live editor window; nullopt for an invalid",
+            "* @result A nonzero window_handle when the pointer belongs to a registered live editor window; nullopt for an invalid",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "window_handle_from_native: expected one non-empty @return"):
+            validate_cpp_sdk_source(source, ROOT)
 
     def test_public_declaration_without_a_body_is_checked(self) -> None:
         source = self.source.replace("  private:", "    void send(std::pair<int, int> value);\n  private:")
