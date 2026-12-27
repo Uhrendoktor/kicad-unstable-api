@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from kicad_unstable_api import PluginManifestError, read_plugin_manifest
-from kicad_unstable_api.manifest import _platform_extension_suffix, platform_extension_suffix
+from kicad_unstable_api.manifest import _platform_extension_suffix, platform_extension_suffix, write_plugin_metadata_header
 
 
 class PluginManifestValidationTests(unittest.TestCase):
@@ -94,6 +94,17 @@ class PluginManifestValidationTests(unittest.TestCase):
 
         with self.assertRaises(PluginManifestError):
             read_plugin_manifest(self.manifest_path, require_module_files=False)
+
+    def test_staged_target_must_match_manifest_directory_and_filename(self) -> None:
+        self.write_manifest(modules='["native/extensions/a", "native/extensions/b"]')
+        output = self.root / "metadata.h"
+        target = self.root / "native" / "extensions" / "b"
+        for wrong in (target.with_name("c"), self.root / "b"):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(PluginManifestError, "extension-modules"):
+                write_plugin_metadata_header(self.manifest_path, output, expected_module=wrong)
+            self.assertFalse(output.exists())
+        write_plugin_metadata_header(self.manifest_path, output, expected_module=target)
+        self.assertIn("org.example.plugin", output.read_text(encoding="utf-8"))
 
     def test_standalone_generator_cli_writes_the_native_identity_header(self) -> None:
         self.write_manifest(kua_version='"0.1.0"')

@@ -336,6 +336,7 @@ def main() -> int:
 
     proxy_dir = args.proxy_dir.resolve()
     extension = args.smoke_extension.resolve()
+    python_dir = os.environ.get("KUA_SMOKE_PYTHON_DIR")
     cpp_wx_extension = args.cpp_wx_example_extension.resolve() if args.cpp_wx_example_extension else None
     cpp_selection_extension = (
         args.cpp_selection_subscription_example_extension.resolve()
@@ -414,6 +415,14 @@ def main() -> int:
             shutil.copy2(extension, test_extension)
             test_extensions.append(test_extension)
 
+            if python_dir:
+                for name in ("kua_python_host.so", "kua_block_selection.so", "kua_block_selection.python.zip"):
+                    destination = extension_dir / name
+                    if destination.exists() or destination.is_symlink():
+                        raise RuntimeError(f"Refusing to overwrite an existing mixed plugin file: {destination}")
+                    test_extensions.append(destination)
+                    shutil.copy2(Path(python_dir) / name, destination)
+
             if cpp_wx_extension is not None:
                 test_extensions.append(
                     stage_cpp_wx_example_extension(cpp_wx_extension, extension_dir)
@@ -474,6 +483,16 @@ def main() -> int:
                 environment_overrides=lifecycle_environment,
                 required_events=editor_required_events(editor_kind, cpp_wx_extension is not None),
             )
+
+            if python_dir:
+                log = (temp_root / f"{label}-process.log").read_text(encoding="utf-8", errors="replace")
+                required = ["Block selection ready"]
+                if args.graceful_exit:
+                    required.append("Block selection stopped")
+                for event in required:
+                    if f"[kicad-unstable-api:1] {event}" not in log:
+                        raise RuntimeError(f"{label} missing Python lifecycle event {event}")
+                print(f"PASS: {label} ran the mixed C++/Python extension.")
 
         if cpp_selection_extension is not None:
             from tools.validate_cpp_selection_lifecycle import validate_diagnostics as validate_selection_lifecycle

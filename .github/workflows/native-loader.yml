@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-loader-${{ github.event.pull_request.number || github.ref }}
+  # Portable checkpoints must not cancel a running exact-source editor build.
+  group: native-loader-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[full-editor-validation]') && '-portable' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -496,6 +497,22 @@ jobs:
             exit 1
           fi
 
+      - name: Build the mixed extension for opt-in live validation
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-python]')
+        run: |
+          set -eu
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install uv==0.13.15
+          uv="$RUNNER_TEMP/kua-venv/bin/uv"
+          "$uv" venv --python 3.13 --managed-python "$RUNNER_TEMP/kua-mixed"
+          python="$RUNNER_TEMP/kua-mixed/bin/python"
+          "$uv" pip install --python "$python" pybind11==3.1.0 -r tools/python-sdk-codegen-requirements.txt
+          cmake -S . -B build/mixed -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DKUA_BUILD_PYTHON_RUNTIME=ON \
+            -DPython3_EXECUTABLE="$python" -Dpybind11_DIR="$("$python" -m pybind11 --cmakedir)"
+          cmake --build build/mixed --target kua_bridge_probe --parallel 2
+          ctest --test-dir build/mixed -R kua_python_native_bridge --output-on-failure
+          echo "KUA_SMOKE_PYTHON_DIR=$GITHUB_WORKSPACE/build/mixed/examples/python/plugins/kua_block_selection/native/extensions" >> "$GITHUB_ENV"
+
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
@@ -507,7 +524,7 @@ jobs:
             --proxy-dir build/real-kicad \
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so \
-            --cpp-selection-subscription-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_selection_subscription_example.so \
+            --cpp-selection-subscription-example-extension build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
             --sheet-path-control-fixture "$GITHUB_WORKSPACE/.cache/kicad-source/qa/data/eeschema/issue10926_1.kicad_sch" \
@@ -581,7 +598,7 @@ jobs:
           dpkg-query -W -f='${Package}=${Version}\n' kicad-nightly || true
           ls -lh build/real-kicad/_eeschema.kiface build/real-kicad/_pcbnew.kiface \
             build/smoke-extension/kua_real_smoke_extension.so \
-            build/smoke-extension/examples/cpp/native/extensions/kua_cpp_selection_subscription_example.so 2>/dev/null || true
+            build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -591,7 +608,7 @@ jobs:
             build/real-kicad/_eeschema.kiface
             build/real-kicad/_pcbnew.kiface
             build/smoke-extension/kua_real_smoke_extension.so
-            build/smoke-extension/examples/cpp/native/extensions/kua_cpp_selection_subscription_example.so
+            build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so
             build/real-kicad-diagnostics/
           if-no-files-found: warn
           retention-days: 7
