@@ -308,7 +308,7 @@ def package(
             compile(contents, key, "exec")
         entries[key] = contents
 
-    if entry is not None and not entry.isidentifier():
+    if entry is not None and (not entry.isascii() or not entry.isidentifier()):
         raise ValueError(f"Python ENTRY must be a simple module identifier: {entry!r}")
     if plugin_extras and not plugin_project:
         raise ValueError("PLUGIN_EXTRAS requires PLUGIN_PROJECT")
