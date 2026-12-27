@@ -124,7 +124,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         prior_document_matches_fresh = document_uuid && expected_document_snapshot == document_uuid;
         prior_sheet_matches_fresh = expected_sheet_path && expected_sheet_snapshot == expected_sheet_path;
         const int32_t selection_before = state.host->editor->ui_selection_get_count(editor_frame);
-        const int32_t modified_before = state.host->editor->ui_document_is_modified(editor_frame);
+        int32_t modified_before = -1;
+        const KUA_Status modified_before_status =
+            state.host->editor->ui_document_is_modified(editor_frame, &modified_before);
         double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
         const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_before);
         const int32_t center_before_read =
@@ -350,7 +352,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         }
 
         const int32_t selection_after = state.host->editor->ui_selection_get_count(editor_frame);
-        const int32_t modified_after = state.host->editor->ui_document_is_modified(editor_frame);
+        int32_t modified_after = -1;
+        const KUA_Status modified_after_status =
+            state.host->editor->ui_document_is_modified(editor_frame, &modified_after);
         double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
         const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_after);
         const int32_t center_after_read =
@@ -360,8 +364,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
             std::abs(center_x_after - center_x_before) <= 1.0 && std::abs(center_y_after - center_y_before) <= 1.0;
         result = positive_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
-                 selection_before >= 0 && selection_after == selection_before && modified_before >= 0 &&
-                 modified_after == modified_before && view_unchanged;
+                 selection_before >= 0 && selection_after == selection_before &&
+                 modified_before_status == KUA_STATUS_OK && modified_after_status == KUA_STATUS_OK &&
+                 (modified_before == 0 || modified_before == 1) && modified_after == modified_before && view_unchanged;
     }
 #endif
 

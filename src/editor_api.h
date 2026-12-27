@@ -28,7 +28,7 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
-int32_t ui_document_is_modified(uint64_t editor_frame_handle);
+KUA_Status ui_document_is_modified(uint64_t editor_frame_handle, int32_t* is_modified);
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count);
 int32_t ui_schematic_get_sheet_path_at(uint64_t editor_frame_handle, const char* document_uuid, uint32_t index,

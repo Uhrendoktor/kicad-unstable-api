@@ -447,7 +447,9 @@ Implemented read-only baseline:
   string APIs return the required UTF-8 byte count and support a
   NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a
   new unsaved document.
-- `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
+- `ui_document_is_modified(frame, is_modified)` reads the active `BASE_SCREEN::IsContentModified()` flag and writes
+  its 0/1 value only when the operation returns `KUA_STATUS_OK`; invalid output, wrong-thread, shutdown and invalid
+  frame cases return distinct `KUA_Status` values.
 - `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the live Eeschema
   `SCHEMATIC::CurrentSheet().PathRef()` used for selection and focus. This identifies the displayed
   instance even when several paths share a screen. Missing paths and PCB calls return `-1` without

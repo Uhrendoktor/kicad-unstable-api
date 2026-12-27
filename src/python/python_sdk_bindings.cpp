@@ -380,7 +380,12 @@ std::int32_t EditorClient::document_is_modified(WindowHandle editor_frame) const
 {
     if (!m_api || !m_api->editor || !m_api->editor->ui_document_is_modified)
         throw std::runtime_error("KUA editor modified-state capability is unavailable.");
-    return m_api->editor->ui_document_is_modified(editor_frame.value());
+
+    std::int32_t is_modified = -1;
+    const KUA_Status result = m_api->editor->ui_document_is_modified(editor_frame.value(), &is_modified);
+    if (result != KUA_STATUS_OK || (is_modified != 0 && is_modified != 1))
+        return -1;
+    return is_modified;
 }
 
 std::pair<std::int32_t, std::string> EditorClient::document_path(WindowHandle editor_frame) const

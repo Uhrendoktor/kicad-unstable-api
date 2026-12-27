@@ -20,7 +20,8 @@ std::uint64_t g_editor_frame{};
 char* g_editor_buffer{};
 std::uint32_t g_editor_capacity{};
 std::uint32_t g_editor_call_count{};
-std::int32_t g_modified_result = -1;
+KUA_Status g_modified_status = KUA_STATUS_WRONG_THREAD;
+std::int32_t g_modified_value = -1;
 const char* g_editor_document_uuid{};
 std::uint32_t g_editor_index{};
 std::uint32_t g_sheet_path_count_value = 3;
@@ -56,10 +57,17 @@ std::int32_t fake_document_path(std::uint64_t frame, char* buffer, std::uint32_t
     return static_cast<std::int32_t>(sizeof(path) - 1);
 }
 
-std::int32_t fake_document_is_modified(std::uint64_t frame)
+KUA_Status fake_document_is_modified(std::uint64_t frame, std::int32_t* is_modified)
 {
     record_editor_call(frame, nullptr, 0);
-    return g_modified_result;
+    if (!is_modified)
+        return KUA_STATUS_INVALID_ARGUMENT;
+    if (g_modified_status != KUA_STATUS_OK)
+        return g_modified_status;
+    if (g_modified_value != 0 && g_modified_value != 1)
+        return KUA_STATUS_INTERNAL_ERROR;
+    *is_modified = g_modified_value;
+    return KUA_STATUS_OK;
 }
 
 std::int32_t fake_document_identity(std::uint64_t frame, char* buffer, std::uint32_t capacity)
@@ -293,18 +301,23 @@ int main()
         return 38;
     g_sheet_path_at_result = 11;
 
-    g_modified_result = 1;
+    g_modified_status = KUA_STATUS_OK;
+    g_modified_value = 1;
     if (editor_client.document_is_modified(frame) != std::optional<bool>{true} || g_editor_frame != frame.value())
         return 23;
-    g_modified_result = 0;
+    g_modified_value = 0;
     if (editor_client.document_is_modified(frame) != std::optional<bool>{false})
         return 24;
-    g_modified_result = -1;
-    if (editor_client.document_is_modified(frame).has_value())
+    std::int32_t modified_sentinel = 42;
+    g_modified_status = KUA_STATUS_INVALID_HANDLE;
+    if (editor_api.ui_document_is_modified(frame.value(), &modified_sentinel) != KUA_STATUS_INVALID_HANDLE ||
+        modified_sentinel != 42 || editor_client.document_is_modified(frame).has_value())
         return 25;
-    g_modified_result = 2;
+    g_modified_status = KUA_STATUS_WRONG_THREAD;
     if (editor_client.document_is_modified(frame).has_value())
         return 26;
+    if (editor_api.ui_document_is_modified(frame.value(), nullptr) != KUA_STATUS_INVALID_ARGUMENT)
+        return 39;
 
     editor_host.abi_version = 0;
     kua::editor_document_client wrong_editor_host_version(&editor_host);

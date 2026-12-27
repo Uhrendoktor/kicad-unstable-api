@@ -1082,11 +1082,14 @@ typedef struct KUA_EditorApi
      * @brief Query the active editor document's modified state.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
-     * frame/screen cannot be resolved or the call is made from the wrong thread.
+     * @param is_modified Required output pointer receiving 1 when the document has unsaved changes or 0 when it is
+     * clean. The value is written only when this operation returns KUA_STATUS_OK.
+     * @return KUA_STATUS_OK on success; KUA_STATUS_INVALID_ARGUMENT when is_modified is NULL;
+     * KUA_STATUS_WRONG_THREAD when called outside the GUI thread; KUA_STATUS_SHUTTING_DOWN when editor callbacks
+     * have been disabled; KUA_STATUS_INVALID_HANDLE when the editor frame/screen cannot be resolved.
      * @see examples/c/schematic-sheet-paths/sheet_paths.c
      */
-    int32_t (*ui_document_is_modified)(uint64_t editor_frame);
+    KUA_Status (*ui_document_is_modified)(uint64_t editor_frame, int32_t* is_modified);
     /**
      * @brief Copy the active schematic sheet-instance path to a UTF-8 buffer.
      * @details Uses the same live full KIID path as selection, even for instances that share one screen.

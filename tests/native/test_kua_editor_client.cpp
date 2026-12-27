@@ -51,15 +51,28 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     assert(!client.path());
     api.ui_document_get_path = [](std::uint64_t, char*, std::uint32_t) { return 0; };
     assert(client.path() == "");
-    api.ui_document_is_modified = [](std::uint64_t) { return status; };
-    for (auto v : {0, 1, -1, 2}) {
+    api.ui_document_is_modified = [](std::uint64_t f, std::int32_t* value) {
+        if (f != frame)
+            return KUA_STATUS_INVALID_HANDLE;
+        if (!value)
+            return KUA_STATUS_INVALID_ARGUMENT;
+        if (status < 0)
+            return status == -1 ? KUA_STATUS_INVALID_HANDLE : KUA_STATUS_WRONG_THREAD;
+        if (status > 1)
+            return KUA_STATUS_INTERNAL_ERROR;
+        *value = status;
+        return KUA_STATUS_OK;
+    };
+    for (auto v : {0, 1}) {
         status = v;
         const auto modified = client.modified();
-        if (v == 0 || v == 1)
-            assert(modified && *modified == (v == 1));
-        else
-            assert(!modified);
+        assert(modified && *modified == (v == 1));
     }
+    status = -1;
+    assert(!client.modified());
+    status = -2;
+    assert(!client.modified());
+    status = 1;
 
     api.ui_document_get_identity = [](std::uint64_t, char* p, std::uint32_t n) { return copy("root", p, n); };
     assert(!client.active_scope());

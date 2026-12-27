@@ -53,15 +53,20 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
         log_message(2, message);
     }
 
-    document_modified = g_host->editor->ui_document_is_modified(editor_frame);
-    if (document_modified >= 0) {
-        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d", (unsigned int)editor_kind,
-                       (int)document_modified);
-        log_message(1, message);
-    } else {
-        (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (result=%d)",
-                       (int)document_modified);
-        log_message(2, message);
+    document_modified = -1;
+    {
+        const KUA_Status modified_status =
+            g_host->editor->ui_document_is_modified(editor_frame, &document_modified);
+        if (modified_status == KUA_STATUS_OK && (document_modified == 0 || document_modified == 1)) {
+            (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d",
+                           (unsigned int)editor_kind, (int)document_modified);
+            log_message(1, message);
+        } else {
+            (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (status=%d)",
+                           (int)modified_status);
+            log_message(2, message);
+            document_modified = -1;
+        }
     }
 
     if (editor_kind != KUA_EDITOR_SCHEMATIC) {
