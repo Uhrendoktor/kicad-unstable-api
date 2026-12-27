@@ -183,6 +183,29 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         self.assertNotIn("BOARD_LOADER", proxy)
 
 
+    def test_live_preview_smoke_expects_only_the_two_renderers_owned_by_each_kiface(self) -> None:
+        smoke = (ROOT / "tests" / "native" / "real_smoke_windows.cpp").read_text(encoding="utf-8")
+
+        for phrase in (
+            "const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;",
+            "const size_t common_preview_index = schematic_editor ? 0u : 2u;",
+            "const size_t document_preview_index = schematic_editor ? 1u : 3u;",
+            "native_preview_probes[foreign_common_preview_index].created == 0",
+            "native_preview_probes[foreign_document_preview_index].created == 0",
+            "native_preview_probes[common_preview_index].destroyed > 0",
+            "native_preview_probes[document_preview_index].destroyed > 0",
+            "const bool native_preview_document_seen",
+            "(!require_native_previews || native_preview_document_seen)",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, smoke)
+
+        # The paired exact-source run covers all four factories across the
+        # two owning KIFACEs; no one editor should be asked to export the other pair.
+        self.assertIn("state.editor_kind == KUA_EDITOR_SCHEMATIC", smoke)
+        self.assertIn("KUA_PREVIEW_SYMBOL", smoke)
+        self.assertIn("KUA_PREVIEW_FOOTPRINT", smoke)
+
     def test_latest_3d_preview_changes_do_not_create_an_eda_preview_api(self) -> None:
         current = self.document.split(
             "## 7. Latest KiCad master re-verification — Windows 3D file preview is a separate path (b720909, 2026-12-26)", 1
