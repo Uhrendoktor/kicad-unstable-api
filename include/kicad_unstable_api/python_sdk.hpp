@@ -228,9 +228,16 @@ class EditorContext final
     WindowHandle window() const noexcept;
 
     /**
-     * @brief Defer a no-argument Python callable to this editor's GUI thread.
-     * @return True when queued. Reset and shutdown discard outstanding calls.
-     * @details May be called from a worker. Exceptions are reported to the host log.
+     * @brief Post a callable for deferred execution on this editor's GUI thread.
+     *
+     * @param callback No-argument callable; runs on the editor GUI thread.
+     * @return True when the host accepted the deferred call; false when the
+     * callback is empty, the editor has been reset, or GUI dispatch rejects it.
+     * @details Thread-safe and may be called concurrently from worker threads.
+     * Accepted calls are queued in FIFO order. Editor reset and plugin shutdown
+     * revoke the session and discard callbacks that have not started; an
+     * accepted post is not a guarantee that it will execute before shutdown.
+     * Callback exceptions are contained and reported to the host log.
      */
     bool post_to_gui(std::function<void()> callback) const;
 
