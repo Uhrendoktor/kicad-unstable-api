@@ -32,13 +32,26 @@ class PythonPackageTests(unittest.TestCase):
         self.output = self.root / "extension.python.zip"
 
     def test_uv_executable_parses_build_metadata_in_version_output(self):
-        which = _builder["shutil"].which
-        check_output = _builder["subprocess"].check_output
         with patch.object(_builder["shutil"], "which", return_value="/usr/bin/uv"):
-            with patch.object(_builder["subprocess"], "check_output", return_value="uv 0.13.15 (build abc123)\\n"):
+            with patch.object(
+                _builder["subprocess"],
+                "check_output",
+                return_value="uv 0.13.15 (build abc123)",
+            ):
                 self.assertEqual(_builder["_uv_executable"](), "/usr/bin/uv")
-            with patch.object(_builder["subprocess"], "check_output", return_value="uv 0.14.0 (build def456)\\n"):
+            with patch.object(
+                _builder["subprocess"],
+                "check_output",
+                return_value="uv 0.14.0 (build def456)",
+            ):
                 with self.assertRaisesRegex(ValueError, "requires uv==0.13.15; found 0.14.0"):
+                    _builder["_uv_executable"]()
+            with patch.object(
+                _builder["subprocess"],
+                "check_output",
+                return_value="unrecognized tool output",
+            ):
+                with self.assertRaisesRegex(ValueError, "requires uv==0.13.15; found unknown"):
                     _builder["_uv_executable"]()
 
     def test_kua_project_metadata_is_additive_and_validated(self):

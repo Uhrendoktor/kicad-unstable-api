@@ -37,7 +37,7 @@ def _uv_executable() -> str:
         version_output = subprocess.check_output([uv, "--version"], text=True).strip()
     except (OSError, subprocess.CalledProcessError) as error:
         raise ValueError(f"Cannot execute the uv dependency installer: {error}") from error
-    match = re.search(r"\\buv\\s+(\\d+\\.\\d+\\.\\d+)\\b", version_output)
+    match = re.search(r"\buv\s+(\d+\.\d+\.\d+)\b", version_output)
     actual = match.group(1) if match else "unknown"
     if actual != UV_VERSION:
         raise ValueError(f"Building locked Python packages requires uv=={UV_VERSION}; found {actual}")
