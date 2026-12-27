@@ -16,7 +16,7 @@
  * extension-id = "org.example.my-plugin"
  * kua-version = "0.1.0"
  * extension-modules = ["native/my_plugin"]
- * python-entry = "plugin" // Required for a mixed C++/Python extension.
+ * python-entry = "plugin" # Required for a mixed C++/Python extension.
  * @endcode
  *
  * project.name and project.version are required non-empty strings.
