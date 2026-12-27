@@ -1893,12 +1893,15 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
      * @brief Read the native wxWindow size in pixels into two required output pointers.
+     * @details The width and height output ranges must be distinct and non-overlapping. Aliased or partially
+     * overlapping output pointers are rejected before the native window is resolved or either output is written.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param width Required output pointer receiving the resulting width in screen pixels.
      * @param height Required output pointer receiving the resulting height in screen pixels.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @return 1 when both output values are written; -1 for overlapping output ranges, null output pointers,
+     * invalid or stale handles, or calls outside the permitted GUI-thread/lifecycle window. Neither output is modified
+     * on -1.
      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      * @see examples/c/window-controls/window_controls.c
      */
@@ -1918,12 +1921,15 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
      * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
+     * @details The X and Y output ranges must be distinct and non-overlapping. Aliased or partially overlapping
+     * output pointers are rejected before the native window is resolved or either output is written.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
      * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @return 1 when both output values are written; -1 for overlapping output ranges, null output pointers,
+     * invalid or stale handles, or calls outside the permitted GUI-thread/lifecycle window. Neither output is modified
+     * on -1.
      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      * @see examples/c/window-controls/window_controls.c
      */

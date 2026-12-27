@@ -202,6 +202,11 @@ std::uint32_t g_focus_calls{};
 std::uint32_t g_size_calls{};
 std::uint32_t g_position_calls{};
 
+std::int32_t g_get_size_result{1};
+std::int32_t g_get_position_result{1};
+std::uint32_t g_get_size_calls{};
+std::uint32_t g_get_position_calls{};
+
 std::int32_t fake_enable(std::uint64_t window, std::int32_t enabled)
 {
     ++g_enable_calls;
@@ -240,6 +245,34 @@ std::int32_t fake_set_position(std::uint64_t window, std::int32_t x, std::int32_
     g_last_x = x;
     g_last_y = y;
     return g_position_result;
+}
+
+std::int32_t fake_get_size(std::uint64_t window, std::int32_t* width, std::int32_t* height)
+{
+    ++g_get_size_calls;
+    g_last_window = window;
+    if (g_get_size_result != 1)
+        return g_get_size_result;
+    if (!width || !height || width == height)
+        return -1;
+
+    *width = 640;
+    *height = 480;
+    return 1;
+}
+
+std::int32_t fake_get_position(std::uint64_t window, std::int32_t* x, std::int32_t* y)
+{
+    ++g_get_position_calls;
+    g_last_window = window;
+    if (g_get_position_result != 1)
+        return g_get_position_result;
+    if (!x || !y || x == y)
+        return -1;
+
+    *x = 17;
+    *y = 29;
+    return 1;
 }
 } // namespace
 
@@ -288,6 +321,20 @@ int main()
     if (!child || child->value() != created_token || g_create_calls != 2 || g_last_parent != 7 ||
         g_last_kind != KUA_UI_WINDOW_PANEL || g_last_id != -1 || g_last_style != 23 || g_last_text != construction_text)
         return 7;
+
+    // Missing getter callbacks fail locally without changing caller-owned output storage.
+    std::int32_t initial_width = 101;
+    std::int32_t initial_height = 202;
+    std::int32_t initial_x = 303;
+    std::int32_t initial_y = 404;
+    if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
+        client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_width != 101 ||
+        initial_height != 202 || initial_x != 303 || initial_y != 404 || g_get_size_calls != 0 ||
+        g_get_position_calls != 0)
+        return 101;
+
+    windows.ui_window_get_size = fake_get_size;
+    windows.ui_window_get_position = fake_get_position;
 
     if (client.show(*child, true) != window_operation_result::applied || g_last_window != created_token ||
         g_last_show != 1)
@@ -383,6 +430,54 @@ int main()
     g_position_result = -1;
     if (client.set_position(*child, -9, 8) != window_operation_result::error || g_position_calls != 2)
         return 32;
+
+    if (client.get_size(window_handle{}, &initial_width, &initial_height) != window_operation_result::error ||
+        client.get_size(*child, nullptr, &initial_height) != window_operation_result::error ||
+        client.get_size(*child, &initial_width, nullptr) != window_operation_result::error ||
+        client.get_position(window_handle{}, &initial_x, &initial_y) != window_operation_result::error ||
+        client.get_position(*child, nullptr, &initial_y) != window_operation_result::error ||
+        client.get_position(*child, &initial_x, nullptr) != window_operation_result::error || g_get_size_calls != 0 ||
+        g_get_position_calls != 0)
+        return 102;
+
+    if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::applied ||
+        initial_width != 640 || initial_height != 480 || g_last_window != created_token || g_get_size_calls != 1)
+        return 103;
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::applied || initial_x != 17 ||
+        initial_y != 29 || g_last_window != created_token || g_get_position_calls != 1)
+        return 104;
+
+    initial_width = 505;
+    initial_height = 606;
+    g_get_size_result = -1;
+    if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
+        initial_width != 505 || initial_height != 606)
+        return 105;
+    g_get_size_result = 0;
+    if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
+        initial_width != 505 || initial_height != 606 || g_get_size_calls != 3)
+        return 106;
+    g_get_size_result = 1;
+    std::int32_t aliased_size = 707;
+    if (client.get_size(*child, &aliased_size, &aliased_size) != window_operation_result::error ||
+        aliased_size != 707 || g_get_size_calls != 4)
+        return 107;
+
+    initial_x = 808;
+    initial_y = 909;
+    g_get_position_result = -1;
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
+        initial_y != 909)
+        return 108;
+    g_get_position_result = 0;
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
+        initial_y != 909 || g_get_position_calls != 3)
+        return 109;
+    g_get_position_result = 1;
+    std::int32_t aliased_position = 1001;
+    if (client.get_position(*child, &aliased_position, &aliased_position) != window_operation_result::error ||
+        aliased_position != 1001 || g_get_position_calls != 4)
+        return 110;
 
     // Text controls and checkboxes preserve their operation-specific C ABI results.
     char initial_control_buffer[32]{};
@@ -576,7 +671,9 @@ int main()
         wrong_version.set_choice_selection(*child, 0) != window_operation_result::error ||
         wrong_version.choice_selection(*child) != -1 ||
         wrong_version.get_choice_string_selection(*child, control_buffer, sizeof(control_buffer)) !=
-            window_operation_result::error)
+            window_operation_result::error ||
+        wrong_version.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
+        wrong_version.get_position(*child, &initial_x, &initial_y) != window_operation_result::error)
         return 70;
 
     return 0;

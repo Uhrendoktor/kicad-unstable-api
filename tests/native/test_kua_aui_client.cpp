@@ -80,6 +80,36 @@ std::int32_t fake_update(std::uint64_t manager)
     return g_update_result;
 }
 
+std::int32_t g_set_icon_result{1};
+std::int32_t g_clear_icon_result{1};
+std::uint32_t g_set_icon_calls{};
+std::uint32_t g_clear_icon_calls{};
+const std::uint8_t* g_icon_pixels{};
+std::uint32_t g_icon_width{};
+std::uint32_t g_icon_height{};
+std::uint32_t g_icon_byte_count{};
+
+std::int32_t fake_set_icon(std::uint64_t manager, std::uint64_t window, const std::uint8_t* rgba_pixels,
+                           std::uint32_t width, std::uint32_t height, std::uint32_t byte_count)
+{
+    ++g_set_icon_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_icon_pixels = rgba_pixels;
+    g_icon_width = width;
+    g_icon_height = height;
+    g_icon_byte_count = byte_count;
+    return g_set_icon_result;
+}
+
+std::int32_t fake_clear_icon(std::uint64_t manager, std::uint64_t window)
+{
+    ++g_clear_icon_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    return g_clear_icon_result;
+}
+
 std::int32_t g_save_perspective_result{17};
 std::int32_t g_load_perspective_result{1};
 std::int32_t g_save_pane_info_result{10};
@@ -726,6 +756,63 @@ int main()
         g_load_pane_info_calls != 4)
         return 102;
 
+    // Missing icon callbacks and invalid caller-owned RGBA8 buffers are rejected locally.
+    const std::uint8_t icon_pixels[8] = {255, 0, 0, 255, 0, 255, 0, 128};
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error ||
+        client.clear_pane_icon(*manager, *pane) != aui_operation_result::error)
+        return 103;
+
+    docking.ui_aui_pane_set_icon = fake_set_icon;
+    docking.ui_aui_pane_clear_icon = fake_clear_icon;
+
+    if (client.set_pane_icon(aui_manager_handle{}, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
+            aui_operation_result::error ||
+        client.set_pane_icon(*manager, window_handle{}, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
+            aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, nullptr, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, icon_pixels, 0, 1, 0) != aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, icon_pixels, 1, 0, 0) != aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, icon_pixels, 257, 1, 1028) != aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, icon_pixels, 1, 257, 1028) != aui_operation_result::error ||
+        client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, 7) != aui_operation_result::error ||
+        g_set_icon_calls != 0)
+        return 104;
+
+    g_set_icon_result = 1;
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
+            aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_icon_pixels != icon_pixels ||
+        g_icon_width != 2 || g_icon_height != 1 || g_icon_byte_count != sizeof(icon_pixels))
+        return 105;
+    g_set_icon_result = 0;
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
+        aui_operation_result::not_applied)
+        return 106;
+    g_set_icon_result = -1;
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error)
+        return 107;
+    g_set_icon_result = 2;
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error ||
+        g_set_icon_calls != 4)
+        return 108;
+
+    if (client.clear_pane_icon(aui_manager_handle{}, *pane) != aui_operation_result::error ||
+        client.clear_pane_icon(*manager, window_handle{}) != aui_operation_result::error || g_clear_icon_calls != 0)
+        return 109;
+    g_clear_icon_result = 1;
+    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value)
+        return 110;
+    g_clear_icon_result = 0;
+    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::not_applied)
+        return 111;
+    g_clear_icon_result = -1;
+    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::error)
+        return 112;
+    g_clear_icon_result = 2;
+    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::error || g_clear_icon_calls != 4)
+        return 113;
+
     KUA_AuiPaneOptions options{};
     options.name = "KUA_Test";
     options.caption = "KUA Test";
@@ -892,7 +979,10 @@ int main()
         wrong_version.set_pane_caption(*manager, *pane, "Caption") != aui_operation_result::error ||
         wrong_version.set_pane_sizes(*manager, *pane, 1, 1, 1, 1, 1, 1) != aui_operation_result::error ||
         wrong_version.set_floating_geometry(*manager, *pane, 0, 0, -1, -1) != aui_operation_result::error ||
-        wrong_version.set_pane_flags(*manager, *pane, 1, 1) != aui_operation_result::error)
+        wrong_version.set_pane_flags(*manager, *pane, 1, 1) != aui_operation_result::error ||
+        wrong_version.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
+            aui_operation_result::error ||
+        wrong_version.clear_pane_icon(*manager, *pane) != aui_operation_result::error)
         return 48;
 
     return 0;
