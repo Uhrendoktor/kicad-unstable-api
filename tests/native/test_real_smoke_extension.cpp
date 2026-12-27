@@ -1,6 +1,7 @@
 #include "real_smoke_test_support.h"
 
 #include <cstdio>
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -35,10 +36,43 @@ namespace
 {
 
 #if defined(KUA_SMOKE_WITH_WX)
-void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame, int delay_ms = 10000);
+void schedule_graceful_exit(uint32_t editor_kind, uint64_t editor_frame, wxWeakRef<wxWindow> weak_frame,
+                            int delay_ms = 10000);
 
-void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame,
-                                      bool modal_loop_was_ended = false)
+bool selection_observer_ready_from_log(uint32_t editor_kind, uint64_t editor_frame,
+                                        uint64_t* observer_token)
+{
+    const char* log_path = std::getenv("KUA_SMOKE_LOG");
+    if (!log_path || !*log_path || !editor_frame)
+        return false;
+
+    std::ifstream input(log_path);
+    if (!input)
+        return false;
+
+    const std::string prefix = "selection-observer-ready|editor=" + std::to_string(editor_kind) +
+                               "|frame=" + std::to_string(editor_frame) + "|observer_token=";
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.compare(0, prefix.size(), prefix) != 0)
+            continue;
+
+        const std::string token_text = line.substr(prefix.size());
+        char* end = nullptr;
+        const unsigned long long token = std::strtoull(token_text.c_str(), &end, 10);
+        if (token_text.empty() || end == token_text.c_str() || *end != '\0' || token == 0)
+            return false;
+
+        if (observer_token)
+            *observer_token = static_cast<uint64_t>(token);
+        return true;
+    }
+
+    return false;
+}
+
+void graceful_close_top_level_windows(uint32_t editor_kind, uint64_t editor_frame,
+                                      wxWeakRef<wxWindow> weak_frame, bool modal_loop_was_ended = false)
 {
     if (!wxTheApp)
         return;
@@ -74,7 +108,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
         record("graceful-modal-dialog-end-requested", editor_kind, details);
         // Do not close the editor from the nested wizard/OnPgmInit stack.
         // Wait for the startup routine to return to the normal app loop.
-        schedule_graceful_exit(editor_kind, weak_frame);
+        schedule_graceful_exit(editor_kind, editor_frame, weak_frame);
         return;
     }
 
@@ -188,10 +222,12 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
 class KuaSmokeGracefulExitTimer final : public wxTimer
 {
   public:
-    void Arm(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame, int delay_ms)
+    void Arm(uint32_t editor_kind, uint64_t editor_frame, const wxWeakRef<wxWindow>& weak_frame, int delay_ms)
     {
         editor_kind_ = editor_kind;
+        editor_frame_ = editor_frame;
         weak_frame_ = weak_frame;
+        waiting_for_selection_observer_ = false;
         Stop();
         StartOnce(delay_ms);
     }
@@ -201,24 +237,66 @@ class KuaSmokeGracefulExitTimer final : public wxTimer
         if (!wxTheApp)
             return;
 
+        const char* close_veto_probe = std::getenv("KUA_SMOKE_SELECTION_CLOSE_VETO");
+        const bool require_selection_close_veto = close_veto_probe && std::strcmp(close_veto_probe, "1") == 0;
+        if (require_selection_close_veto) {
+            uint64_t observer_token = 0;
+            if (!selection_observer_ready_from_log(editor_kind_, editor_frame_, &observer_token)) {
+                const auto now = std::chrono::steady_clock::now();
+                if (!waiting_for_selection_observer_) {
+                    waiting_for_selection_observer_ = true;
+                    readiness_deadline_ = now + std::chrono::seconds(5);
+                    char details[128]{};
+                    std::snprintf(details, sizeof(details), "frame=%llu|deadline_ms=5000",
+                                  static_cast<unsigned long long>(editor_frame_));
+                    record("selection-observer-readiness-wait", editor_kind_, details);
+                }
+
+                // Yield back to KiCad between polls so its editor-created
+                // callback can register the observer and publish readiness.
+                if (now < readiness_deadline_) {
+                    StartOnce(50);
+                    return;
+                }
+
+                char details[128]{};
+                std::snprintf(details, sizeof(details), "frame=%llu",
+                              static_cast<unsigned long long>(editor_frame_));
+                record("selection-observer-readiness-timeout", editor_kind_, details);
+                // Continue through the normal close path for bounded cleanup;
+                // the lifecycle validator rejects this run without readiness.
+            } else {
+                char details[160]{};
+                std::snprintf(details, sizeof(details), "frame=%llu|observer_token=%llu",
+                              static_cast<unsigned long long>(editor_frame_),
+                              static_cast<unsigned long long>(observer_token));
+                record("selection-observer-ready", editor_kind_, details);
+            }
+        }
+
         record("graceful-exit-requested", editor_kind_, "deferred_until_startup_complete");
         wxTheApp->SetExitOnFrameDelete(true);
-        graceful_close_top_level_windows(editor_kind_, weak_frame_);
+        graceful_close_top_level_windows(editor_kind_, editor_frame_, weak_frame_);
     }
 
   private:
     uint32_t editor_kind_ = KUA_EDITOR_UNKNOWN;
+    uint64_t editor_frame_{};
     wxWeakRef<wxWindow> weak_frame_;
+    bool waiting_for_selection_observer_{};
+    std::chrono::steady_clock::time_point readiness_deadline_{};
 };
 
 KuaSmokeGracefulExitTimer g_graceful_exit_timer;
 
-void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame, int delay_ms)
+void schedule_graceful_exit(uint32_t editor_kind, uint64_t editor_frame,
+                            wxWeakRef<wxWindow> weak_frame, int delay_ms)
 {
-    char details[64]{};
-    std::snprintf(details, sizeof(details), "delay_ms=%d", delay_ms);
+    char details[96]{};
+    std::snprintf(details, sizeof(details), "frame=%llu|delay_ms=%d",
+                  static_cast<unsigned long long>(editor_frame), delay_ms);
     record("graceful-exit-deferred", editor_kind, details);
-    g_graceful_exit_timer.Arm(editor_kind, weak_frame, delay_ms);
+    g_graceful_exit_timer.Arm(editor_kind, editor_frame, weak_frame, delay_ms);
 }
 #endif
 
@@ -851,7 +929,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
         wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
-        schedule_graceful_exit(editor_kind, weak_frame);
+        schedule_graceful_exit(editor_kind, context->editor_window, weak_frame);
     }
 #endif
 }

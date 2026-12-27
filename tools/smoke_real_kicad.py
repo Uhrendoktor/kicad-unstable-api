@@ -477,6 +477,16 @@ def main() -> int:
         if not lifecycle_environment:
             lifecycle_environment = None
         for module, _, executable, editor_kind, arguments, label in install_specs:
+            required_events = editor_required_events(editor_kind, cpp_wx_extension is not None)
+            if cpp_selection_extension is not None and args.graceful_exit:
+                base_events = required_events or (
+                    f"initialize|editor={editor_kind}|",
+                    f"window|editor={editor_kind}|",
+                    f"overlay-ready|editor={editor_kind}|",
+                    f"native-ui-ready|editor={editor_kind}|",
+                )
+                required_events = tuple(base_events) + (f"selection-observer-ready|editor={editor_kind}|frame=",)
+
             run_editor(
                 label, editor_kind, executable, arguments,
                 temp_root / f"{label}-extension.log",
@@ -485,7 +495,7 @@ def main() -> int:
                 args.graceful_exit,
                 args.shutdown_timeout,
                 environment_overrides=lifecycle_environment,
-                required_events=editor_required_events(editor_kind, cpp_wx_extension is not None),
+                required_events=required_events,
             )
 
             if python_dir:

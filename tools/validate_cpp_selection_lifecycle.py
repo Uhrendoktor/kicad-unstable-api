@@ -99,10 +99,15 @@ def validate_editor_process_log(
         raise SelectionLifecycleValidationError(f"{editor} shutdown record refers to a different editor frame.")
 
     if require_close_veto:
+        readiness_events = [event for event in events if event["event"] == "close-veto-ready"]
         veto_events = [event for event in events if event["event"] == "close-vetoed"]
         mutation_events = [event for event in events if event["event"] == "selection-mutated-after-close-veto"]
         resumed_callbacks = [event for event in events if event["event"] == "callback-after-close-veto"]
         unsubscribed_records = [event for event in events if event["event"] == "unsubscribed"]
+        if len(readiness_events) != 1:
+            raise SelectionLifecycleValidationError(
+                f"{editor} expected one close-veto readiness record for the subscribed frame/token."
+            )
         if len(veto_events) != 1 or len(mutation_events) != 1 or len(resumed_callbacks) != 1:
             raise SelectionLifecycleValidationError(
                 f"{editor} expected one veto, post-resume selection mutation and resumed callback; "
@@ -111,17 +116,23 @@ def validate_editor_process_log(
         if len(unsubscribed_records) != 1:
             raise SelectionLifecycleValidationError(f"{editor} expected one post-veto unsubscription.")
 
+        ready = readiness_events[0]
         veto, mutation, callback, unsubscribed = (
             veto_events[0], mutation_events[0], resumed_callbacks[0], unsubscribed_records[0]
         )
         expected_order = (
-            positions["subscribed"] < names.index("close-vetoed")
+            positions["subscribed"] < names.index("close-veto-ready") < names.index("close-vetoed")
             < names.index("selection-mutated-after-close-veto")
             < names.index("callback-after-close-veto")
             < names.index("unsubscribed") < positions["shutdown"]
         )
         if not expected_order:
             raise SelectionLifecycleValidationError(f"{editor} close-veto lifecycle was out of order: {names}.")
+        if (ready.get("result") != "1" or ready.get("observer_token") != subscribed.get("observer_token") or
+                ready.get("frame") != subscribed.get("frame")):
+            raise SelectionLifecycleValidationError(
+                f"{editor} readiness record did not prove the subscribed nonzero token on the same editor frame."
+            )
         for label, item in (("close veto", veto), ("selection mutation", mutation),
                             ("resumed callback", callback), ("unsubscription", unsubscribed)):
             if item.get("observer_token") != subscribed.get("observer_token"):

@@ -89,6 +89,7 @@ struct SelectionObserverState final : wxEvtHandler
     bool unsubscribed{};
     bool close_veto_enabled{};
     bool close_veto_attempted{};
+    bool close_veto_hook_bound{};
     bool close_vetoed{};
     wxWeakRef<wxWindow> frame;
     std::string document_uuid;
@@ -351,6 +352,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
                 // wxEvtHandler::Bind() returns void; the live lifecycle probe
                 // proves the handler is active by requiring the veto event.
                 frame->Bind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, stable_state);
+                stable_state->close_veto_hook_bound = true;
                 log_lifecycle_event("close-veto-hook-bound", stable_state->editor_kind, stable_state->editor_frame,
                                     stable_state->observer_token, -1, 0, 0, false, true);
             } else {
@@ -360,6 +362,26 @@ void on_editor_window_created(const KUA_EditorContext* context)
         }
         log_lifecycle_event("subscribed", stable_state->editor_kind, stable_state->editor_frame,
                             stable_state->observer_token, -1, 0, 0, false, true);
+        if (stable_state->close_veto_enabled && stable_state->close_veto_hook_bound &&
+            stable_state->observer_token != 0) {
+            const char* readiness_path = std::getenv("KUA_SMOKE_LOG");
+            bool marker_written = false;
+            if (readiness_path && *readiness_path) {
+                if (FILE* readiness_file = std::fopen(readiness_path, "a")) {
+                    std::fprintf(readiness_file,
+                                 "selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\\n",
+                                 static_cast<unsigned>(stable_state->editor_kind),
+                                 static_cast<unsigned long long>(stable_state->editor_frame),
+                                 static_cast<unsigned long long>(stable_state->observer_token));
+                    std::fflush(readiness_file);
+                    std::fclose(readiness_file);
+                    marker_written = true;
+                }
+            }
+            log_lifecycle_event(marker_written ? "close-veto-ready" : "close-veto-ready-marker-failed",
+                                stable_state->editor_kind, stable_state->editor_frame,
+                                stable_state->observer_token, -1, 0, 0, false, marker_written);
+        }
     } catch (...) {
         log_lifecycle_event("subscription-allocation-failed", context->editor_kind, context->editor_window, 0, -1, 0, 0,
                             false, false);

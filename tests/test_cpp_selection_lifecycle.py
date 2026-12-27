@@ -52,6 +52,9 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         )
         self.assertIn("(void)remaining->Close(true);", source)
         self.assertIn("selection-close-veto-armed", source)
+        self.assertIn("selection_observer_ready_from_log", source)
+        self.assertIn("selection-observer-readiness-timeout", source)
+        self.assertIn("StartOnce(50)", source)
         self.assertIn("graceful-window-close-retried", source)
 
         extension = (ROOT / "examples" / "cpp" / "selection_subscription_extension.cpp").read_text(
@@ -64,6 +67,28 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         self.assertIn("StartOnce(500)", close_handler[veto:])
         self.assertRegex(close_handler[veto:], r"return;\s*}$")
         self.assertNotIn("event.Skip();", close_handler[veto:])
+
+    def test_close_veto_readiness_is_published_after_registration_and_hook_binding(self) -> None:
+        extension = (ROOT / "examples" / "cpp" / "selection_subscription_extension.cpp").read_text(
+            encoding="utf-8"
+        )
+        start = extension.index("void on_editor_window_created(")
+        end = extension.index("\n/**", start)
+        registration = extension[start:end]
+        hook = registration.index("frame->Bind(wxEVT_CLOSE_WINDOW")
+        marker = registration.index('"selection-observer-ready|editor=%u|frame=%llu|observer_token=%llu\\n"')
+        ready = registration.index('log_lifecycle_event(marker_written ? "close-veto-ready"')
+        self.assertLess(hook, marker)
+        self.assertLess(marker, ready)
+        self.assertIn("stable_state->observer_token != 0", registration)
+
+        source = (ROOT / "tests" / "native" / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
+        self.assertIn("selection_observer_ready_from_log(editor_kind_, editor_frame_, &observer_token)", source)
+        self.assertIn("readiness_deadline_ = now + std::chrono::seconds(5)", source)
+        self.assertIn("StartOnce(50)", source)
+
+        runner = (ROOT / "tools" / "smoke_real_kicad.py").read_text(encoding="utf-8")
+        self.assertIn('selection-observer-ready|editor={editor_kind}|frame=', runner)
 
     def test_close_resume_uses_delayed_app_timer_not_closing_frame_events(self) -> None:
         source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
@@ -99,6 +124,7 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         records = (
             event("initialized", 1, 0, 0),
             event("subscribed", 1, frame, token),
+            event("close-veto-ready", 1, frame, token),
             event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
             event("selection-mutated-after-close-veto", 1, frame, token, count=0, close_vetoed=1),
             event("callback-after-close-veto", 1, frame, token, count=0, callbacks=1, close_vetoed=1),
@@ -112,6 +138,25 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
             *records,
         ))
         validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True)
+
+    def test_close_veto_validation_rejects_missing_readiness_handshake(self) -> None:
+        frame, token = 1001, 2001
+        process_log = "\\n".join((
+            "selection-close-veto-armed",
+            "selection-observer-ready|editor=1|frame=1001|observer_token=2001",
+            "graceful-window-close-veto-observed",
+            "graceful-window-close-retried",
+            event("initialized", 1, 0, 0),
+            event("subscribed", 1, frame, token),
+            event("close-vetoed", 1, frame, token, count=1, close_vetoed=1),
+            event("selection-mutated-after-close-veto", 1, frame, token, count=0, close_vetoed=1),
+            event("callback-after-close-veto", 1, frame, token, count=0, callbacks=1, close_vetoed=1),
+            event("unsubscribed", 1, frame, token, count=0, callbacks=1, unsubscribed=1, close_vetoed=1),
+            event("shutdown", 1, frame, token, callbacks=1, unsubscribed=1, close_vetoed=1),
+        ))
+        process_log = process_log.replace(event("close-veto-ready", 1, frame, token), "")
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "readiness record"):
+            validate_editor_process_log("eeschema", 1, process_log, require_close_veto=True)
 
     def test_close_veto_validation_rejects_missing_resumed_callback(self) -> None:
         frame, token = 1001, 2001
