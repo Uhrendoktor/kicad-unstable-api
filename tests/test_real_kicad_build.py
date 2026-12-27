@@ -112,6 +112,17 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn("-ldl", command)
         self.assertEqual(command[-1], str(output))
 
+    def test_schematic_symbol_snapshot_uses_explicit_editor_kind_guard(self) -> None:
+        source = (ROOT / "src" / "editor_api.cpp").read_text(encoding="utf-8")
+        start = source.index("int32_t ui_schematic_read_symbol(")
+        body = source[start:]
+        guard = body.index("#if", 0)
+        end = body.index("#endif", guard)
+        editor_guard = body[guard:end]
+
+        self.assertIn("#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB", editor_guard)
+        self.assertNotIn("KUA_BUILD_EDITOR_PCB", editor_guard)
+
     def test_rejects_unknown_editor_kind(self) -> None:
         entry = {
             "directory": str(self.build_dir),
