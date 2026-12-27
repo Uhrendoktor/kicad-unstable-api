@@ -250,6 +250,12 @@ class plugin_runtime final
      * after the editor frame is ready. Python receives an immutable
      * kua.EditorContext value in that plugin's own subinterpreter.
      *
+     * Session reset revokes the lifetime on the owner/GUI thread before native
+     * subscriptions are removed or the owning reference is dropped. Concurrent
+     * EditorContext.post_to_gui() calls are serialized with revocation; accepted
+     * callbacks that have not started are discarded, and worker-held temporary
+     * references do not keep the old editor callbacks active.
+     *
      * If on_editor_created() raises, the runtime revokes the new session,
      * clears kua.current_editor, then invokes on_editor_reset() as a rollback
      * hook when editor creation had started. Cleanup errors are logged without
