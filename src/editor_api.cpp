@@ -1773,7 +1773,7 @@ int32_t ui_schematic_read_symbol(uint64_t editor_frame, const char* document_uui
 {
     if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !visitor)
         return -1;
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     return 0;
 #else
     try {
