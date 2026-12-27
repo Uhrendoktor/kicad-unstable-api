@@ -1,4 +1,5 @@
 #include "editor_api.h"
+#include "editor_build_config.h"
 #include "utf8_buffer.h"
 
 #include "kicad_unstable_api/extension_api.h"
@@ -10,7 +11,7 @@
 #include <netclass.h>
 #include <eda_draw_frame.h>
 #include <base_screen.h>
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
 #include <board.h>
 #include <board_item.h>
 #include <footprint.h>
@@ -72,7 +73,7 @@ const EDA_ITEM* as_native_eda_item(const KIGFX::VIEW_ITEM* item)
     return static_cast<const EDA_ITEM*>(item);
 }
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
 template <typename ItemRange> BOARD_ITEM* find_board_item_in_range(const ItemRange& items, const KIID& item_id)
 {
     for (BOARD_ITEM* candidate : items) {
@@ -268,7 +269,7 @@ bool resolve_selection_editor_frame(uint64_t editor_frame_handle, EDA_DRAW_FRAME
     return *frame_out != nullptr;
 }
 
-#if !defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
 SCH_ITEM* find_schematic_item_by_uuid(SCH_SCREEN* screen, const KIID& item_id)
 {
     if (!screen)
@@ -302,7 +303,7 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
     if (!draw_frame || !document_uuid || !sheet_path)
         return false;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     auto* editor_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
     BOARD* board = editor_frame->GetBoard();
     if (!board)
@@ -332,7 +333,7 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
     return !document_uuid->empty();
 }
 
-#if !defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
 struct SchematicSheetPathEntry
 {
     KIID_PATH path;
@@ -532,7 +533,7 @@ bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* documen
     if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_paths)
         return false;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     (void)editor_frame_handle;
     return false;
 #else
@@ -566,7 +567,7 @@ const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& 
     if (!draw_frame)
         return nullptr;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
     return find_board_item_by_uuid(pcb_frame->GetBoard(), item_id);
 #else
@@ -590,7 +591,7 @@ const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& 
 #endif
 }
 
-#if !defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
 bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
                                     const char* sheet_path, SCH_SCREEN** screen_out, SCH_SHEET** sheet_out)
 {
@@ -669,7 +670,7 @@ const EDA_ITEM* find_document_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const std
     if (!draw_frame || !sheet_path)
         return nullptr;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return nullptr;
 
@@ -709,7 +710,7 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
         return -1;
 
     wxString path;
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     // The primary PCB frame is validated by the runtime's editor-frame registry.
     auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
     BOARD* board = pcb_frame->GetBoard();
@@ -917,7 +918,7 @@ int32_t ui_board_get_item_counts(uint64_t editor_frame_handle, uint64_t* footpri
     if (!find_editor_screen(editor_frame_handle, &frame, &screen))
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     (void)screen;
     auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
     BOARD* board = pcb_frame->GetBoard();
@@ -1084,7 +1085,7 @@ int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char*
     SELECTION& selection = draw_frame->GetCurrentSelection();
     const KIID item_id(item_uuid_text);
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return -1;
 
@@ -1165,7 +1166,7 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
     if (!find_editor_view(editor_frame_handle, &view))
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return -1;
 #else
@@ -1185,7 +1186,7 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
     for (EDA_ITEM* item : selected_items) {
         if (!selection_contains_item(selection, item))
             continue;
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
         set_pcb_item_selection(static_cast<BOARD_ITEM*>(item), selection, view, false);
 #else
         set_schematic_item_selection(static_cast<SCH_ITEM*>(item), selection, view, false);
@@ -1458,7 +1459,7 @@ int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* documen
     const KIID item_id(item_uuid_text);
     const EDA_ITEM* item = nullptr;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return -1;
 
@@ -1528,7 +1529,7 @@ int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* docume
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return -1;
 #else
@@ -1893,7 +1894,7 @@ int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const 
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (sheet_path[0] != '\0')
         return -1;
 #else
@@ -1913,7 +1914,7 @@ int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const 
     }
 
     const wxString* native_text = nullptr;
-#if defined(KUA_BUILD_EDITOR_PCB)
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
     if (item->Type() != PCB_FOOTPRINT_T) {
         *field_found = 0;
         return 0;

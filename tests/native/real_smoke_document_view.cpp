@@ -16,11 +16,9 @@
 #include <footprint.h>
 #include <pcb_field.h>
 #include <template_fieldnames.h>
-#if defined(KUA_BUILD_EDITOR_PCB)
 #include <board.h>
 #include <pcb_base_frame.h>
 #include <pcb_shape.h>
-#else
 #include <sch_edit_frame.h>
 #include <sch_field.h>
 #include <sch_symbol.h>
@@ -28,7 +26,6 @@
 #include <sch_sheet.h>
 #include <sch_sheet_path.h>
 #include <schematic.h>
-#endif
 #endif
 
 namespace kua::smoke
@@ -312,7 +309,7 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     return result;
 }
 
-#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+#if defined(KUA_SMOKE_WITH_WX)
 namespace
 {
 struct NativeSchematicPathEntry
@@ -955,7 +952,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         selection_restored && observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
-#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+#if defined(KUA_SMOKE_WITH_WX)
     if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
         auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
         if (screen)
@@ -1104,7 +1101,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     bool native_sheet_scope_fixture_ok = false;
     size_t native_sheet_path_count = 0;
     char native_first_sheet_path[4096]{};
-#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+#if defined(KUA_SMOKE_WITH_WX)
     std::vector<NativeSchematicPathEntry> native_sheet_paths;
     auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
     auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;

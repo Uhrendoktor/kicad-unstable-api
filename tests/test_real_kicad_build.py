@@ -93,7 +93,15 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn("-std=c++20", command)
         self.assertIn("-fPIC", command)
         self.assertIn('-DKUA_KICAD_ABI_TAG="984d9ebb915cfca766b15527c391174a8afaab23"', command)
-        self.assertIn("-DKUA_BUILD_EDITOR_PCB", command)
+        self.assertIn("-DKUA_EDITOR_KIND=KUA_EDITOR_KIND_PCB", command)
+        self.assertNotIn("-DKUA_BUILD_EDITOR_PCB", command)
+
+        schematic_command = build_proxy.make_link_command(
+            entry, proxy_sources, self.root / "_eeschema.kiface", "eeschema",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            self.root / "libkigal.so.9.0.0", self.root / "pcbnew",
+        )
+        self.assertIn("-DKUA_EDITOR_KIND=KUA_EDITOR_KIND_SCHEMATIC", schematic_command)
         self.assertIn("-shared", command)
         for source in proxy_sources:
             self.assertIn(str(source), command)
@@ -103,6 +111,19 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
         self.assertIn("-ldl", command)
         self.assertEqual(command[-1], str(output))
+
+    def test_rejects_unknown_editor_kind(self) -> None:
+        entry = {
+            "directory": str(self.build_dir),
+            "file": str(self.source_file),
+            "arguments": ["/usr/bin/c++", "-std=c++20"],
+        }
+        with self.assertRaisesRegex(ValueError, "Unsupported editor"):
+            build_proxy.make_link_command(
+                entry, [], self.root / "_unknown.kiface", "unknown",
+                "984d9ebb915cfca766b15527c391174a8afaab23",
+                self.root / "libkigal.so.9.0.0", self.root / "pcbnew",
+            )
 
     def test_gal_import_verifier_finds_missing_kicad_gal_exports(self) -> None:
         proxy_undefined = (
