@@ -921,6 +921,7 @@ void verify_example_plugins()
     const auto sheet_snapshot = std::string("selection-track-001|PCB_TRACK|board-root-001|");
     require(action_subscription_events == std::vector<std::string>{"first:" + action_snapshot,
                                                                    "second:" + action_snapshot,
+                                                                   "throws:" + action_snapshot,
                                                                    "self:" + action_snapshot},
             "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe");
     require(sheet_subscription_events == std::vector<std::string>{"sheet:" + sheet_snapshot},

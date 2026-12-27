@@ -98,7 +98,7 @@ class PythonEditorContextDocumentationTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected, subscription)
 
-        subscribe = self._comment_for("SelectionSubscription subscribe_selection(")
+        subscribe = self._comment_for("subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback)")
         for expected in (
             "@param callback",
             "own CPython subinterpreter",
