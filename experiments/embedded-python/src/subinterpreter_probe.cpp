@@ -879,7 +879,7 @@ void verify_example_plugins()
             "Python sizer client did not attach each root sizer to the matching panel");
 
     // Exercise native notebook ownership and page lifecycle in each editor's own subinterpreter.
-    // The smoke fixture returns a boolean only after validating every notebook lifecycle invariant.  
+    // The smoke fixture returns a boolean only after validating every notebook lifecycle invariant.
     require(runtime.call<bool>(kActionPluginId, "sdk_notebook_operations"),
             "action-inventory Python notebook client did not preserve page lifecycle semantics");
     require(runtime.call<bool>(kSheetPluginId, "sdk_notebook_operations"),
