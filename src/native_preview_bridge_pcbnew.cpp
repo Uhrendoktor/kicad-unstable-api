@@ -12,6 +12,9 @@
 #include <board.h>
 #include <board_loader.h>
 #include <footprint_preview_panel.h>
+#include <footprint.h>
+#include <ki_exception.h>
+#include <project.h>
 #include <kiway.h>
 #include <lib_id.h>
 #include <pcb_draw_panel_gal.h>
@@ -101,7 +104,7 @@ public:
         if( !IsInitialized() || !aNickname || !aName || !aNickname[0] || !aName[0] )
             return -1;
 
-        m_canvas->GetView()->Clear();
+        m_canvas->ClearViewAndData();
         m_board.reset();
 
         try
