@@ -606,11 +606,10 @@ void verify_example_plugins()
             editor_context.post_to_gui([&] { nested_callback_invoked.fetch_add(1, std::memory_order_relaxed); });
         nested_post_accepted.store(nested_accepted ? 1 : 0, std::memory_order_release);
     };
-    std::function<void()> rejected_callback = [reentrant_state] {};
-    reentrant_state.reset();
+    auto callback_state = std::move(reentrant_state);
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_reject_next_dispatch.store(true, std::memory_order_release);
-    require(!editor_context.post_to_gui(std::move(rejected_callback)),
+    require(!editor_context.post_to_gui([state = std::move(callback_state)] {}),
             "the controlled outer GUI post should be rejected");
     const int reentrant_destruction_count = reentrant_destructions.load(std::memory_order_relaxed);
     const int nested_post_result = nested_post_accepted.load(std::memory_order_acquire);
