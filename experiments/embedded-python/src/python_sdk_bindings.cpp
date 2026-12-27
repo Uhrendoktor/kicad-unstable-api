@@ -325,31 +325,27 @@ NotebookClient::NotebookClient(const KUA_HostApi* api) noexcept : m_client(api) 
 bool NotebookClient::available() const noexcept { return m_client.available(); }
 
 WindowOperationResult NotebookClient::add_page(WindowHandle notebook, WindowHandle page, const std::string& label,
-                                                 bool select) const noexcept
+                                               bool select) const noexcept
 {
-    return static_cast<WindowOperationResult>(
-        m_client.add_page(::kua::window_handle(notebook.value()), ::kua::window_handle(page.value()),
-                          label.c_str(), select));
+    return static_cast<WindowOperationResult>(m_client.add_page(
+        ::kua::window_handle(notebook.value()), ::kua::window_handle(page.value()), label.c_str(), select));
 }
 
 WindowOperationResult NotebookClient::insert_page(WindowHandle notebook, std::uint32_t index, WindowHandle page,
-                                                    const std::string& label, bool select) const noexcept
+                                                  const std::string& label, bool select) const noexcept
 {
-    return static_cast<WindowOperationResult>(
-        m_client.insert_page(::kua::window_handle(notebook.value()), index, ::kua::window_handle(page.value()),
-                             label.c_str(), select));
+    return static_cast<WindowOperationResult>(m_client.insert_page(
+        ::kua::window_handle(notebook.value()), index, ::kua::window_handle(page.value()), label.c_str(), select));
 }
 
 WindowOperationResult NotebookClient::remove_page(WindowHandle notebook, std::uint32_t index) const noexcept
 {
-    return static_cast<WindowOperationResult>(
-        m_client.remove_page(::kua::window_handle(notebook.value()), index));
+    return static_cast<WindowOperationResult>(m_client.remove_page(::kua::window_handle(notebook.value()), index));
 }
 
 WindowOperationResult NotebookClient::delete_page(WindowHandle notebook, std::uint32_t index) const noexcept
 {
-    return static_cast<WindowOperationResult>(
-        m_client.delete_page(::kua::window_handle(notebook.value()), index));
+    return static_cast<WindowOperationResult>(m_client.delete_page(::kua::window_handle(notebook.value()), index));
 }
 
 NotebookCountResult NotebookClient::page_count(WindowHandle notebook) const noexcept
@@ -362,7 +358,7 @@ WindowOperationResult NotebookClient::set_selection(WindowHandle notebook, std::
 {
     const auto result = m_client.set_selection(::kua::window_handle(notebook.value()), index);
     return result == ::kua::window_operation_result::applied ? WindowOperationResult::Applied
-                                                              : WindowOperationResult::Error;
+                                                             : WindowOperationResult::Error;
 }
 
 std::int32_t NotebookClient::selection(WindowHandle notebook) const noexcept
@@ -385,7 +381,7 @@ NotebookTextResult NotebookClient::page_text(WindowHandle notebook, std::uint32_
 }
 
 WindowOperationResult NotebookClient::set_page_text(WindowHandle notebook, std::uint32_t index,
-                                                      const std::string& text) const noexcept
+                                                    const std::string& text) const noexcept
 {
     return static_cast<WindowOperationResult>(
         m_client.set_page_text(::kua::window_handle(notebook.value()), index, text.c_str()));

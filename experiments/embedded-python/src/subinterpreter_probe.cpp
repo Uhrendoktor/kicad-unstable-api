@@ -179,13 +179,10 @@ std::int32_t fake_window_layout(std::uint64_t window)
     return -1;
 }
 
-std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label,
-                                      std::int32_t select)
+std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label, std::int32_t select)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !label ||
-        g_notebooks.find(notebook) == g_notebooks.end() ||
-        g_live_windows.find(page) == g_live_windows.end() ||
-        g_window_parents[page] != notebook)
+    if (std::this_thread::get_id() != g_gui_thread || !label || g_notebooks.find(notebook) == g_notebooks.end() ||
+        g_live_windows.find(page) == g_live_windows.end() || g_window_parents[page] != notebook)
         return -1;
 
     auto& state = g_notebooks[notebook];
@@ -201,10 +198,8 @@ std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, 
 std::int32_t fake_notebook_insert_page(std::uint64_t notebook, std::uint32_t index, std::uint64_t page,
                                        const char* label, std::int32_t select)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !label ||
-        g_notebooks.find(notebook) == g_notebooks.end() ||
-        g_live_windows.find(page) == g_live_windows.end() ||
-        g_window_parents[page] != notebook)
+    if (std::this_thread::get_id() != g_gui_thread || !label || g_notebooks.find(notebook) == g_notebooks.end() ||
+        g_live_windows.find(page) == g_live_windows.end() || g_window_parents[page] != notebook)
         return -1;
 
     auto& state = g_notebooks[notebook];
@@ -233,8 +228,8 @@ std::int32_t fake_notebook_remove_page(std::uint64_t notebook, std::uint32_t ind
     if (state.pages.empty())
         state.selection = -1;
     else if (state.selection == static_cast<std::int32_t>(index))
-        state.selection = std::min<std::int32_t>(static_cast<std::int32_t>(index),
-                                                 static_cast<std::int32_t>(state.pages.size() - 1));
+        state.selection =
+            std::min<std::int32_t>(static_cast<std::int32_t>(index), static_cast<std::int32_t>(state.pages.size() - 1));
     else if (state.selection > static_cast<std::int32_t>(index))
         --state.selection;
     return 1;
@@ -254,8 +249,8 @@ std::int32_t fake_notebook_delete_page(std::uint64_t notebook, std::uint32_t ind
     if (state.pages.empty())
         state.selection = -1;
     else if (state.selection == static_cast<std::int32_t>(index))
-        state.selection = std::min<std::int32_t>(static_cast<std::int32_t>(index),
-                                                 static_cast<std::int32_t>(state.pages.size() - 1));
+        state.selection =
+            std::min<std::int32_t>(static_cast<std::int32_t>(index), static_cast<std::int32_t>(state.pages.size() - 1));
     else if (state.selection > static_cast<std::int32_t>(index))
         --state.selection;
     return 1;
@@ -311,8 +306,7 @@ std::int32_t fake_notebook_get_page_text(std::uint64_t notebook, std::uint32_t i
 
 std::int32_t fake_notebook_set_page_text(std::uint64_t notebook, std::uint32_t index, const char* text)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !text ||
-        g_notebooks.find(notebook) == g_notebooks.end())
+    if (std::this_thread::get_id() != g_gui_thread || !text || g_notebooks.find(notebook) == g_notebooks.end())
         return -1;
     auto& labels = g_notebooks[notebook].labels;
     if (index >= labels.size())

@@ -35,8 +35,7 @@ class notebook_client final
   public:
     explicit notebook_client(const KUA_HostApi* host) noexcept
         : m_windows(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->windows : nullptr)
-    {
-    }
+    {}
 
     /** @brief True when the ABI-v1 notebook capability members are available. */
     [[nodiscard]] bool available() const noexcept
@@ -53,7 +52,7 @@ class notebook_client final
      * @return applied on success, not_applied when wxNotebook::AddPage returns false, or error on invalid inputs.
      */
     [[nodiscard]] window_operation_result add_page(window_handle notebook, window_handle page, const char* label,
-                                                    bool select) const noexcept
+                                                   bool select) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_add_page || !notebook || !page || !label)
             return window_operation_result::error;
@@ -65,9 +64,8 @@ class notebook_client final
      * @brief Insert a direct-child window at a zero-based page index.
      * @return applied on success, not_applied when wxNotebook::InsertPage returns false, or error.
      */
-    [[nodiscard]] window_operation_result insert_page(window_handle notebook, std::uint32_t index,
-                                                       window_handle page, const char* label,
-                                                       bool select) const noexcept
+    [[nodiscard]] window_operation_result insert_page(window_handle notebook, std::uint32_t index, window_handle page,
+                                                      const char* label, bool select) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_insert_page || !notebook || !page || !label)
             return window_operation_result::error;
@@ -168,12 +166,11 @@ class notebook_client final
      * @return applied, not_applied for a native false result, or error.
      */
     [[nodiscard]] window_operation_result set_page_text(window_handle notebook, std::uint32_t index,
-                                                         const char* text) const noexcept
+                                                        const char* text) const noexcept
     {
         if (!m_windows || !m_windows->ui_notebook_set_page_text || !notebook || !text)
             return window_operation_result::error;
-        return detail::map_window_operation_result(
-            m_windows->ui_notebook_set_page_text(notebook.value(), index, text));
+        return detail::map_window_operation_result(m_windows->ui_notebook_set_page_text(notebook.value(), index, text));
     }
 
   private:

@@ -155,8 +155,7 @@ std::int32_t fake_window_layout(std::uint64_t window)
     return g_layout_result;
 }
 
-std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label,
-                                      std::int32_t select)
+std::int32_t fake_notebook_add_page(std::uint64_t notebook, std::uint64_t page, const char* label, std::int32_t select)
 {
     ++g_notebook_add_calls;
     g_notebook_last_notebook = notebook;
@@ -516,8 +515,8 @@ int main()
                               false) != window_operation_result::not_applied)
         return 49;
     g_notebook_insert_result = -1;
-    if (notebooks.insert_page(window_handle(notebook_token), 99, window_handle(notebook_page_token), "invalid", false) !=
-        window_operation_result::error)
+    if (notebooks.insert_page(window_handle(notebook_token), 99, window_handle(notebook_page_token), "invalid",
+                              false) != window_operation_result::error)
         return 50;
 
     g_notebook_remove_result = 1;
@@ -569,8 +568,7 @@ int main()
     if (notebooks.selection(window_handle(notebook_token)) != 2)
         return 62;
     g_notebook_selection_result = -1;
-    if (notebooks.selection(window_handle(notebook_token)) != -1 ||
-        notebooks.selection(window_handle{}) != -1)
+    if (notebooks.selection(window_handle(notebook_token)) != -1 || notebooks.selection(window_handle{}) != -1)
         return 63;
 
     g_notebook_page_token = UINT64_C(0x602);
@@ -578,8 +576,7 @@ int main()
     if (!notebook_page || notebook_page->value() != g_notebook_page_token || g_notebook_last_index != 1)
         return 64;
     g_notebook_page_token = 0;
-    if (notebooks.page(window_handle(notebook_token), 99).has_value() ||
-        notebooks.page(window_handle{}, 0).has_value())
+    if (notebooks.page(window_handle(notebook_token), 99).has_value() || notebooks.page(window_handle{}, 0).has_value())
         return 65;
 
     g_notebook_page_text = "Page Ω";
@@ -601,8 +598,7 @@ int main()
         g_notebook_set_text != "Renamed" || g_notebook_last_index != 1)
         return 69;
     g_notebook_set_text_result = 0;
-    if (notebooks.set_page_text(window_handle(notebook_token), 1, "unchanged") !=
-        window_operation_result::not_applied)
+    if (notebooks.set_page_text(window_handle(notebook_token), 1, "unchanged") != window_operation_result::not_applied)
         return 70;
     g_notebook_set_text_result = -1;
     if (notebooks.set_page_text(window_handle(notebook_token), 99, "invalid") != window_operation_result::error ||
