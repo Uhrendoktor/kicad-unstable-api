@@ -375,6 +375,7 @@ with zipfile.ZipFile(archive_path, "r") as source:
             assert metadata["manifest_version"] == 1
             assert metadata["extension_id"] == plugin_id
             assert metadata["native_module"] == native_module
+            assert metadata["python_entry"] == "sdk_smoke"
             assert metadata["distribution_name"] == "kua-action-inventory-python"
             assert metadata["distribution_version"] == "0.1.0"
             metadata["target_environment"]["platform_release"] = "kua-incompatible-test-release"

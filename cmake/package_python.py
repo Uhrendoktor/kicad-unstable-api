@@ -140,7 +140,12 @@ def _normalized_distribution_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def validate_plugin_manifest(manifest: Path, native_module: str, plugin_metadata: dict | None) -> dict:
+def validate_plugin_manifest(
+    manifest: Path,
+    native_module: str,
+    plugin_metadata: dict | None,
+    python_entry: str | None,
+) -> dict:
     """Tie PEP 621 distribution identity to the native KUA manifest and target."""
     if manifest.name != "kua-plugin.toml":
         raise ValueError("KUA mixed-language builds require the canonical kua-plugin.toml manifest")
@@ -160,6 +165,7 @@ def validate_plugin_manifest(manifest: Path, native_module: str, plugin_metadata
     distribution_name = project.get("name")
     distribution_version = project.get("version")
     extension_id = kua.get("extension-id")
+    manifest_python_entry = kua.get("python-entry")
     modules = kua.get("extension-modules")
     if not isinstance(distribution_name, str) or not distribution_name.strip():
         raise ValueError("KUA plugin manifest [project].name must be a non-empty string")
@@ -167,6 +173,12 @@ def validate_plugin_manifest(manifest: Path, native_module: str, plugin_metadata
         raise ValueError("KUA plugin manifest [project].version must be a non-empty string")
     if not isinstance(extension_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extension_id):
         raise ValueError("KUA plugin manifest extension-id is invalid")
+    if not isinstance(manifest_python_entry, str) or not manifest_python_entry.isidentifier():
+        raise ValueError("KUA mixed-language manifest requires a valid python-entry identifier")
+    if not isinstance(python_entry, str) or not python_entry.isidentifier():
+        raise ValueError("CMake ENTRY must be a valid Python module identifier")
+    if python_entry != manifest_python_entry:
+        raise ValueError("CMake ENTRY does not match kua-plugin.toml python-entry")
     if not isinstance(native_module, str) or not native_module.isidentifier():
         raise ValueError("The CMake native module target must be a Python identifier")
     if not isinstance(modules, list) or not all(isinstance(item, str) and item.strip() for item in modules):
@@ -196,6 +208,7 @@ def validate_plugin_manifest(manifest: Path, native_module: str, plugin_metadata
         "native_module": native_module,
         "distribution_name": distribution_name,
         "distribution_version": distribution_version,
+        "python_entry": manifest_python_entry,
     }
 
 
@@ -298,7 +311,7 @@ def package(
         raise ValueError("--manifest and --native-module must be supplied together")
     manifest_metadata = None
     if manifest is not None:
-        manifest_metadata = validate_plugin_manifest(manifest, native_module, plugin_metadata)
+        manifest_metadata = validate_plugin_manifest(manifest, native_module, plugin_metadata, entry)
     if project and plugin_project and project.resolve() == plugin_project.resolve():
         raise ValueError("Use PLUGIN_PROJECT or PYPROJECT for a project, not both")
 

@@ -7,3 +7,4 @@ manifest-version = 1
 extension-id = "org.kicad-unstable-api.block-selection"
 kua-version = "0.1.0"
 extension-modules = ["native/extensions/kua_block_selection"]
+python-entry = "blocks"

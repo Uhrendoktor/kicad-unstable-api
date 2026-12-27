@@ -36,6 +36,7 @@ class PythonPluginManifestTests(unittest.TestCase):
         version: str = "0.1.0",
         extension_id: str = "org.kicad-unstable-api.block-selection",
         native_target: str = "kua_block_selection",
+        python_entry: str = "blocks",
     ) -> None:
         self.manifest.write_text(
             "[project]\n"
@@ -45,7 +46,8 @@ class PythonPluginManifestTests(unittest.TestCase):
             "manifest-version = 1\n"
             f"extension-id = {json.dumps(extension_id)}\n"
             'kua-version = "0.1.0"\n'
-            f'extension-modules = ["native/extensions/{native_target}"]\n',
+            f'extension-modules = ["native/extensions/{native_target}"]\n'
+            f'python-entry = "{python_entry}"\n',
             encoding="utf-8",
         )
 
@@ -111,6 +113,20 @@ class PythonPluginManifestTests(unittest.TestCase):
         self.write_project(name="different-distribution")
         with patch.dict(package.__globals__, {"locked_dependencies": self.locked_dependencies}):
             with self.assertRaisesRegex(ValueError, "name does not match"):
+                package(
+                    self.output,
+                    [self.entry],
+                    plugin_project=self.project,
+                    entry="blocks",
+                    manifest=self.manifest,
+                    native_module="kua_block_selection",
+                )
+        self.assertFalse(self.output.exists())
+
+    def test_manifest_python_entry_must_match_cmake_entry(self) -> None:
+        self.write_manifest(python_entry="other_entry")
+        with patch.dict(package.__globals__, {"locked_dependencies": self.locked_dependencies}):
+            with self.assertRaisesRegex(ValueError, "does not match kua-plugin.toml python-entry"):
                 package(
                     self.output,
                     [self.entry],

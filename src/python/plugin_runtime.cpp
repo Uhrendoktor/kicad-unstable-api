@@ -587,6 +587,10 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 if (native_distribution_version != archived_distribution_version)
                     throw std::runtime_error(
                         "KUA Python archive distribution version does not match its native module manifest.");
+                const auto manifest_entry = module.attr("_kua_manifest_entry").cast<std::string>();
+                if (manifest_entry != archived_python_entry)
+                    throw std::runtime_error(
+                        "KUA Python archive entry does not match its native module manifest.");
             }
 
             // Prove the module was imported by CPython from the same binary the

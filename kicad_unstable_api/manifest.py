@@ -95,6 +95,7 @@ class PluginManifest:
         plugin_version: Release version from project.version.
         extension_modules: Resolved paths listed in extension-modules.
         kua_version: Optional KUA proxy version; required by register_plugin.
+        python_entry: Optional Python module entry for mixed-language plugins.
     """
 
     path: Path
@@ -103,6 +104,7 @@ class PluginManifest:
     plugin_version: str
     extension_modules: tuple[Path, ...]
     kua_version: str | None = None
+    python_entry: str | None = None
 
 
 def read_plugin_manifest(
@@ -170,6 +172,14 @@ def read_plugin_manifest(
             )
         kua_version = kua_version.strip()
 
+    python_entry = kua_tool.get("python-entry")
+    if python_entry is not None and (
+        not isinstance(python_entry, str) or not python_entry.isidentifier()
+    ):
+        raise PluginManifestError(
+            "[tool.kicad-unstable-api].python-entry must be a valid Python module identifier."
+        )
+
     extension_id = kua_tool.get("extension-id")
     if not isinstance(extension_id, str) or not _EXTENSION_ID_PATTERN.fullmatch(extension_id):
         raise PluginManifestError(
@@ -225,6 +235,7 @@ def read_plugin_manifest(
         plugin_version=plugin_version,
         extension_modules=tuple(modules),
         kua_version=kua_version,
+        python_entry=python_entry,
     )
 
 
@@ -276,6 +287,11 @@ def write_plugin_metadata_header(
         PluginManifestError: If the manifest cannot be parsed or validated.
     """
     manifest = read_plugin_manifest(manifest_path, require_module_files=False)
+    python_entry_macro = (
+        f"#define KUA_PLUGIN_PYTHON_ENTRY {_c_string_literal(manifest.python_entry)}\n"
+        if manifest.python_entry is not None
+        else ""
+    )
     if expected_module is not None:
         binary = Path(f"{expected_module}{platform_extension_suffix()}").resolve()
         if binary not in manifest.extension_modules:
@@ -290,7 +306,8 @@ def write_plugin_metadata_header(
         "/* Generated from the canonical KUA plugin TOML manifest. Do not edit. */\n"
         f"#define KUA_PLUGIN_EXTENSION_ID {_c_string_literal(manifest.extension_id)}\n"
         f"#define KUA_PLUGIN_DISTRIBUTION_NAME {_c_string_literal(manifest.name)}\n"
-        f"#define KUA_PLUGIN_DISTRIBUTION_VERSION {_c_string_literal(manifest.plugin_version)}\n\n"
+        f"#define KUA_PLUGIN_DISTRIBUTION_VERSION {_c_string_literal(manifest.plugin_version)}\n"
+        f"{python_entry_macro}\n"
         "#endif /* KUA_PLUGIN_METADATA_GENERATED_H */\n"
     )
     temporary = output.with_name(output.name + ".tmp")

@@ -16,6 +16,7 @@
  * extension-id = "org.example.my-plugin"
  * kua-version = "0.1.0"
  * extension-modules = ["native/my_plugin"]
+ * python-entry = "plugin_entry"
  * @endcode
  *
  * project.name and project.version are required non-empty strings.
@@ -24,7 +25,9 @@
  * extension-modules is a non-empty list of paths relative to the manifest.
  * Paths must remain inside the plugin root; when a suffix is omitted, the
  * current platform's native module suffix is selected. kua-version is optional
- * metadata used by the Python registration transaction.
+ * metadata used by the Python registration transaction. Mixed-language
+ * plugins additionally declare a valid python-entry module identifier, which
+ * is embedded in the native identity header and checked against the archive.
  *
  * @section kua_manifest_cmake Build the native module
  *
