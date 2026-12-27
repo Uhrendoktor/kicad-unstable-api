@@ -186,8 +186,12 @@ def _rejects(error, function, *args):
 
 
 def check_editor():
+    import dependency_probe
+
     global saved_editor
     saved_editor = editor = kua.current_editor
+    expected_dependency_version = "1.0.0" if editor.kind() == kua.EditorKind.schematic else "2.0.0"
+    assert dependency_probe.VERSION == expected_dependency_version
     assert editor.path() == document_path()[1]
     assert editor.modified() == (document_is_modified() == 1)
     items = editor.selection()

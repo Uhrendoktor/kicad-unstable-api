@@ -38,5 +38,13 @@ add_test(NAME kua_python_external_plugin COMMAND "${CMAKE_CTEST_COMMAND}"
                     "-DKUA_PYTHON_HOST_LIBRARY=$<TARGET_FILE:kua_python_host>"
                     "-DPython3_EXECUTABLE=$<TARGET_FILE:Python3::Interpreter>"
                     "-DCMAKE_BUILD_TYPE=$<CONFIG>")
+# Exercise locked per-plugin dependency packaging with the exact CPython and
+# uv versions selected for this embedded-runtime matrix cell. This includes
+# subinterpreter imports and universal/native wheel acceptance policy.
+add_test(NAME kua_python_plugin_dependency_archive
+    COMMAND Python3::Interpreter "${KUA_SOURCE_ROOT}/tests/test_python_package.py")
+set_tests_properties(kua_python_plugin_dependency_archive PROPERTIES
+    LABELS "python" TIMEOUT 180)
+
 set_tests_properties(kua_python_native_bridge kua_embedded_python_subinterpreters
     kua_python_external_plugin PROPERTIES LABELS "python")

@@ -1,2 +1,4 @@
+# Shared, pinned tools for generated SDK bindings and locked pure-Python plugin archives.
 litgen==0.23.0
 srcml-caller==0.6.1
+uv==0.13.15

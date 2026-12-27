@@ -1,0 +1,8 @@
+[project]
+name = "kua-block-selection"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.kua]
+api-version = 1
+python-entry = "blocks"
