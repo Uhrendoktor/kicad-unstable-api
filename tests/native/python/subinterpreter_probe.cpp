@@ -491,6 +491,42 @@ void verify_example_plugins()
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
 
+    // A failing editor-created hook may already have attached native UI. The
+    // runtime must revoke the partially-created session and call reset once
+    // more so the extension can dispose of that UI before another context arrives.
+    const auto resets_before_failure = runtime.call<std::int32_t>(kActionPluginId, "editor_reset_count");
+    runtime.call<void>(kActionPluginId, "fail_next_editor_created");
+    bool editor_creation_failed = false;
+    try {
+        runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 303});
+    } catch (const std::runtime_error& error) {
+        editor_creation_failed =
+            std::string(error.what()).find("expected editor creation failure") != std::string::npos;
+    }
+    require(editor_creation_failed, "editor-created failure was not propagated to the native caller");
+    require(runtime.call<bool>(kActionPluginId, "editor_context_is_missing"),
+            "failed editor creation left a published current_editor context");
+    require(runtime.call<std::int32_t>(kActionPluginId, "editor_reset_count") == resets_before_failure + 2,
+            "editor reset was not called for both the old context and failed creation rollback");
+    bool rollback_cleanup_error_logged = false;
+    {
+        std::lock_guard lock(g_log_mutex);
+        rollback_cleanup_error_logged =
+            std::any_of(g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
+                return entry.second.find("expected editor reset cleanup failure") != std::string::npos;
+            });
+        // Keep the later CoreClient log-forwarding assertion independent of this
+        // deliberately injected rollback-cleanup diagnostic.
+        g_log_messages.clear();
+    }
+    require(rollback_cleanup_error_logged, "editor reset cleanup failure was not logged during creation rollback");
+    require(!observers[0].callback, "failed editor creation retained its selection observer");
+    require(runtime.call<bool>(kActionPluginId, "stale_editor_handler_is_rejected"),
+            "failed editor creation retained a callable native-to-Python handler");
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+    require(runtime.call<bool>(kActionPluginId, "editor_context_is_missing") == false,
+            "plugin could not create a fresh editor context after rollback");
+
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
     // Confirm each Python extension module is the same dual-entry-point binary
