@@ -82,6 +82,10 @@ int main()
     const KUA_EditorContext context{KUA_EDITOR_SCHEMATIC, 101};
     plugin.editor(plugin.instance, &context);
     CHECK(changed != nullptr);
+    const auto primary = observer_data;
+    const KUA_EditorContext symbol{KUA_EDITOR_SYMBOL_EDITOR, 303};
+    plugin.editor(plugin.instance, &symbol);
+    CHECK(changed && observer_data == primary);
     changed(101, KUA_UI_SELECTION_CHANGED, 0, observer_data);
     plugin.editor(plugin.instance, nullptr);
     CHECK(!changed);

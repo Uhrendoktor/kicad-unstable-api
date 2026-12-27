@@ -10,6 +10,12 @@
  * source defines void kua_bind_plugin(pybind11::module_&) for plugin-owned
  * functions. Keep GUI state in C++, and interpreter data on the module.
  * SOURCES supplies an existing KUA native extension when needed.
+ * WX provides native.is_dark() for the current wxWidgets appearance.
+ * Add WORKER ipc.py to package a one-shot Python script in the same archive.
+ * From a GUI callback, native.launch_worker(["action", path]) runs it
+ * asynchronously with the build interpreter or a supplied python= path.
+ * The worker receives KUA_APPEARANCE (light or dark) and its own sys.argv.
+ * It has no borrowed editor pointers and can safely call the editor over IPC.
  * For locked pure Python dependencies, add PYPROJECT pyproject.toml and
  * optional EXTRAS names. A sibling uv.lock and uv 0.13.15 are required.
  * Set UV_OFFLINE=1 for cached wheels. Native wheels need separate lifecycle
@@ -19,6 +25,49 @@
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <pybind11/pybind11.h>
+
+#ifdef KUA_PLUGIN_WX
+#include <kicad_unstable_api/kua.hpp>
+#endif
+
+#ifdef KUA_WORKER_PYTHON
+#include <pybind11/stl.h>
+#include <wx/utils.h>
+#include <filesystem>
+
+namespace
+{
+// Keep every argument in owned storage through wxExecute, including empty
+// arguments. Passing the vector directly avoids any platform shell quoting.
+long launch_worker(const std::vector<std::string>& args, const std::string& python)
+{
+    namespace py = pybind11;
+    auto module = py::module_::import(PYBIND11_TOSTRING(KUA_PYTHON_MODULE));
+    auto archive = std::filesystem::u8path(module.attr("__file__").cast<std::string>());
+    archive.replace_extension(".python.zip");
+    if (!std::filesystem::is_regular_file(archive))
+        throw std::runtime_error("Missing KUA worker archive");
+
+    std::vector<std::wstring> values{wxString::FromUTF8(python).ToStdWstring(), L"-E",
+                                     wxString::FromUTF8(archive.u8string()).ToStdWstring()};
+    for (const auto& value : args)
+        values.push_back(wxString::FromUTF8(value).ToStdWstring());
+    std::vector<const wchar_t*> argv;
+    for (const auto& value : values)
+        argv.push_back(value.c_str());
+    argv.push_back(nullptr);
+
+    wxExecuteEnv env;
+    if (!wxGetEnvMap(&env.env))
+        throw std::runtime_error("Cannot read the editor environment");
+    env.env["KUA_APPEARANCE"] = kua::is_dark() ? "dark" : "light";
+    const auto pid = wxExecute(argv.data(), wxEXEC_ASYNC, nullptr, &env);
+    if (!pid)
+        throw std::runtime_error("Cannot launch the KUA Python worker");
+    return pid;
+}
+} // namespace
+#endif
 
 #ifdef KUA_PLUGIN_BINDINGS
 void kua_bind_plugin(pybind11::module_& module);
@@ -32,6 +81,13 @@ PYBIND11_MODULE(KUA_PYTHON_MODULE, module, pybind11::multiple_interpreters::per_
 {
     module.def("plugin_id", [] { return KUA_PLUGIN_EXTENSION_ID; });
     module.attr("_kua_entry") = KUA_PYTHON_ENTRY;
+#ifdef KUA_PLUGIN_WX
+    module.def("is_dark", &kua::is_dark, "Return the current native control appearance on the GUI thread.");
+#endif
+#ifdef KUA_WORKER_PYTHON
+    module.def("launch_worker", &launch_worker, pybind11::arg("args"), pybind11::arg("python") = KUA_WORKER_PYTHON,
+               "Start this extension's packaged worker asynchronously and return its process ID.");
+#endif
 #ifdef KUA_PLUGIN_BINDINGS
     kua_bind_plugin(module);
 #endif

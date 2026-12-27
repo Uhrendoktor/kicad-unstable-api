@@ -4,17 +4,9 @@ get_filename_component(KUA_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUT
 set(KUA_BLOCKS_SOURCE_DIR "" CACHE PATH "Optional checkout of kicad-blocks for the consumer probe")
 set(_kua_extra_packages)
 if(KUA_BLOCKS_SOURCE_DIR)
-    get_target_property(_kua_python Python3::Interpreter IMPORTED_LOCATION)
-    execute_process(
-        COMMAND "${_kua_python}" -c
-            "import pathlib, platformdirs; print(pathlib.Path(platformdirs.__file__).parent)"
-        OUTPUT_VARIABLE _kua_platformdirs
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        COMMAND_ERROR_IS_FATAL ANY)
     list(APPEND _kua_extra_packages
-        PACKAGES
-        "${KUA_BLOCKS_SOURCE_DIR}/plugin/kicad-blocks/kicad_blocks"
-        "${_kua_platformdirs}")
+        PACKAGES "${KUA_BLOCKS_SOURCE_DIR}/plugin/kicad-blocks/kicad_blocks"
+        PYPROJECT "${KUA_BLOCKS_SOURCE_DIR}/native/pyproject.toml")
 endif()
 
 kua_add_python_extension(kua_action_inventory_python

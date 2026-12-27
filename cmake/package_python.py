@@ -39,12 +39,12 @@ def locked_dependencies(project: Path, extras: list[str], work: Path) -> Path:
     return target
 
 
-def package(output: Path, sources: list[Path], project: Path | None = None, extras=()) -> None:
+def package(output: Path, sources: list[Path], project: Path | None = None, extras=(), worker: Path | None = None) -> None:
     entries = {}
     reserved = {"kua", output.name.removesuffix(".python.zip")}
 
-    def add(path: Path, base: Path) -> None:
-        key = path.relative_to(base).as_posix()
+    def add(path: Path, base: Path, name: str | None = None) -> None:
+        key = name or path.relative_to(base).as_posix()
         if path.is_symlink() or not path.resolve().is_relative_to(base.resolve()):
             raise ValueError(f"File outside package: {path}")
         if key in entries or key.split("/", 1)[0].removesuffix(".py") in reserved:
@@ -66,6 +66,10 @@ def package(output: Path, sources: list[Path], project: Path | None = None, extr
                     add(path, root)
         elif extras:
             raise ValueError("EXTRAS requires PYPROJECT")
+        if worker:
+            if worker.suffix != ".py":
+                raise ValueError("WORKER must be a Python script")
+            add(worker, worker.parent, "__main__.py")
         names = set()
         for source in sources:
             name = source.name if source.is_dir() else source.stem
@@ -96,6 +100,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("sources", type=Path, nargs="+")
     parser.add_argument("--project", type=Path)
+    parser.add_argument("--worker", type=Path)
     parser.add_argument("--extra", action="append", default=[])
     args = parser.parse_args()
-    package(args.output.resolve(), args.sources, args.project, args.extra)
+    package(args.output.resolve(), args.sources, args.project, args.extra, args.worker)

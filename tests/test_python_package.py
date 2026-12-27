@@ -40,6 +40,22 @@ class PythonPackageTests(unittest.TestCase):
             package(self.output, [self.entry, catalog])
         self.assertEqual(self.output.read_bytes(), previous)
 
+    def test_worker_runs_from_archive_and_preserves_arguments(self):
+        worker = self.root / "ipc.py"
+        worker.write_text("import sys, catalog; print(catalog.value, repr(sys.argv[1:]))", encoding="utf-8")
+        catalog = self.root / "catalog.py"
+        catalog.write_text("value = 7", encoding="utf-8")
+        package(self.output, [self.entry, catalog], worker=worker)
+        result = subprocess.check_output(
+            [sys.executable, "-I", str(self.output), "two words", ""], text=True)
+        self.assertEqual(result.strip(), "7 ['two words', '']")
+        with ZipFile(self.output) as archive:
+            self.assertNotIn("ipc.py", archive.namelist())
+        conflict = self.root / "__main__.py"
+        conflict.write_text("")
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            package(self.output, [conflict], worker=worker)
+
     def test_rejects_reserved_duplicate_and_unlocked_imports(self):
         for name in ("kua.py", "extension.py"):
             path = self.root / name
