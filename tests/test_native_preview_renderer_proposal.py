@@ -234,10 +234,12 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, smoke)
 
-        # Eeschema composes an independent board from the PCBNew factory.
+        # Direct factory probes must stay within the owning KIFACE. Cross-editor
+        # composition is exercised separately by the Blocks live integration test.
         self.assertIn("state.editor_kind == KUA_EDITOR_SCHEMATIC", smoke)
-        self.assertIn("KUA_PREVIEW_SYMBOL", smoke)
-        self.assertIn("KUA_PREVIEW_FOOTPRINT", smoke)
+        self.assertIn("probe.kind == KUA_PREVIEW_FOOTPRINT || probe.kind == KUA_PREVIEW_PCB_LAYOUT", smoke)
+        self.assertIn("probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC", smoke)
+        self.assertIn("if (foreign_factory)", smoke)
 
     def test_latest_3d_preview_changes_do_not_create_an_eda_preview_api(self) -> None:
         current = self.document.split(
