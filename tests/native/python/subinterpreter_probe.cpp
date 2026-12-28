@@ -717,7 +717,10 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
             *has = 0;
             return fake_selection_get_item_identity(frame, 0, id, ni, type, nt, root, nr, path, np);
         };
-    graphics.ui_view_get_center = [](std::uint64_t, double* x, double* y) {
+    graphics.ui_view_get_center = [](std::uint64_t frame, double* x, double* y) {
+        if (frame != 101)
+            return -1;
+
         *x = 10;
         *y = 20;
         return 1;
