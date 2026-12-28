@@ -213,7 +213,7 @@ def check_editor():
     assert editor.save_perspective() == expected_perspective
     assert editor.load_perspective(expected_perspective, False) is True
     assert editor.load_perspective("not-the-saved-perspective") is False
-    _rejects(ValueError, editor.load_perspective, "invalid\\0perspective")
+    _rejects(ValueError, editor.load_perspective, "invalid\0perspective")
     assert editor.window_size(pane) == (300, 200)
     editor.show_pane(pane)
     editor.set_focus(pane)
