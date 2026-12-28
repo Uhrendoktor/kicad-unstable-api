@@ -1141,9 +1141,9 @@ const KUA_NativePreviewBridgeV1* native_preview_bridge_for(KIWAY* kiway, KUA_Pre
     KIFACE* kiface = kiway->KiFACE(face, true);
 
     if (!kiface) {
-        log_native_preview_lookup("native-preview-lookup|target-face-unavailable|face=" +
-                                  std::to_string(static_cast<int>(face)) + "|kind=" +
-                                  std::to_string(static_cast<uint32_t>(kind)));
+        log_native_preview_lookup(
+            "native-preview-lookup|target-face-unavailable|face=" + std::to_string(static_cast<int>(face)) +
+            "|kind=" + std::to_string(static_cast<uint32_t>(kind)));
         return nullptr;
     }
 
@@ -1151,31 +1151,29 @@ const KUA_NativePreviewBridgeV1* native_preview_bridge_for(KIWAY* kiway, KUA_Pre
         static_cast<const KUA_NativePreviewBridgeV1*>(kiface->IfaceOrAddress(KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID));
 
     if (!bridge) {
-        log_native_preview_lookup("native-preview-lookup|service-not-exposed|face=" +
-                                  std::to_string(static_cast<int>(face)) + "|kind=" +
-                                  std::to_string(static_cast<uint32_t>(kind)));
+        log_native_preview_lookup(
+            "native-preview-lookup|service-not-exposed|face=" + std::to_string(static_cast<int>(face)) +
+            "|kind=" + std::to_string(static_cast<uint32_t>(kind)));
         return nullptr;
     }
 
     if (bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
         bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) || !bridge->create || !bridge->fit ||
         !bridge->refresh || !bridge->get_viewport || !bridge->set_viewport || !bridge->destroy) {
-        log_native_preview_lookup("native-preview-lookup|invalid-bridge-contract|face=" +
-                                  std::to_string(static_cast<int>(face)) + "|kind=" +
-                                  std::to_string(static_cast<uint32_t>(kind)) + "|abi=" +
-                                  std::to_string(bridge->abi_version) + "|size=" +
-                                  std::to_string(bridge->struct_size));
+        log_native_preview_lookup(
+            "native-preview-lookup|invalid-bridge-contract|face=" + std::to_string(static_cast<int>(face)) +
+            "|kind=" + std::to_string(static_cast<uint32_t>(kind)) + "|abi=" + std::to_string(bridge->abi_version) +
+            "|size=" + std::to_string(bridge->struct_size));
         return nullptr;
     }
 
     const uint32_t expected_editor = (face == KIWAY::FACE_SCH) ? KUA_EDITOR_SCHEMATIC : KUA_EDITOR_PCB;
 
     if (bridge->editor_kind != expected_editor || (bridge->supported_kinds & KUA_NATIVE_PREVIEW_KIND_BIT(kind)) == 0) {
-        log_native_preview_lookup("native-preview-lookup|wrong-owner-or-kind|face=" +
-                                  std::to_string(static_cast<int>(face)) + "|kind=" +
-                                  std::to_string(static_cast<uint32_t>(kind)) + "|editor=" +
-                                  std::to_string(bridge->editor_kind) + "|supported=" +
-                                  std::to_string(bridge->supported_kinds));
+        log_native_preview_lookup(
+            "native-preview-lookup|wrong-owner-or-kind|face=" + std::to_string(static_cast<int>(face)) +
+            "|kind=" + std::to_string(static_cast<uint32_t>(kind)) + "|editor=" + std::to_string(bridge->editor_kind) +
+            "|supported=" + std::to_string(bridge->supported_kinds));
         return nullptr;
     }
 
