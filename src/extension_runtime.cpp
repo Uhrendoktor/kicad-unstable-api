@@ -193,8 +193,8 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         if (smoke_logging_enabled()) {
             const std::string python_status = python.editor ? "attached" : "not-attached";
             log_runtime_message(
-                1, ("Extension Python lifecycle: " +
-                    std::string(api->extension_id ? api->extension_id : "<unnamed>") + "|" + python_status)
+                1, ("Extension Python lifecycle: " + std::string(api->extension_id ? api->extension_id : "<unnamed>") +
+                    "|" + python_status)
                        .c_str());
         }
         g_extensions.push_back({module.release(), api, python});
@@ -219,8 +219,8 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
             log_runtime_message(1,
                                 ("Editor lifecycle dispatch: " +
                                  std::string(extension.api->extension_id ? extension.api->extension_id : "<unnamed>") +
-                                 "|kind=" + std::to_string(context.editor_kind) + "|python=" +
-                                 std::to_string(extension.python.editor != nullptr))
+                                 "|kind=" + std::to_string(context.editor_kind) +
+                                 "|python=" + std::to_string(extension.python.editor != nullptr))
                                     .c_str());
         }
         kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
