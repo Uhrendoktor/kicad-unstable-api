@@ -235,6 +235,15 @@ void EditorContext::fit_bounds(const Bounds& bounds, double margin) const
                                                {bounds.left, bounds.top, bounds.right, bounds.bottom}, margin));
 }
 
+std::vector<world_point> world_points(const std::vector<GraphicsPoint>& points)
+{
+    std::vector<world_point> result;
+    result.reserve(points.size());
+    for (const auto& point : points)
+        result.push_back({point.x, point.y});
+    return result;
+}
+
 OverlayHandle EditorContext::create_overlay() const
 {
     const auto overlay =
@@ -414,14 +423,6 @@ void checked_property(property_operation_result result, const char* operation)
         throw std::runtime_error(std::string("KUA Properties operation unavailable or rejected: ") + operation);
 }
 
-std::vector<world_point> world_points(const std::vector<GraphicsPoint>& points)
-{
-    std::vector<world_point> result;
-    result.reserve(points.size());
-    for (const auto& point : points)
-        result.push_back({point.x, point.y});
-    return result;
-}
 } // namespace
 
 std::string EditorContext::save_perspective() const

@@ -576,6 +576,7 @@ class EditorContext final
     void draw_polyline(OverlayHandle overlay, const std::vector<GraphicsPoint>& points) const;
     /**
      * @brief Draw UTF-8 GAL bitmap text at an integer world-space IU position.
+     * @param overlay Live overlay token created by create_overlay().
      * @param text UTF-8 text of at most 4096 bytes; embedded NUL is rejected.
      * @param x Integer X coordinate in world IU.
      * @param y Integer Y coordinate in world IU.
