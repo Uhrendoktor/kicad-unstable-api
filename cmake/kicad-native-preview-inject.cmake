@@ -40,6 +40,21 @@ function(_kua_attach_native_preview_bridge_sources)
         "${_KUA_PREVIEW_ROOT}/src"
     )
 
+    # KiCad 984d9ebb91 relies on the precompiled header for FOOTPRINT's
+    # definition in this one file. KUA builds with KICAD_USE_PCH=OFF so that
+    # the exported proxy flags are independent of KiCad's compiler PCH.
+    if(NOT KICAD_USE_PCH AND EXISTS "${CMAKE_SOURCE_DIR}/pcbnew/api/footprint_context.cpp")
+        set(_context "${CMAKE_SOURCE_DIR}/pcbnew/api/footprint_context.cpp")
+        set(_footprint "${CMAKE_SOURCE_DIR}/pcbnew/footprint.h")
+        if(MSVC)
+            set_property(SOURCE "${_context}" TARGET_DIRECTORY pcbnew_kiface_objects
+                APPEND PROPERTY COMPILE_OPTIONS "/FI${_footprint}")
+        else()
+            set_property(SOURCE "${_context}" TARGET_DIRECTORY pcbnew_kiface_objects
+                APPEND PROPERTY COMPILE_OPTIONS "-include" "${_footprint}")
+        endif()
+    endif()
+
     message(STATUS "KUA native preview bridge: injected into Eeschema and PCBNew KIFACE object targets")
 endfunction()
 
