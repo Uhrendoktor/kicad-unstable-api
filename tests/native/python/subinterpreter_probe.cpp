@@ -753,23 +753,19 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
     graphics.overlay_destroy = [](std::uint64_t overlay) { return overlay == 77 ? 1 : -1; };
     graphics.overlay_clear = [](std::uint64_t overlay) { return overlay == 77 ? 1 : -1; };
     graphics.overlay_set_style = [](std::uint64_t overlay, double, double, double, double, double, double, double,
-                                     double, double width, std::int32_t, std::int32_t) {
+                                    double, double width, std::int32_t, std::int32_t) {
         return overlay == 77 && std::isfinite(width) && width >= 0.0 ? 1 : -1;
     };
     graphics.overlay_line = [](std::uint64_t overlay, double x1, double y1, double x2, double y2) {
-        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2)
-                   ? 1
-                   : -1;
+        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) ? 1
+                                                                                                                 : -1;
     };
     graphics.overlay_circle = [](std::uint64_t overlay, double x, double y, double radius) {
-        return overlay == 77 && std::isfinite(x) && std::isfinite(y) && std::isfinite(radius) && radius >= 0.0
-                   ? 1
-                   : -1;
+        return overlay == 77 && std::isfinite(x) && std::isfinite(y) && std::isfinite(radius) && radius >= 0.0 ? 1 : -1;
     };
     graphics.overlay_rectangle = [](std::uint64_t overlay, double x1, double y1, double x2, double y2) {
-        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2)
-                   ? 1
-                   : -1;
+        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) ? 1
+                                                                                                                 : -1;
     };
     graphics.overlay_segment = [](std::uint64_t overlay, double x1, double y1, double x2, double y2, double width) {
         return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) &&
@@ -790,7 +786,7 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
         return overlay == 77 && points && count >= 2 && count <= 4096 ? 1 : -1;
     };
     graphics.overlay_bitmap_text = [](std::uint64_t overlay, const char* text, std::int32_t, std::int32_t, double angle,
-                                       std::int32_t width, std::int32_t height) {
+                                      std::int32_t width, std::int32_t height) {
         return overlay == 77 && text && std::strlen(text) <= 4096 && std::isfinite(angle) && width > 0 && height > 0
                    ? 1
                    : -1;
@@ -920,76 +916,75 @@ void verify_example_plugins()
     properties.ui_property_grid_append_category = [](std::uint64_t grid, const char* label, const char* name) {
         return grid == 13 && label && *label && name && *name ? 1 : -1;
     };
-    properties.ui_property_grid_append_string_in_category =
-        [](std::uint64_t grid, const char* category, const char* label, const char* name, const char* value) {
-            return grid == 13 && category && *category && label && *label && name && *name && value ? 1 : -1;
-        };
-    properties.ui_property_grid_append_bool_in_category =
-        [](std::uint64_t grid, const char* category, const char* label, const char* name, std::int32_t) {
-            return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
-        };
-    properties.ui_property_grid_append_int_in_category =
-        [](std::uint64_t grid, const char* category, const char* label, const char* name, std::int64_t) {
-            return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
-        };
-    properties.ui_property_grid_append_float_in_category =
-        [](std::uint64_t grid, const char* category, const char* label, const char* name, double) {
-            return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
-        };
-    properties.ui_property_grid_set_attribute_string =
-        [](std::uint64_t grid, const char* name, const char* attribute, const char* value) {
-            return grid == 13 && name && *name && attribute && *attribute && value ? 1 : -1;
-        };
-    properties.ui_property_grid_get_attribute_string =
-        [](std::uint64_t grid, const char* name, const char* attribute, char* out, std::uint32_t n) {
-            if (grid != 13 || !name || !attribute || !out || n == 0)
-                return -1;
-            if (std::string(attribute) == "KUA_SDK_STRING_ATTR" && g_sdk_string_attribute_cleared)
-                return 0;
-            copy_text("Ω value", out, n);
-            return 1;
-        };
-    properties.ui_property_grid_set_attribute_bool =
-        [](std::uint64_t grid, const char* name, const char* attribute, std::int32_t) {
-            return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
-        };
-    properties.ui_property_grid_get_attribute_bool =
-        [](std::uint64_t grid, const char* name, const char* attribute, std::int32_t* out) {
-            if (grid != 13 || !name || !attribute || !out)
-                return -1;
-            *out = 1;
-            return 1;
-        };
-    properties.ui_property_grid_set_attribute_int =
-        [](std::uint64_t grid, const char* name, const char* attribute, std::int64_t) {
-            return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
-        };
-    properties.ui_property_grid_get_attribute_int =
-        [](std::uint64_t grid, const char* name, const char* attribute, std::int64_t* out) {
-            if (grid != 13 || !name || !attribute || !out)
-                return -1;
-            *out = 987;
-            return 1;
-        };
-    properties.ui_property_grid_set_attribute_float =
-        [](std::uint64_t grid, const char* name, const char* attribute, double) {
-            return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
-        };
-    properties.ui_property_grid_get_attribute_float =
-        [](std::uint64_t grid, const char* name, const char* attribute, double* out) {
-            if (grid != 13 || !name || !attribute || !out)
-                return -1;
-            *out = 2.5;
-            return 1;
-        };
-    properties.ui_property_grid_clear_attribute =
-        [](std::uint64_t grid, const char* name, const char* attribute) {
-            if (grid != 13 || !name || !attribute)
-                return -1;
-            if (std::string(attribute) == "KUA_SDK_STRING_ATTR")
-                g_sdk_string_attribute_cleared = true;
-            return 1;
-        };
+    properties.ui_property_grid_append_string_in_category = [](std::uint64_t grid, const char* category,
+                                                               const char* label, const char* name, const char* value) {
+        return grid == 13 && category && *category && label && *label && name && *name && value ? 1 : -1;
+    };
+    properties.ui_property_grid_append_bool_in_category = [](std::uint64_t grid, const char* category,
+                                                             const char* label, const char* name, std::int32_t) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_int_in_category = [](std::uint64_t grid, const char* category, const char* label,
+                                                            const char* name, std::int64_t) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_float_in_category = [](std::uint64_t grid, const char* category,
+                                                              const char* label, const char* name, double) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_set_attribute_string = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                          const char* value) {
+        return grid == 13 && name && *name && attribute && *attribute && value ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_string = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                          char* out, std::uint32_t n) {
+        if (grid != 13 || !name || !attribute || !out || n == 0)
+            return -1;
+        if (std::string(attribute) == "KUA_SDK_STRING_ATTR" && g_sdk_string_attribute_cleared)
+            return 0;
+        copy_text("Ω value", out, n);
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_bool = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                        std::int32_t) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_bool = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                        std::int32_t* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 1;
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_int = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                       std::int64_t) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_int = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                       std::int64_t* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 987;
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_float = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                         double) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_float = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                         double* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 2.5;
+        return 1;
+    };
+    properties.ui_property_grid_clear_attribute = [](std::uint64_t grid, const char* name, const char* attribute) {
+        if (grid != 13 || !name || !attribute)
+            return -1;
+        if (std::string(attribute) == "KUA_SDK_STRING_ATTR")
+            g_sdk_string_attribute_cleared = true;
+        return 1;
+    };
     action_host.properties = &properties;
 
     KUA_HostApi sheet_host{};
