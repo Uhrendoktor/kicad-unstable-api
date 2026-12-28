@@ -125,8 +125,18 @@ class KIFACE_PROXY final : public KIFACE
     void* IfaceOrAddress(int data_id) override
     {
 #if !defined(KUA_TEST_KIFACE_TYPES)
-        if (data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID)
-            return const_cast<KUA_NativePreviewBridgeV1*>(nativePreviewBridgeFor(m_original));
+        if (data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID) {
+            const KUA_NativePreviewBridgeV1* bridge = nativePreviewBridgeFor(m_original);
+            if (kua::proxy_internal::smoke_logging_enabled()) {
+                const std::string message =
+                    "native-preview-service|editor=" + std::to_string(kua::proxy_internal::current_editor_kind()) +
+                    "|original=" + std::to_string(m_original != nullptr) + "|getter=" +
+                    std::to_string(kua::proxy_internal::original_preview_getter() != nullptr) + "|bridge=" +
+                    std::to_string(bridge != nullptr);
+                kua::proxy_internal::log_runtime_message(1, message.c_str());
+            }
+            return const_cast<KUA_NativePreviewBridgeV1*>(bridge);
+        }
 #endif
         return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
     }
