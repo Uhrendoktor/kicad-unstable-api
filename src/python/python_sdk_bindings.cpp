@@ -321,9 +321,6 @@ property_grid_handle grid(const properties_client& client, std::uint64_t frame, 
 }
 } // namespace
 
-std::vector<std::pair<std::string, std::uint32_t>> EditorContext::menus() const
-} // namespace
-
 std::string EditorContext::save_perspective() const
 {
     const aui_client client(host());
