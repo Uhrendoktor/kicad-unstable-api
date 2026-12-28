@@ -1124,7 +1124,7 @@ PreviewEntry* find_preview(uint64_t preview_handle, KUA_PreviewKind expected_kin
 
 const KUA_NativePreviewBridgeV1* native_preview_bridge_for(KIWAY* kiway, KUA_PreviewKind kind)
 {
-    if (!kiway)
+    if (!kiway || !kua::proxy_internal::original_preview_getter())
         return nullptr;
 
     const KIWAY::FACE_T face =
@@ -1258,7 +1258,7 @@ int32_t ui_preview_load_symbol(uint64_t preview_handle, const char* library_nick
     if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
 
-    if (!valid_preview_identifier(library_nickname) || !valid_preview_identifier(symbol_name) || unit < 1 ||
+    if (!valid_preview_path(library_nickname) || !valid_preview_identifier(symbol_name) || unit < 1 ||
         (body_style != KUA_PREVIEW_SYMBOL_BODY_NORMAL && body_style != KUA_PREVIEW_SYMBOL_BODY_DEMORGAN))
         return -1;
 
@@ -2959,13 +2959,14 @@ void disable_gui_callbacks_for_shutdown()
     // Explicitly release native preview state while the original KIFACE modules
     // are still loaded. The bridge only destroys its wx child and model/view
     // ownership; it does not call back into KUA extension code.
-    for (const auto& [preview_handle, preview] : g_previews) {
-        (void)preview_handle;
+    // wxWindow::Destroy may synchronously invalidate this and other handles.
+    while (!g_previews.empty()) {
+        const PreviewEntry preview = g_previews.begin()->second;
+        g_previews.erase(g_previews.begin());
         if (preview.bridge && preview.bridge->destroy && preview.state && preview.window &&
             !preview.window->IsBeingDeleted())
             preview.bridge->destroy(preview.state);
     }
-    g_previews.clear();
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);

@@ -895,6 +895,64 @@ void verify_example_plugins()
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
 
+    // Explicit Python listeners share the existing editor-session observer,
+    // receive copied snapshots, and remain isolated by plugin subinterpreter.
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "first"),
+            "first Python selection subscriber did not register");
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "second"),
+            "second Python selection subscriber did not register");
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "throws", false, true),
+            "throwing Python selection subscriber did not register");
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "self", true),
+            "self-removing Python selection subscriber did not register");
+    require(runtime.call<bool>(kSheetPluginId, "register_selection_subscription", "sheet"),
+            "second plugin selection subscriber did not register");
+    require(observers[0].callback && observers[1].callback,
+            "Python listeners did not reuse one native selection observer per plugin/editor");
+
+    observers[0].callback(101, KUA_UI_SELECTION_CHANGED, 2, observers[0].data);
+    observers[1].callback(202, KUA_UI_SELECTION_CHANGED, 1, observers[1].data);
+    const auto action_subscription_events =
+        runtime.call<std::vector<std::string>>(kActionPluginId, "selection_subscription_events");
+    const auto sheet_subscription_events =
+        runtime.call<std::vector<std::string>>(kSheetPluginId, "selection_subscription_events");
+    const auto action_snapshot = std::string("selection-symbol-001|SCH_SYMBOL|schematic-root-001|/root/1;"
+                                             "selection-text-002|SCH_TEXT|schematic-root-001|/root/1");
+    const auto sheet_snapshot = std::string("selection-track-001|PCB_TRACK|board-root-001|");
+    require(action_subscription_events ==
+                std::vector<std::string>{"first:" + action_snapshot, "second:" + action_snapshot,
+                                         "throws:" + action_snapshot, "self:" + action_snapshot},
+            "Python subscribers did not receive the exact copied selection snapshot or self-unsubscribe");
+    require(sheet_subscription_events == std::vector<std::string>{"sheet:" + sheet_snapshot},
+            "selection snapshot was routed into the wrong plugin subinterpreter");
+    require(!runtime.call<bool>(kActionPluginId, "selection_subscription_active", "self"),
+            "a self-unsubscribed selection callback remained registered");
+    require(runtime.call<bool>(kActionPluginId, "selection_subscription_active", "first") &&
+                runtime.call<bool>(kActionPluginId, "selection_subscription_active", "second"),
+            "manual selection subscriptions became inactive before reset");
+
+    bool subscriber_exception_logged = false;
+    {
+        std::lock_guard lock(g_log_mutex);
+        subscriber_exception_logged = std::any_of(g_log_messages.begin(), g_log_messages.end(), [](const auto& entry) {
+            return entry.second.find("expected selection subscription callback exception") != std::string::npos;
+        });
+    }
+    require(subscriber_exception_logged, "Python selection callback exception was not contained and logged");
+    require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "first"),
+            "manual selection unsubscribe failed");
+    require(!runtime.call<bool>(kActionPluginId, "selection_subscription_active", "first"),
+            "manual selection unsubscribe left the callback active");
+    runtime.call<void>(kActionPluginId, "clear_selection_subscription_events");
+    observers[0].callback(101, KUA_UI_SELECTION_CHANGED, 2, observers[0].data);
+    require(runtime.call<std::vector<std::string>>(kActionPluginId, "selection_subscription_events") ==
+                std::vector<std::string>{"second:" + action_snapshot, "throws:" + action_snapshot},
+            "a manually unsubscribed callback fired again or a surviving callback was suppressed");
+    require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "second"),
+            "second selection unsubscribe failed");
+    require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "throws"),
+            "throwing selection unsubscribe failed");
+
     // A failing editor-created hook may already have attached native UI. The
     // runtime must revoke the partially-created session and call reset once
     // more so the extension can dispose of that UI before another context arrives.
@@ -930,6 +988,23 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
     require(runtime.call<bool>(kActionPluginId, "editor_context_is_missing") == false,
             "plugin could not create a fresh editor context after rollback");
+
+    // Reset once more, remove the legacy callback hook, and prove that the new
+    // SDK subscription API lazily creates the native RAII observer on demand.
+    runtime.set_editor_context(kActionPluginId, {});
+    runtime.with_interpreter(kActionPluginId, [](pybind11::module_&) {
+        py::delattr(py::module_::import(kActionModuleName).attr("plugin"), "on_selection_changed");
+    });
+    runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+    require(!observers[0].callback, "runtime eagerly subscribed without a legacy hook or Python listener");
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "lazy"),
+            "lazy Python selection subscription did not register");
+    require(observers[0].callback, "Python selection listener did not create its native observer lazily");
+    runtime.call<void>(kActionPluginId, "clear_selection_subscription_events");
+    observers[0].callback(101, KUA_UI_SELECTION_CHANGED, 2, observers[0].data);
+    require(runtime.call<std::vector<std::string>>(kActionPluginId, "selection_subscription_events") ==
+                std::vector<std::string>{"lazy:" + action_snapshot},
+            "lazy native selection observer did not deliver the copied snapshot");
 
     // Copy the bound context while its interpreter is active. Keep these
     // native race tests in the linked probe executable: plugin extensions do
@@ -1177,11 +1252,18 @@ else:
     require(runtime.call<std::int32_t>(kSheetPluginId, "document_is_modified") == 0,
             "Python editor client coerced the clean-state value 0");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 999});
+    require(!runtime.call<bool>(kActionPluginId, "selection_subscription_active", "lazy"),
+            "editor reset left a Python selection subscription active");
+    require(runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "lazy"),
+            "reset-invalidated selection handle was not idempotently disposable");
     require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
             "Python editor client did not preserve the invalid/stale-handle value -1");
     require(runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path").first == -1,
             "Python editor client did not preserve an invalid document-path result");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
+    require(runtime.call<bool>(kActionPluginId, "register_selection_subscription", "worker-reset"),
+            "worker-reset selection listener did not register");
+    require(observers[0].callback, "worker-reset listener did not attach native selection observation");
 
     runtime.call<void>(kActionPluginId, "log", 2, "action plugin Python SDK log");
     runtime.call<void>(kSheetPluginId, "log", 3, "sheet plugin Python SDK log");
@@ -1238,6 +1320,15 @@ else:
                         "Python editor client failed to preserve the host's off-GUI-thread rejection");
                 smoke(kActionPluginId, "check_wrong_thread");
                 smoke(kActionPluginId, "queue_gui");
+                const auto registration_error =
+                    runtime.call<std::string>(kActionPluginId, "subscribe_selection_from_wrong_thread");
+                if (registration_error.find("GUI thread") == std::string::npos)
+                    throw std::runtime_error(
+                        "Python selection subscription registration did not reject a worker thread");
+                if (!runtime.call<bool>(kActionPluginId, "unregister_selection_subscription", "worker-reset"))
+                    throw std::runtime_error("Python selection subscription could not be removed from a worker thread");
+                if (runtime.call<bool>(kActionPluginId, "selection_subscription_active", "worker-reset"))
+                    throw std::runtime_error("worker-thread selection unsubscribe left the listener active");
                 require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);

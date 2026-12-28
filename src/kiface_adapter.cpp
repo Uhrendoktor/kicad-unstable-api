@@ -4,7 +4,6 @@
 
 #if !defined(KUA_TEST_KIFACE_TYPES)
 #include "native_preview_bridge.h"
-#include <wx/dynlib.h>
 #endif
 
 #if defined(KUA_TEST_KIFACE_TYPES)
@@ -36,31 +35,12 @@ namespace
 
 const KUA_NativePreviewBridgeV1* nativePreviewBridgeFor(KIFACE* aOriginal)
 {
-    static std::unordered_map<KIFACE*, const KUA_NativePreviewBridgeV1*> cache;
-
     if (!aOriginal)
         return nullptr;
 
-    if (const auto found = cache.find(aOriginal); found != cache.end())
-        return found->second;
-
-    wxString modulePath;
-    if (!wxDynamicLibrary::GetModuleFromAddress(aOriginal, &modulePath) || modulePath.IsEmpty())
-        return nullptr;
-
-    // Re-open the exact module containing the preserved KIFACE object, then
-    // resolve the C export added by the KUA CMake source overlay. The original
-    // KIWAY loader keeps its own reference to this module for the whole editor
-    // lifetime, so the returned static table remains valid after this temporary
-    // wxDynamicLibrary releases its additional loader reference.
-    wxDynamicLibrary module(modulePath, wxDL_VERBATIM | wxDL_NOW | wxDL_GLOBAL);
-
-    if (!module.IsLoaded() || !module.HasSymbol(wxString::FromUTF8(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL)))
-        return nullptr;
-
-    auto getter = reinterpret_cast<KUA_GetNativePreviewBridgeV1>(
-        module.GetSymbol(wxString::FromUTF8(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL)));
-
+    // The loader already retains the exact module. Looking up an object's
+    // address fails for heap-allocated interfaces and can reopen the wrong DSO.
+    auto getter = reinterpret_cast<KUA_NativePreviewGetter>(kua::proxy_internal::original_preview_getter());
     if (!getter)
         return nullptr;
 
@@ -74,7 +54,6 @@ const KUA_NativePreviewBridgeV1* nativePreviewBridgeFor(KIFACE* aOriginal)
         return nullptr;
     }
 
-    cache.emplace(aOriginal, bridge);
     return bridge;
 }
 

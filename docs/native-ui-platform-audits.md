@@ -1211,7 +1211,7 @@ A stock prebuilt KIFACE does not contain these bridge exports. Such a module ret
 
 Each injected translation unit exports the same versioned C getter, `KUA_GetNativePreviewBridgeV1`, from its own KIFACE module. The getter returns a fixed-layout function table. The table contains only fixed-width fields, function pointers and opaque `void*` state/window arguments; it does not export a KiCad C++ class, model pointer or GAL pointer.
 
-The KUA proxy asks the relevant KIWAY face for its KIFACE and retrieves a reserved private service identifier through the proxy's `IfaceOrAddress` override. The adapter locates the original KIFACE module from the preserved original `KIFACE*` using `wxDynamicLibrary::GetModuleFromAddress`, opens that same module, and resolves `KUA_GetNativePreviewBridgeV1`. The original module stays loaded under KIWAY ownership for the editor lifetime. This avoids unresolved private C++ imports in the proxy, which is loaded before the native KIFACE it wraps.
+The KUA proxy asks the relevant KIWAY face for its KIFACE and retrieves a reserved private service identifier through the proxy's `IfaceOrAddress` override. The loader resolves `KUA_GetNativePreviewBridgeV1` with `original_module.symbol` on the same module handle used for the preserved KIFACE entry point. The original module stays loaded under KIWAY ownership for the editor lifetime. This avoids unresolved private C++ imports in the proxy, which is loaded before the native KIFACE it wraps.
 
 KUA stores the returned table pointer and opaque preview state in a host-owned token record. The public Preview ABI still exposes only an opaque preview handle, a tracked child-window handle, fixed-width input arguments and copied viewport values. Native wx windows are owned by their wx parent; preview state is destroyed explicitly on handle disposal and KIFACE shutdown. Parent/editor window destruction invalidates the corresponding KUA handles.
 
@@ -1219,10 +1219,10 @@ KUA stores the returned table pointer and opaque preview state in a host-owned t
 
 | KUA renderer kind | In-module implementation | Model/loading path | Native interaction |
 |---|---|---|---|
-| Symbol | Eeschema `SYMBOL_PREVIEW_WIDGET` | `PROJECT_SCH::SymbolLibAdapter` via the widget's `DisplaySymbol(LIB_ID, unit, bodyStyle)` | Existing `SCH_PREVIEW_PANEL`, `SCH_VIEW`, `SCH_PAINTER`, GAL and `WX_VIEW_CONTROLS` |
+| Symbol | Eeschema `SYMBOL_PREVIEW_WIDGET` | `PROJECT_SCH::SymbolLibAdapter` via `DisplaySymbol`, or a private `SCH_IO_KICAD_SEXPR` reader and `DisplayPart` for unregistered files | Existing `SCH_PREVIEW_PANEL`, `SCH_VIEW`, `SCH_PAINTER`, GAL and `WX_VIEW_CONTROLS` |
 | Hierarchical schematic | KUA subclass of Eeschema `SCH_DESIGN_BLOCK_PREVIEW_WIDGET` | `EESCHEMA_HELPERS::LoadSchematic` with a resolved project; `BuildSheetListSortedByPageNumbers` supplies the sheet paths and a native choice control selects the active sheet | Existing `SCH_PREVIEW_PANEL` / `SCH_VIEW` renderer and native pan/zoom controller |
 | Footprint | PCBNew `FOOTPRINT_PREVIEW_PANEL::New` | `DisplayFootprint(LIB_ID)` using the project footprint-library adapter | Existing `PCB_DRAW_PANEL_GAL`, `PCB_VIEW`, `PCB_PAINTER` and `WX_VIEW_CONTROLS` |
-| PCB layout | KUA wrapper around PCBNew's `FOOTPRINT_PREVIEW_PANEL` canvas | Independent `BOARD_LOADER::Load` snapshot, then native `SyncLayersVisibility` and `DisplayBoard` | The same real PCB GAL canvas, view, painter, layer stack and pan/zoom controller |
+| PCB layout | KUA wrapper around PCBNew's `FOOTPRINT_PREVIEW_PANEL` canvas | Independent `PCB_IO_MGR::Load` snapshot, then native `SyncLayersVisibility` and `DisplayBoard` | The same real PCB GAL canvas, view, painter, layer stack and pan/zoom controller |
 
 The schematic bridge draws one selected sheet of the loaded hierarchy at a time; it does not flatten the hierarchy into a bitmap. The PCB layout bridge owns an independent `BOARD` and clears the native view before releasing or replacing that board. It never attaches the active editor board to a preview canvas. Project lookup is deliberately limited to projects already loaded by KiCad (or the matching KIWAY project); preview loading does not open or switch the active project as a side effect.
 

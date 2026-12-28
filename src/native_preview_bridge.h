@@ -42,4 +42,4 @@ struct KUA_NativePreviewBridgeV1
     int32_t (*destroy)(void* state);
 };
 
-using KUA_GetNativePreviewBridgeV1 = const KUA_NativePreviewBridgeV1* (*)();
+using KUA_NativePreviewGetter = const KUA_NativePreviewBridgeV1* (*)();

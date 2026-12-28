@@ -11,6 +11,8 @@
 #include <design_block.h>
 #include <eeschema_helpers.h>
 #include <lib_id.h>
+#include <lib_symbol.h>
+#include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <project.h>
 #include <sch_field.h>
 #include <sch_item.h>
@@ -45,7 +47,7 @@ class KUA_SYMBOL_PREVIEW final : public SYMBOL_PREVIEW_WIDGET
 
     bool HasContent() const { return m_previewItem != nullptr; }
 
-    bool Fit()
+    bool FitContent()
     {
         if (!m_previewItem)
             return false;
@@ -110,7 +112,7 @@ class KUA_SCHEMATIC_PREVIEW final : public SCH_DESIGN_BLOCK_PREVIEW_WIDGET
 
     bool HasContent() const { return m_previewItem && !m_sheetPaths.empty(); }
 
-    bool Fit()
+    bool FitContent()
     {
         if (!HasContent())
             return false;
@@ -148,23 +150,9 @@ class KUA_SCHEMATIC_PREVIEW final : public SCH_DESIGN_BLOCK_PREVIEW_WIDGET
         SETTINGS_MANAGER& manager = Pgm().GetSettingsManager();
         PROJECT* project = manager.GetProject(projectFile.GetFullPath());
 
-        // The KIWAY owns the project used by the requesting editor. Do not silently
-        // switch the active project or load an unrelated project into the settings
-        // manager as a side effect of rendering a preview.
-        if (!project) {
-            PROJECT& kiwayProject = m_kiway->Prj();
-            wxFileName currentProject(kiwayProject.GetProjectFullName());
-            currentProject.MakeAbsolute();
-
-            if (currentProject.SameAs(projectFile))
-                project = &kiwayProject;
-            else if (!projectFile.FileExists() && kiwayProject.IsNullProject())
-                project = &kiwayProject;
-        }
-
-        if (!project)
-            return 0;
-
+        // Unregistered library snapshots often have no project file. As in
+        // SCH_DESIGN_BLOCK_PREVIEW_WIDGET, force an independent model when
+        // there is no loaded project, or when the editor already owns it.
         KIGFX::VIEW* view = m_preview->GetView();
 
         // Detach the old screen's items while the old SCHEMATIC still owns them.
@@ -180,7 +168,7 @@ class KUA_SCHEMATIC_PREVIEW final : public SCH_DESIGN_BLOCK_PREVIEW_WIDGET
         // EESCHEMA_HELPERS returns the active editor model when asked for the active
         // project unless forceDefaultProject is true. Force an independent model in
         // that case; other already-loaded projects can be passed through directly.
-        const bool forceDefaultProject = project == &manager.Prj();
+        const bool forceDefaultProject = !project || project == &manager.Prj();
 
         std::unique_ptr<SCHEMATIC> loaded(EESCHEMA_HELPERS::LoadSchematic(
             schematicFile.GetFullPath(), SCH_IO_MGR::SCH_KICAD, false, forceDefaultProject, project, false));
@@ -229,6 +217,7 @@ class KUA_SCHEMATIC_PREVIEW final : public SCH_DESIGN_BLOCK_PREVIEW_WIDGET
         view->MarkDirty();
 
         m_previewItem->SetCurrentSheet(m_sheetPaths[static_cast<size_t>(aIndex)]);
+        m_previewItem->CurrentSheet().UpdateAllScreenReferences();
         SCH_SCREEN* screen = m_previewItem->GetCurrentScreen();
 
         if (!screen) {
@@ -342,12 +331,30 @@ int32_t loadSymbol(void* aState, const char* aNickname, const char* aName, int32
     }
 
     try {
-        const LIB_ID id(wxString::FromUTF8(aNickname), wxString::FromUTF8(aName));
+        const int nativeBodyStyle = aBodyStyle == KUA_PREVIEW_SYMBOL_BODY_DEMORGAN ? 2 : 1;
+        const wxString library = wxString::FromUTF8(aNickname);
+        const wxString name = wxString::FromUTF8(aName);
+        const wxFileName file(library);
+        if (file.IsAbsolute()) {
+            if (file.GetExt() != "kicad_sym")
+                return -1;
+            if (!file.FileExists())
+                return 0;
+
+            // This cache belongs to the reader. DisplayPart copies the selected symbol
+            // before the reader is destroyed. No project library table is modified.
+            SCH_IO_KICAD_SEXPR reader;
+            LIB_SYMBOL* symbol = reader.LoadSymbol(library, name);
+            if (!symbol || aUnit > symbol->GetUnitCount())
+                return 0;
+            widget->DisplayPart(symbol, aUnit, nativeBodyStyle);
+            return widget->HasContent() ? 1 : 0;
+        }
+        const LIB_ID id(library, name);
 
         if (!id.IsValid())
             return -1;
 
-        const int nativeBodyStyle = aBodyStyle == KUA_PREVIEW_SYMBOL_BODY_DEMORGAN ? 2 : 1;
         widget->DisplaySymbol(id, aUnit, nativeBodyStyle);
         return widget->HasContent() ? 1 : 0;
     } catch (...) {
@@ -369,10 +376,10 @@ int32_t fitPreview(void* aState)
     auto* window = static_cast<wxWindow*>(aState);
 
     if (auto* symbol = dynamic_cast<KUA_SYMBOL_PREVIEW*>(window))
-        return symbol->Fit() ? 1 : 0;
+        return symbol->FitContent() ? 1 : 0;
 
     if (auto* schematic = dynamic_cast<KUA_SCHEMATIC_PREVIEW*>(window))
-        return schematic->Fit() ? 1 : 0;
+        return schematic->FitContent() ? 1 : 0;
 
     return -1;
 }

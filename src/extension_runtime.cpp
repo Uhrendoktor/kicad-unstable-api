@@ -27,6 +27,7 @@
  * @see kua_platform_loader
  */
 #include "kiface_adapter.h"
+#include "native_preview_bridge.h"
 #include "callback_guard.h"
 #include "module_loader.h"
 #include "python_bridge.hpp"
@@ -54,6 +55,7 @@ struct LoadedExtension
 std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
+void* g_preview_getter{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
@@ -95,6 +97,7 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
+    g_preview_getter = original_module.symbol(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL);
     g_original_module_handle = original_module.release();
     g_original_kiface = original_kiface;
     *getter_out = getter;
@@ -105,6 +108,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 
 namespace kua::proxy_internal
 {
+
+void* original_preview_getter() noexcept { return g_preview_getter; }
 
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program)
 {

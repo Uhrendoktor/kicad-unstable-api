@@ -10,7 +10,6 @@
 
 #include <base_units.h>
 #include <board.h>
-#include <board_loader.h>
 #include <footprint_preview_panel.h>
 #include <footprint.h>
 #include <ki_exception.h>
@@ -32,34 +31,6 @@
 
 namespace
 {
-
-PROJECT* resolveProject(KIWAY* aKiway, const char* aProjectPath)
-{
-    if (!aKiway || !aProjectPath || !aProjectPath[0])
-        return nullptr;
-
-    wxFileName projectFile(wxString::FromUTF8(aProjectPath));
-    projectFile.MakeAbsolute();
-
-    SETTINGS_MANAGER& manager = Pgm().GetSettingsManager();
-    if (PROJECT* project = manager.GetProject(projectFile.GetFullPath()))
-        return project;
-
-    PROJECT& kiwayProject = aKiway->Prj();
-    wxFileName currentProject(kiwayProject.GetProjectFullName());
-    currentProject.MakeAbsolute();
-
-    if (currentProject.SameAs(projectFile))
-        return &kiwayProject;
-
-    // A standalone editor document may be open in KiCad's empty/default project.
-    // Reuse that project model only when the caller's derived project file is absent;
-    // never fall back to an unrelated non-null project.
-    if (!projectFile.FileExists() && kiwayProject.IsNullProject())
-        return &kiwayProject;
-
-    return nullptr;
-}
 
 bool validViewportInput(const KUA_PreviewViewport* aViewport)
 {
@@ -95,7 +66,7 @@ class KUA_PCB_NATIVE_PREVIEW final : public wxPanel
         // The GAL view contains pointers into m_board. Remove all of them before
         // releasing the model; the child canvas is then destroyed by wxWidgets.
         if (m_canvas && m_canvas->GetView())
-            m_canvas->GetView()->Clear();
+            m_canvas->ClearViewAndData();
 
         m_board.reset();
     }
@@ -133,29 +104,26 @@ class KUA_PCB_NATIVE_PREVIEW final : public wxPanel
         if (!boardFile.FileExists())
             return 0;
 
-        PROJECT* project = resolveProject(m_kiway, aProjectPath);
-        if (!project)
-            return 0;
-
         // Detach every old BOARD_ITEM before the previous BOARD is released.
         m_canvas->ClearViewAndData();
         m_board.reset();
 
         try {
-            BOARD_LOADER::OPTIONS options;
-            std::unique_ptr<BOARD> loaded =
-                BOARD_LOADER::Load(boardFile.GetFullPath(), PCB_IO_MGR::KICAD_SEXP, project, options);
+            // The editor board loader installs global drawing-sheet and layer
+            // settings. Read the self-contained snapshot without those side effects.
+            auto loaded = PCB_IO_MGR::Load(PCB_IO_MGR::KICAD_SEXP, boardFile.GetFullPath());
 
             if (!loaded)
                 return 0;
 
+            loaded->BuildConnectivity();
             m_board = std::move(loaded);
 
             // Use Pcbnew's own panel setup path so board layers, pads, footprints,
             // zone geometry, outlines and interactive input are handled natively.
             m_canvas->SyncLayersVisibility(m_board.get());
             m_canvas->DisplayBoard(m_board.get());
-            Fit();
+            FitContent();
             return 1;
         } catch (const IO_ERROR&) {
             m_canvas->GetView()->Clear();
@@ -168,7 +136,7 @@ class KUA_PCB_NATIVE_PREVIEW final : public wxPanel
         }
     }
 
-    int32_t Fit()
+    int32_t FitContent()
     {
         if (!IsInitialized())
             return -1;
@@ -257,7 +225,7 @@ int32_t loadPcbLayout(void* aState, const char* aProjectPath, const char* aBoard
 int32_t fitPreview(void* aState)
 {
     auto* widget = dynamic_cast<KUA_PCB_NATIVE_PREVIEW*>(static_cast<wxWindow*>(aState));
-    return widget ? widget->Fit() : -1;
+    return widget ? widget->FitContent() : -1;
 }
 
 int32_t refreshPreview(void* aState)

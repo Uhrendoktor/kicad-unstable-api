@@ -125,7 +125,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         uint32_t kind{};
         uint64_t preview{};
         uint64_t window{};
-        int32_t created{-1};
+        int32_t created{-2};
         int32_t sized{-1};
         int32_t loaded{-2};
         int32_t refreshed{-1};
@@ -149,9 +149,15 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     }();
 
     const auto path_to_utf8 = [](const std::filesystem::path& value) {
-        const std::u8string utf8 = value.u8string();
+        const auto utf8 = value.u8string();
         return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
     };
+    const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;
+    const auto symbol_file = path_to_utf8(document_path.parent_path() / "preview.kicad_sym");
+    if (require_native_previews && schematic_editor) {
+        board_path = document_path.parent_path() / "modal_properties_smoke.kicad_pcb";
+        board_file_exists = std::filesystem::exists(board_path);
+    }
     const std::string project_path_utf8 = path_to_utf8(project_path);
     const std::string schematic_path_utf8 = path_to_utf8(schematic_path);
     const std::string board_path_utf8 = path_to_utf8(board_path);
@@ -160,6 +166,11 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         if (!panel || !frame_window || !preview_api || !preview_api->ui_preview_create)
             break;
 
+        // The Blocks browser in Eeschema also needs PCBNew's board renderer.
+        // No other foreign factories are required for these workflows.
+        if (schematic_editor ? probe.kind == KUA_PREVIEW_FOOTPRINT
+                             : probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC)
+            continue;
         probe.created =
             preview_api->ui_preview_create(frame_window, panel, probe.kind, nullptr, &probe.preview, &probe.window);
 
@@ -171,7 +182,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         switch (probe.kind) {
         case KUA_PREVIEW_SYMBOL:
             probe.loaded = preview_api->ui_preview_load_symbol
-                               ? preview_api->ui_preview_load_symbol(probe.preview, "Device", "R", 1,
+                               ? preview_api->ui_preview_load_symbol(probe.preview, symbol_file.c_str(), "Preview", 1,
                                                                      KUA_PREVIEW_SYMBOL_BODY_NORMAL)
                                : -1;
             break;
@@ -186,10 +197,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             break;
 
         case KUA_PREVIEW_FOOTPRINT:
-            probe.loaded =
-                preview_api->ui_preview_load_footprint
-                    ? preview_api->ui_preview_load_footprint(probe.preview, "Resistor_SMD", "R_0603_1608Metric")
-                    : -1;
+            probe.loaded = preview_api->ui_preview_load_footprint
+                               ? preview_api->ui_preview_load_footprint(probe.preview, "KuaPreview", "Preview")
+                               : -1;
             break;
 
         case KUA_PREVIEW_PCB_LAYOUT:
@@ -207,7 +217,10 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         }
 
         if (probe.loaded == 1) {
-            probe.refreshed = preview_api->ui_preview_refresh ? preview_api->ui_preview_refresh(probe.preview) : -1;
+            probe.refreshed = preview_api->ui_preview_fit && preview_api->ui_preview_fit(probe.preview) == 1 &&
+                                      preview_api->ui_preview_refresh
+                                  ? preview_api->ui_preview_refresh(probe.preview)
+                                  : -1;
 
             KUA_PreviewViewport viewport{};
             viewport.struct_size = sizeof(viewport);
@@ -231,23 +244,20 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                                                                            sizeof(stale_preview_class));
     }
 
-    const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;
     const size_t common_preview_index = schematic_editor ? 0u : 2u;
     const size_t document_preview_index = schematic_editor ? 1u : 3u;
-    const size_t foreign_common_preview_index = schematic_editor ? 2u : 0u;
-    const size_t foreign_document_preview_index = schematic_editor ? 3u : 1u;
-
-    // Each native KIFACE owns exactly two renderer implementations. The two
-    // other kinds must fail closed in this process and are exercised by the
-    // paired editor smoke (Eeschema + PCB Editor).
+    const auto& board_preview = native_preview_probes[3];
+    const bool cross_editor_board_ok =
+        !schematic_editor ||
+        (board_preview.created == 1 && board_preview.sized > 0 && board_preview.loaded == 1 &&
+         board_preview.refreshed == 1 && board_preview.viewport_read == 1 && board_preview.viewport_set == 1 &&
+         board_preview.destroyed > 0 && board_preview.stale_preview == -1 && board_preview.stale_window == -1);
     const bool all_preview_factories_unsupported =
         std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
-                    [](const NativePreviewProbe& probe) { return probe.created == 0; });
-
+                    [](const NativePreviewProbe& probe) { return probe.created == 0 || probe.created == -2; });
     const bool expected_preview_factories_created = native_preview_probes[common_preview_index].created == 1 &&
                                                     native_preview_probes[document_preview_index].created == 1 &&
-                                                    native_preview_probes[foreign_common_preview_index].created == 0 &&
-                                                    native_preview_probes[foreign_document_preview_index].created == 0;
+                                                    (!require_native_previews || cross_editor_board_ok);
 
     const bool native_preview_lifecycle_ok = expected_preview_factories_created &&
                                              native_preview_probes[common_preview_index].sized > 0 &&
@@ -267,10 +277,13 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const bool native_preview_document_loads_ok = document_file_exists
                                                       ? native_preview_probes[document_preview_index].loaded == 1
                                                       : native_preview_probes[document_preview_index].loaded == 0;
-    const bool native_preview_document_seen = native_preview_probes[document_preview_index].loaded == 1;
+    const auto& document_preview = native_preview_probes[document_preview_index];
+    const bool native_preview_document_seen = document_preview.loaded == 1 && document_preview.refreshed == 1 &&
+                                              document_preview.viewport_read == 1 && document_preview.viewport_set == 1;
 
     const bool native_previews_ok =
-        (all_preview_factories_unsupported && !require_native_previews) ||
+        (preview_api && native_preview_probes[common_preview_index].created == 0 && all_preview_factories_unsupported &&
+         !require_native_previews) ||
         (native_preview_lifecycle_ok && native_preview_common_loads_ok && native_preview_document_loads_ok &&
          (!require_native_previews || native_preview_document_seen));
 

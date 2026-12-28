@@ -61,7 +61,7 @@ struct preview_options
 /** @brief Typed value identifying one symbol library item and the body/unit to display. */
 struct symbol_preview_source
 {
-    std::string library_nickname; ///< Configured symbol library nickname.
+    std::string library_nickname; ///< Configured nickname or absolute .kicad_sym path.
     std::string symbol_name;      ///< Exact symbol item name.
     std::int32_t unit{1};         ///< One-based symbol unit.
     preview_symbol_body_style body_style{preview_symbol_body_style::normal};
@@ -196,7 +196,7 @@ class preview_widget final
     [[nodiscard]] preview_status load(const symbol_preview_source& source) const noexcept
     {
         if (!m_api || m_kind != preview_kind::symbol || !m_api->ui_preview_load_symbol ||
-            !detail::valid_preview_string(source.library_nickname, 255) ||
+            !detail::valid_preview_string(source.library_nickname) ||
             !detail::valid_preview_string(source.symbol_name, 255) || source.unit < 1)
             return preview_status::error;
         return detail::preview_outcome(m_api->ui_preview_load_symbol(m_handle.value(), source.library_nickname.c_str(),

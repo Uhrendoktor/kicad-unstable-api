@@ -11,6 +11,7 @@ namespace kua::proxy_internal
 {
 
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program);
+void* original_preview_getter() noexcept;
 bool smoke_logging_enabled();
 void log_runtime_message(int level, const char* message);
 int32_t get_kiface_action_count();

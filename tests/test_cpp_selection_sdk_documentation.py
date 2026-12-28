@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADER = ROOT / "include" / "kicad_unstable_api" / "kua.hpp"
+HEADER = ROOT / "include" / "kicad_unstable_api" / "selection_subscription.hpp"
 EXAMPLE = "examples/cpp/selection_subscription_extension.cpp"
 
 

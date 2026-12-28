@@ -98,9 +98,9 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             "SYMBOL_PREVIEW_WIDGET",
             "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
             "FOOTPRINT_PREVIEW_PANEL::New",
-            "BOARD_LOADER::Load",
+            "PCB_IO_MGR::Load",
             "KUA_GetNativePreviewBridgeV1",
-            "wxDynamicLibrary::GetModuleFromAddress",
+            "original_module.symbol",
             "stock prebuilt KIFACE",
             "exact-source KIFACE build and live interaction validation are pending",
         ):
@@ -132,8 +132,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
                 self.assertIn(phrase, proxy)
 
         for phrase in (
-            "wxDynamicLibrary::GetModuleFromAddress",
-            "KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL",
+            "original_preview_getter",
             "KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION",
             "KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID",
         ):
@@ -160,7 +159,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
 
         for phrase in (
             "FOOTPRINT_PREVIEW_PANEL::New",
-            "BOARD_LOADER::Load",
+            "PCB_IO_MGR::Load",
             "SyncLayersVisibility",
             "DisplayBoard",
             "std::unique_ptr<BOARD>",
@@ -183,15 +182,16 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         self.assertNotIn("BOARD_LOADER", proxy)
 
 
-    def test_live_preview_smoke_expects_only_the_two_renderers_owned_by_each_kiface(self) -> None:
+    def test_live_preview_smoke_exercises_owner_and_cross_editor_renderers(self) -> None:
         smoke = (ROOT / "tests" / "native" / "real_smoke_windows.cpp").read_text(encoding="utf-8")
 
         for phrase in (
             "const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;",
             "const size_t common_preview_index = schematic_editor ? 0u : 2u;",
             "const size_t document_preview_index = schematic_editor ? 1u : 3u;",
-            "native_preview_probes[foreign_common_preview_index].created == 0",
-            "native_preview_probes[foreign_document_preview_index].created == 0",
+            "cross_editor_board_ok",
+            "board_preview.stale_preview == -1",
+            "symbol_file.c_str()",
             "native_preview_probes[common_preview_index].destroyed > 0",
             "native_preview_probes[document_preview_index].destroyed > 0",
             "const bool native_preview_document_seen",
@@ -200,8 +200,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, smoke)
 
-        # The paired exact-source run covers all four factories across the
-        # two owning KIFACEs; no one editor should be asked to export the other pair.
+        # Eeschema composes an independent board from the PCBNew factory.
         self.assertIn("state.editor_kind == KUA_EDITOR_SCHEMATIC", smoke)
         self.assertIn("KUA_PREVIEW_SYMBOL", smoke)
         self.assertIn("KUA_PREVIEW_FOOTPRINT", smoke)
@@ -295,8 +294,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
                 self.assertIn(phrase, source)
 
         for phrase in (
-            "wxDynamicLibrary::GetModuleFromAddress",
-            "KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL",
+            "original_preview_getter",
             "KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION",
             "KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID",
         ):

@@ -1692,7 +1692,7 @@ typedef struct KUA_PreviewApi
      * KUA_PREVIEW_SYMBOL_BODY_NORMAL or KUA_PREVIEW_SYMBOL_BODY_DEMORGAN. The owning project/library identity is
      * resolved by KiCad. The preview loads copied library content into its own schematic view, not the active screen.
      * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_SYMBOL.
-     * @param library_nickname Configured symbol library nickname, for example "Device".
+     * @param library_nickname Configured symbol library nickname or absolute .kicad_sym path (up to 4095 UTF-8 bytes).
      * @param symbol_name Exact symbol item name in that library, for example "R".
      * @param unit One-based symbol unit to display; use 1 for the common single-unit case.
      * @param body_style KUA_PreviewSymbolBodyStyle selector for the normal or De Morgan body.
@@ -1705,9 +1705,9 @@ typedef struct KUA_PreviewApi
 
     /**
      * @brief Load a root schematic and its hierarchy into an independent Eeschema preview.
-     * @details project_path identifies the owning .kicad_pro project and schematic_path identifies the root .kicad_sch
-     * file. KiCad resolves hierarchical child sheets relative to that root and project; the active editor document,
-     * sheet selection, modified state and undo history are not reused or modified.
+     * @details project_path may name an unloaded or absent project for standalone snapshots. schematic_path identifies
+     * the root .kicad_sch file. KiCad resolves hierarchical child sheets relative to that root and project; the active
+     * editor document, sheet selection, modified state and undo history are not reused or modified.
      * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_SCHEMATIC.
      * @param project_path UTF-8 path to the matching KiCad project file.
      * @param schematic_path UTF-8 path to the root schematic file.
@@ -1734,7 +1734,7 @@ typedef struct KUA_PreviewApi
 
     /**
      * @brief Load a PCB layout file into an independent native PCB layout preview.
-     * @details project_path provides the project library/settings context and board_path identifies the .kicad_pcb
+     * @details project_path is a context hint and may refer to an absent project. board_path identifies the .kicad_pcb
      * snapshot to display. The loader must create a private BOARD and GAL view; it must not borrow the active board or
      * camera, or mark the active document modified.
      * @param preview_handle Live handle returned by ui_preview_create with KUA_PREVIEW_PCB_LAYOUT.
