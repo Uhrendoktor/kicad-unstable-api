@@ -209,9 +209,9 @@ struct GraphicsPoint final
 /** @brief A copied normalized RGBA color used for GAL overlay styling. */
 struct GraphicsColor final
 {
-    GraphicsColor(double red_value = 0.0, double green_value = 0.0,
-                  double blue_value = 0.0, double alpha_value = 1.0)
-        : red(red_value), green(green_value), blue(blue_value), alpha(alpha_value) {}
+    GraphicsColor(double red_value = 0.0, double green_value = 0.0, double blue_value = 0.0, double alpha_value = 1.0)
+        : red(red_value), green(green_value), blue(blue_value), alpha(alpha_value)
+    {}
     double red{};
     double green{};
     double blue{};
@@ -668,8 +668,8 @@ class EditorContext final
                                             const std::string& name, const std::string& value) const;
     void property_append_bool_in_category(const std::string& category, const std::string& label,
                                           const std::string& name, bool value) const;
-    void property_append_int_in_category(const std::string& category, const std::string& label,
-                                         const std::string& name, std::int64_t value) const;
+    void property_append_int_in_category(const std::string& category, const std::string& label, const std::string& name,
+                                         std::int64_t value) const;
     void property_append_float_in_category(const std::string& category, const std::string& label,
                                            const std::string& name, double value) const;
     /** @brief Delete a native Properties row or an empty category by its name. */
