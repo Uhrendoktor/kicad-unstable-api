@@ -169,10 +169,11 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         // Each KIFACE owns exactly two renderer factories. Eeschema's Blocks
         // browser may consume PCBNew's renderer through the host bridge, but a
         // direct probe must run only against the KIFACE that owns that factory.
-        const bool foreign_factory =
-            schematic_editor
-                ? probe.kind == KUA_PREVIEW_FOOTPRINT || probe.kind == KUA_PREVIEW_PCB_LAYOUT
-                : probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC;
+        const bool foreign_factory = schematic_editor
+                                         ? probe.kind == KUA_PREVIEW_FOOTPRINT ||
+                                               probe.kind == KUA_PREVIEW_PCB_LAYOUT
+                                         : probe.kind == KUA_PREVIEW_SYMBOL ||
+                                               probe.kind == KUA_PREVIEW_SCHEMATIC;
         if (foreign_factory)
             continue;
         probe.created =
