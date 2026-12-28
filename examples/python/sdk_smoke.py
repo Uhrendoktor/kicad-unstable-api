@@ -197,6 +197,16 @@ def _check_graphics_overlay(editor):
             True,
             True,
         )
+        _rejects(
+            RuntimeError,
+            editor.set_overlay_style,
+            overlay,
+            kua.GraphicsColor(0.1, 0.6, 1.0, 1.0),
+            kua.GraphicsColor(0.1, 0.6, 1.0, 0.2),
+            -1.0,
+            True,
+            True,
+        )
         points = [
             kua.GraphicsPoint(0.0, 0.0),
             kua.GraphicsPoint(100000.0, 0.0),
@@ -205,6 +215,7 @@ def _check_graphics_overlay(editor):
         ]
         editor.draw_line(overlay, points[0], points[2])
         editor.draw_circle(overlay, points[0], 50000.0)
+        _rejects(RuntimeError, editor.draw_circle, overlay, points[0], -1.0)
         editor.draw_rectangle(overlay, points[0], points[2])
         editor.draw_segment(overlay, points[1], points[3], 5000.0)
         editor.draw_arc(overlay, points[0], 40000.0, 0.0, 180.0)
@@ -234,6 +245,7 @@ def _check_properties_categories_and_attributes(editor):
     category_created = False
     created_rows = []
     try:
+        _rejects(ValueError, editor.property_append_category, "", category)
         editor.property_append_category("KUA Python SDK", category)
         category_created = True
         editor.property_append_string_in_category(category, "SDK text", rows[0], "value Ω")
