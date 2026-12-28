@@ -140,8 +140,8 @@ std::uint32_t g_window_set_text_calls{};
 const std::string g_test_perspective = [] {
     std::string value = "layout:";
     for (int i = 0; i < 40; ++i)
+        value += "dock-state-";
     value += "\xCE\xA9";
-    value += "\\xCE\\xA9";
     return value;
 }();
 std::vector<std::pair<std::string, std::int32_t>> g_perspective_load_calls;
