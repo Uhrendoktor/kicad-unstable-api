@@ -189,6 +189,13 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             (void)module.release();
             continue;
         }
+        if (smoke_logging_enabled()) {
+            const std::string python_status = python.editor ? "attached" : "not-attached";
+            log_runtime_message(
+                1, ("Extension Python lifecycle: " +
+                    std::string(api->extension_id ? api->extension_id : "<unnamed>") + "|" + python_status)
+                       .c_str());
+        }
         g_extensions.push_back({module.release(), api, python});
         log_runtime_message(
             1, ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
@@ -207,6 +214,14 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // Extensions are invoked synchronously on the GUI thread. Production
         // callers defer this until initial frame UI setup has completed and
         // retain a weak wxWindow reference for the duration of the callback.
+        if (smoke_logging_enabled()) {
+            log_runtime_message(1,
+                                ("Editor lifecycle dispatch: " +
+                                 std::string(extension.api->extension_id ? extension.api->extension_id : "<unnamed>") +
+                                 "|kind=" + std::to_string(context.editor_kind) + "|python=" +
+                                 std::to_string(extension.python.editor != nullptr))
+                                    .c_str());
+        }
         kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
                                                                extension.api->on_editor_window_created, &context);
         detail::invoke_extension_callback("python editor", extension.python.editor, extension.python.instance,
