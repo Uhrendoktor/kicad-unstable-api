@@ -17,7 +17,6 @@
 #include <wx/sizer.h>
 
 #include <optional>
-#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -27,10 +26,7 @@ const KUA_HostApi* g_host{};
 kua::window_handle g_panel{};
 std::optional<kua::preview_widget> g_preview;
 
-/**
- * @brief Infer the native renderer required by one typed preview source.
- * @details This keeps source/kind pairing in one place instead of spreading renderer enums through extension code.
- */
+/** @brief Require a matching host with preview and native-window support. */
 int32_t initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->previews || !host->previews->ui_preview_create ||
@@ -45,14 +41,14 @@ void on_editor_window_created(const KUA_EditorContext* context)
     if (!g_host || !context || !context->editor_window || g_panel)
         return;
 
-    const window_client windows(g_host);
-    const auto parent =
-        windows.create(window_handle(context->editor_window), KUA_UI_WINDOW_PANEL, -1, "Native preview example", 0);
+    const kua::window_client windows(g_host);
+    const auto parent = windows.create(kua::window_handle(context->editor_window), KUA_UI_WINDOW_PANEL, -1,
+                                       "Native preview example", 0);
     if (!parent)
         return;
     g_panel = *parent;
 
-    auto* panel_window = static_cast<wxPanel*>(borrowed_wx_window(g_host, g_panel.value()).get());
+    auto* panel_window = static_cast<wxPanel*>(kua::borrowed_wx_window(g_host, g_panel.value()).get());
     if (!panel_window) {
         (void)windows.destroy(g_panel);
         g_panel = {};
@@ -61,31 +57,21 @@ void on_editor_window_created(const KUA_EditorContext* context)
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     panel_window->SetSizer(sizer);
 
-    // Extensions choose among these typed sources based on the selected library record or block implementation.
-    const kua::preview_source symbol =
-        kua::symbol_preview_source{"Device", "R", 1, kua::preview_symbol_body_style::normal};
-    const kua::preview_source schematic = kua::schematic_preview_source{"project.kicad_pro", "root.kicad_sch"};
-    const kua::preview_source footprint = kua::footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"};
-    const kua::preview_source board = kua::pcb_layout_preview_source{"project.kicad_pro", "layout.kicad_pcb"};
-    (void)symbol;
-    (void)schematic;
-    (void)board;
-
-    const preview_client previews(g_host, editor_frame_handle(context->editor_window));
-    auto created = previews.create(g_panel, kind_for(footprint));
-    if (created.status != preview_create_status::created || !created.widget) {
-        (void)windows.destroy(g_panel);
-        g_panel = {};
-        return;
-    }
-    if (created.widget->load(footprint) != preview_status::applied) {
-        (void)created.widget->destroy();
+    // create_and_load derives the renderer from the source. A document chooser can
+    // also supply schematic_preview_source or pcb_layout_preview_source here.
+    const kua::preview_source source =
+        context->editor_kind == KUA_EDITOR_SCHEMATIC
+            ? kua::preview_source{kua::symbol_preview_source{"Device", "R"}}
+            : kua::preview_source{kua::footprint_preview_source{"Resistor_SMD", "R_0603_1608Metric"}};
+    const kua::preview_client previews(g_host, kua::editor_frame_handle(context->editor_window));
+    auto created = previews.create_and_load(g_panel, source);
+    if (!created.widget) {
         (void)windows.destroy(g_panel);
         g_panel = {};
         return;
     }
 
-    auto* child = borrowed_wx_window(g_host, created.widget->window().value()).get();
+    auto* child = kua::borrowed_wx_window(g_host, created.widget->window().value()).get();
     if (!child) {
         (void)created.widget->destroy();
         (void)windows.destroy(g_panel);
@@ -107,7 +93,7 @@ void on_editor_reset(uint32_t editor_kind)
         g_preview.reset();
     }
     if (g_panel && g_host) {
-        const window_client windows(g_host);
+        const kua::window_client windows(g_host);
         (void)windows.destroy(g_panel);
         g_panel = {};
     }
