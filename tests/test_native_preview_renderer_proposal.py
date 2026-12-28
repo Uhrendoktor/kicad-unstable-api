@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -181,6 +187,34 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         self.assertNotIn("SCH_DESIGN_BLOCK_PREVIEW_WIDGET", proxy)
         self.assertNotIn("BOARD_LOADER", proxy)
 
+
+    @unittest.skipUnless(
+        sys.platform.startswith("linux") and all(shutil.which(tool) for tool in ("cc", "ldd", "nm")),
+        "requires Linux ELF tools",
+    )
+    def test_stage_real_shared_modules_in_disposable_install(self) -> None:
+        workflow = (ROOT / ".github/workflows/native-loader.yml").read_text(encoding="utf-8")
+        step = workflow.split("- name: Install source-injected KIFACEs", 1)[1].split("- name:", 1)[0]
+        script = textwrap.dedent(step.split("run: |", 1)[1])
+        with tempfile.TemporaryDirectory(prefix="preview build ") as tmp:
+            root = Path(tmp)
+            build = root / ".cache/kicad-build"
+            for name in ("eeschema/_eeschema.kiface", "pcbnew/_pcbnew.so"):
+                module = build / name
+                module.parent.mkdir(parents=True)
+                subprocess.run(
+                    ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(module)],
+                    input="int KUA_GetNativePreviewBridgeV1(void) { return 1; }",
+                    text=True, check=True,
+                )
+            env = dict(os.environ, GITHUB_WORKSPACE=tmp, GITHUB_ENV=str(root / "env"),
+                       KUA_GAL_LIBRARY_DIR=tmp, KUA_EESCHEMA_INSTALL_DIR=tmp, KUA_PCBNEW_INSTALL_DIR=tmp)
+            subprocess.run(["sh", "-ec", script], cwd=tmp, env=env, check=True)
+            self.assertTrue((root / "_eeschema.kiface").is_file())
+            self.assertTrue((root / "_pcbnew.kiface").is_file())
+            search_path = (root / "env").read_text().strip().split("=", 1)[1].split(":")
+            self.assertIn(str(build / "pcbnew"), search_path)
+            self.assertEqual(search_path[0], tmp)
 
     def test_live_preview_smoke_exercises_owner_and_cross_editor_renderers(self) -> None:
         smoke = (ROOT / "tests" / "native" / "real_smoke_windows.cpp").read_text(encoding="utf-8")

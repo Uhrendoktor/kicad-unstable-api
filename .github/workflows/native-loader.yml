@@ -148,6 +148,9 @@ jobs:
             libprotobuf-dev protobuf-compiler swig python3-pip python3-venv
             libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth strace
           "
+          if [ "$KUA_NATIVE_PREVIEW_OVERLAY" = "true" ]; then
+            packages="$packages ccache"
+          fi
           apt_options="-o Acquire::http::Timeout=30
             -o Acquire::https::Timeout=30
             -o Acquire::Retries=3
@@ -360,11 +363,24 @@ jobs:
           cp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_pcbnew.kiface"
           echo "KUA_STOCK_KIFACE_DIR=$RUNNER_TEMP/kua-stock-kifaces" >> "$GITHUB_ENV"
 
+      # Compiling both KIFACEs from scratch takes most of the job budget.
+      # Save the compiler cache before smoke so a failing probe is cheap to retry.
+      - name: Restore pinned KiCad object cache
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        id: preview-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/kua-ccache
+          key: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-${{ hashFiles('src/native_preview_bridge*', 'include/kicad_unstable_api/extension_api.h', 'cmake/kicad-native-preview-inject.cmake') }}
+          restore-keys: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-
+
       - name: Build source-injected native preview KIFACEs
         if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
         timeout-minutes: 95
         run: |
           set -eu
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.cache/kua-ccache"
+          export CCACHE_MAXSIZE=1G
           cmake -S .cache/kicad-source -B .cache/kicad-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -373,25 +389,39 @@ jobs:
             -DKICAD_SCRIPTING_WXPYTHON=OFF \
             -DKICAD_BUILD_QA_TESTS=OFF \
             -DKICAD_BUILD_I18N=OFF \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kicad-native-preview-inject.cmake"
           cmake --build .cache/kicad-build --target eeschema_kiface pcbnew_kiface --parallel 2
 
-          eeschema_module="$(find .cache/kicad-build -type f \\( -name '_eeschema.so' -o -name '_eeschema.kiface' \\) -print -quit)"
-          pcbnew_module="$(find .cache/kicad-build -type f \\( -name '_pcbnew.so' -o -name '_pcbnew.kiface' \\) -print -quit)"
+          ccache --show-stats
+
+      - name: Save pinned KiCad object cache
+        if: always() && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && steps.preview-cache.outputs.cache-hit != 'true' && steps.preview-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/kua-ccache
+          key: ${{ steps.preview-cache.outputs.cache-primary-key }}
+
+      - name: Install source-injected KIFACEs in the disposable runtime
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        run: |
+          set -eu
+          eeschema_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_eeschema.so' -o -name '_eeschema.kiface' \) -print -quit)"
+          pcbnew_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_pcbnew.so' -o -name '_pcbnew.kiface' \) -print -quit)"
           test -n "$eeschema_module"
           test -n "$pcbnew_module"
 
-          nm -D --defined-only "$eeschema_module" | grep -q 'KUA_GetNativePreviewBridgeV1'
-          nm -D --defined-only "$pcbnew_module" | grep -q 'KUA_GetNativePreviewBridgeV1'
+          nm -D --defined-only "$eeschema_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
+          nm -D --defined-only "$pcbnew_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
           echo "Verified the two owner-KIFACE native preview bridge exports."
 
-          build_lib_dirs="$(find .cache/kicad-build -type f -name '*.so*' -printf '%h\\n' | sort -u | paste -sd:)"
-          export LD_LIBRARY_PATH="$build_lib_dirs:$KUA_GAL_LIBRARY_DIR:${LD_LIBRARY_PATH:-}"
+          build_lib_dirs="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)"
+          export LD_LIBRARY_PATH="$KUA_GAL_LIBRARY_DIR:$build_lib_dirs:${LD_LIBRARY_PATH:-}"
           for module in "$eeschema_module" "$pcbnew_module"; do
             unresolved="$(ldd "$module" | grep 'not found' || true)"
             if [ -n "$unresolved" ]; then
               echo "::error::Injected KIFACE dependencies are unresolved:"
-              printf '%s\\n' "$unresolved"
+              printf '%s\n' "$unresolved"
               exit 1
             fi
           done
@@ -422,7 +452,7 @@ jobs:
               if [ "$provider" != true ]; then
                 echo "::error::$(basename "$module") imports wxEvtHandler::WXReservedEvtHandler1(void*), but no wxWidgets 3.4 runtime library exports it."
                 echo "This is an ABI mismatch inside the packaged KiCad editor/KIFACE pair, before KUA is loaded."
-                printf '%s\\n' "$required"
+                printf '%s\n' "$required"
                 exit 1
               fi
             fi

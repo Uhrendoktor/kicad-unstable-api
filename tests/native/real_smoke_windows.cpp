@@ -287,6 +287,21 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         (native_preview_lifecycle_ok && native_preview_common_loads_ok && native_preview_document_loads_ok &&
          (!require_native_previews || native_preview_document_seen));
 
+    if (require_native_previews) {
+        for (const auto& probe : native_preview_probes) {
+            if (probe.created == -2)
+                continue;
+
+            const std::string details =
+                "kind=" + std::to_string(probe.kind) + " create=" + std::to_string(probe.created) +
+                " size=" + std::to_string(probe.sized) + " load=" + std::to_string(probe.loaded) +
+                " refresh=" + std::to_string(probe.refreshed) + " viewport=" + std::to_string(probe.viewport_read) +
+                "/" + std::to_string(probe.viewport_set) + " destroy=" + std::to_string(probe.destroyed) +
+                " stale=" + std::to_string(probe.stale_preview) + "/" + std::to_string(probe.stale_window);
+            record("native-preview-probe", state.editor_kind, details.c_str());
+        }
+    }
+
     if (require_native_previews && !native_previews_ok)
         record("native-preview-bridge-failed", state.editor_kind,
                "owning KIFACE failed its two renderer factories, model/viewport operations or lifetime checks");
