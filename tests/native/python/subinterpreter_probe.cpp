@@ -8,6 +8,8 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <chrono>
 #include <deque>
@@ -123,6 +125,7 @@ bool g_dispatch_waiting{};
 bool g_release_blocked_dispatch{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
+bool g_sdk_string_attribute_cleared{};
 
 std::uint64_t g_window_parent{};
 std::uint64_t g_window_token{};
