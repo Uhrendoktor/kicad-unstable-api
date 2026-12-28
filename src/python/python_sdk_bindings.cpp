@@ -325,10 +325,19 @@ std::string EditorContext::save_perspective() const
 {
     const aui_client client(host());
     const auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
-    return display_text([&](char* out, std::uint32_t capacity) {
-        const std::int32_t length = client.save_perspective(manager, out, capacity);
-        return length >= 0 && static_cast<std::uint32_t>(length) < capacity - 4;
-    });
+    const std::int32_t length = client.save_perspective(manager, nullptr, 0);
+    if (length < 0 || length > 1024 * 1024)
+        throw std::runtime_error("KUA AUI perspective unavailable or larger than 1 MiB");
+
+    const auto required = static_cast<std::size_t>(length);
+    std::string perspective(required + 1, '\0');
+    const auto copied = client.save_perspective(manager, perspective.data(),
+                                                static_cast<std::uint32_t>(perspective.size()));
+    if (copied != length || perspective.find('\0') != required)
+        throw std::runtime_error("KUA AUI perspective changed or was truncated while being copied");
+
+    perspective.resize(required);
+    return perspective;
 }
 
 bool EditorContext::load_perspective(const std::string& perspective, bool update) const
