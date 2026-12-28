@@ -331,8 +331,8 @@ std::string EditorContext::save_perspective() const
 
     const auto required = static_cast<std::size_t>(length);
     std::string perspective(required + 1, '\0');
-    const auto copied = client.save_perspective(manager, perspective.data(),
-                                                static_cast<std::uint32_t>(perspective.size()));
+    const auto copied =
+        client.save_perspective(manager, perspective.data(), static_cast<std::uint32_t>(perspective.size()));
     if (copied != length || perspective.find('\0') != required)
         throw std::runtime_error("KUA AUI perspective changed or was truncated while being copied");
 
