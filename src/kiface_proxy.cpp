@@ -1122,43 +1122,93 @@ PreviewEntry* find_preview(uint64_t preview_handle, KUA_PreviewKind expected_kin
     return &it->second;
 }
 
+void log_native_preview_bridge_lookup(const char* stage, KUA_PreviewKind kind, KIWAY::FACE_T face,
+                                       KIFACE* kiface, const KUA_NativePreviewBridgeV1* bridge)
+{
+    if (!kua::proxy_internal::smoke_logging_enabled())
+        return;
+
+    char details[384]{};
+    std::snprintf(details, sizeof(details),
+                  "native-preview-bridge-lookup|stage=%s|kind=%u|face=%d|kiface=%p|bridge=%p|editor=%u|"
+                  "supported=0x%x|abi=%u|size=%u|create=%d|load_symbol=%d|load_schematic=%d|"
+                  "load_footprint=%d|load_pcb_layout=%d",
+                  stage, static_cast<unsigned>(kind), static_cast<int>(face), static_cast<void*>(kiface),
+                  static_cast<const void*>(bridge), bridge ? bridge->editor_kind : 0u,
+                  bridge ? bridge->supported_kinds : 0u, bridge ? bridge->abi_version : 0u,
+                  bridge ? bridge->struct_size : 0u, bridge && bridge->create ? 1 : 0,
+                  bridge && bridge->load_symbol ? 1 : 0, bridge && bridge->load_schematic ? 1 : 0,
+                  bridge && bridge->load_footprint ? 1 : 0, bridge && bridge->load_pcb_layout ? 1 : 0);
+    kua::proxy_internal::log_runtime_message(1, details);
+}
+
 const KUA_NativePreviewBridgeV1* native_preview_bridge_for(KIWAY* kiway, KUA_PreviewKind kind)
 {
-    if (!kiway || !kua::proxy_internal::original_preview_getter())
-        return nullptr;
-
     const KIWAY::FACE_T face =
         (kind == KUA_PREVIEW_SYMBOL || kind == KUA_PREVIEW_SCHEMATIC) ? KIWAY::FACE_SCH : KIWAY::FACE_PCB;
-    KIFACE* kiface = kiway->KiFACE(face, true);
 
-    if (!kiface)
+    if (!kiway) {
+        log_native_preview_bridge_lookup("kiway-null", kind, face, nullptr, nullptr);
         return nullptr;
+    }
+
+    if (!kua::proxy_internal::original_preview_getter()) {
+        log_native_preview_bridge_lookup("local-getter-null", kind, face, nullptr, nullptr);
+        return nullptr;
+    }
+
+    KIFACE* kiface = kiway->KiFACE(face, true);
+    if (!kiface) {
+        log_native_preview_bridge_lookup("kiface-null", kind, face, nullptr, nullptr);
+        return nullptr;
+    }
 
     auto* bridge =
         static_cast<const KUA_NativePreviewBridgeV1*>(kiface->IfaceOrAddress(KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID));
-
-    if (!bridge || bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
-        bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) || !bridge->create || !bridge->fit ||
-        !bridge->refresh || !bridge->get_viewport || !bridge->set_viewport || !bridge->destroy)
+    if (!bridge) {
+        log_native_preview_bridge_lookup("service-null", kind, face, kiface, nullptr);
         return nullptr;
+    }
+
+    log_native_preview_bridge_lookup("service-found", kind, face, kiface, bridge);
+
+    if (bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
+        bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) || !bridge->create || !bridge->fit ||
+        !bridge->refresh || !bridge->get_viewport || !bridge->set_viewport || !bridge->destroy) {
+        log_native_preview_bridge_lookup("invalid-descriptor", kind, face, kiface, bridge);
+        return nullptr;
+    }
 
     const uint32_t expected_editor = (face == KIWAY::FACE_SCH) ? KUA_EDITOR_SCHEMATIC : KUA_EDITOR_PCB;
 
-    if (bridge->editor_kind != expected_editor || (bridge->supported_kinds & KUA_NATIVE_PREVIEW_KIND_BIT(kind)) == 0)
+    if (bridge->editor_kind != expected_editor || (bridge->supported_kinds & KUA_NATIVE_PREVIEW_KIND_BIT(kind)) == 0) {
+        log_native_preview_bridge_lookup("editor-or-kind-mismatch", kind, face, kiface, bridge);
         return nullptr;
+    }
 
     switch (kind) {
     case KUA_PREVIEW_SYMBOL:
-        return bridge->load_symbol ? bridge : nullptr;
+        if (bridge->load_symbol)
+            return bridge;
+        break;
     case KUA_PREVIEW_SCHEMATIC:
-        return bridge->load_schematic ? bridge : nullptr;
+        if (bridge->load_schematic)
+            return bridge;
+        break;
     case KUA_PREVIEW_FOOTPRINT:
-        return bridge->load_footprint ? bridge : nullptr;
+        if (bridge->load_footprint)
+            return bridge;
+        break;
     case KUA_PREVIEW_PCB_LAYOUT:
-        return bridge->load_pcb_layout ? bridge : nullptr;
+        if (bridge->load_pcb_layout)
+            return bridge;
+        break;
     default:
-        return nullptr;
+        break;
     }
+
+    log_native_preview_bridge_lookup("load-operation-null", kind, face, kiface, bridge);
+    return nullptr;
 }
 
 int32_t ui_preview_create(uint64_t editor_frame_handle, uint64_t parent_handle, uint32_t preview_kind,

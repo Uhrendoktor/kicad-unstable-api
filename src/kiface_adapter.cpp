@@ -35,23 +35,47 @@ namespace
 
 const KUA_NativePreviewBridgeV1* nativePreviewBridgeFor(KIFACE* aOriginal)
 {
-    if (!aOriginal)
+    if (!aOriginal) {
+        if (kua::proxy_internal::smoke_logging_enabled())
+            kua::proxy_internal::log_runtime_message(1, "native-preview-proxy-service|stage=original-kiface-null");
         return nullptr;
+    }
 
     // The loader already retains the exact module. Looking up an object's
     // address fails for heap-allocated interfaces and can reopen the wrong DSO.
-    auto getter = reinterpret_cast<KUA_NativePreviewGetter>(kua::proxy_internal::original_preview_getter());
-    if (!getter)
+    void* getter_address = kua::proxy_internal::original_preview_getter();
+    auto getter = reinterpret_cast<KUA_NativePreviewGetter>(getter_address);
+    if (!getter) {
+        if (kua::proxy_internal::smoke_logging_enabled())
+            kua::proxy_internal::log_runtime_message(1, "native-preview-proxy-service|stage=getter-null");
         return nullptr;
+    }
 
     const KUA_NativePreviewBridgeV1* bridge = getter();
+    if (!bridge) {
+        if (kua::proxy_internal::smoke_logging_enabled())
+            kua::proxy_internal::log_runtime_message(1, "native-preview-proxy-service|stage=bridge-null");
+        return nullptr;
+    }
 
-    if (!bridge || bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
+    if (bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
         bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) ||
         (bridge->editor_kind != KUA_EDITOR_SCHEMATIC && bridge->editor_kind != KUA_EDITOR_PCB) ||
         !bridge->supported_kinds || !bridge->create || !bridge->fit || !bridge->refresh || !bridge->get_viewport ||
         !bridge->set_viewport || !bridge->destroy) {
+        if (kua::proxy_internal::smoke_logging_enabled())
+            kua::proxy_internal::log_runtime_message(1, "native-preview-proxy-service|stage=bridge-invalid");
         return nullptr;
+    }
+
+    if (kua::proxy_internal::smoke_logging_enabled()) {
+        char details[256]{};
+        std::snprintf(details, sizeof(details),
+                      "native-preview-proxy-service|stage=bridge-ready|original=%p|getter=%p|bridge=%p|"
+                      "editor=%u|supported=0x%x|load_pcb_layout=%d",
+                      static_cast<void*>(aOriginal), getter_address, static_cast<const void*>(bridge),
+                      bridge->editor_kind, bridge->supported_kinds, bridge->load_pcb_layout ? 1 : 0);
+        kua::proxy_internal::log_runtime_message(1, details);
     }
 
     return bridge;
@@ -125,8 +149,16 @@ class KIFACE_PROXY final : public KIFACE
     void* IfaceOrAddress(int data_id) override
     {
 #if !defined(KUA_TEST_KIFACE_TYPES)
-        if (data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID)
-            return const_cast<KUA_NativePreviewBridgeV1*>(nativePreviewBridgeFor(m_original));
+        if (data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID) {
+            const KUA_NativePreviewBridgeV1* bridge = nativePreviewBridgeFor(m_original);
+            if (kua::proxy_internal::smoke_logging_enabled()) {
+                char details[160]{};
+                std::snprintf(details, sizeof(details), "native-preview-proxy-service|stage=service-request|data_id=%d|bridge=%p",
+                              data_id, static_cast<const void*>(bridge));
+                kua::proxy_internal::log_runtime_message(1, details);
+            }
+            return const_cast<KUA_NativePreviewBridgeV1*>(bridge);
+        }
 #endif
         return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
     }
