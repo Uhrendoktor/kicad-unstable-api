@@ -166,10 +166,14 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         if (!panel || !frame_window || !preview_api || !preview_api->ui_preview_create)
             break;
 
-        // The Blocks browser in Eeschema also needs PCBNew's board renderer.
-        // No other foreign factories are required for these workflows.
-        if (schematic_editor ? probe.kind == KUA_PREVIEW_FOOTPRINT
-                             : probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC)
+        // Each KIFACE owns exactly two renderer factories. Eeschema's Blocks
+        // browser may consume PCBNew's renderer through the host bridge, but a
+        // direct probe must run only against the KIFACE that owns that factory.
+        const bool foreign_factory =
+            schematic_editor
+                ? probe.kind == KUA_PREVIEW_FOOTPRINT || probe.kind == KUA_PREVIEW_PCB_LAYOUT
+                : probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC;
+        if (foreign_factory)
             continue;
         probe.created =
             preview_api->ui_preview_create(frame_window, panel, probe.kind, nullptr, &probe.preview, &probe.window);
