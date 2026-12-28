@@ -28,7 +28,8 @@ permissions:
 concurrency:
   # Portable checkpoints must not cancel a running exact-source editor build.
   group: native-loader-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[full-editor-validation]') && '-portable' || '' }}
-  cancel-in-progress: true
+  # A follow-up consumer check should reuse the current build's compiler cache.
+  cancel-in-progress: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[blocks-preview-validation]') }}
 
 jobs:
   format-pr-source:
@@ -625,6 +626,34 @@ jobs:
             --timeout 180 \
             --graceful-exit \
             --shutdown-timeout 45
+
+      # Opt-in consumer check only. Pin the source of the test driver as well as
+      # the extension. Never execute an arbitrary PR head or a moving branch.
+      - name: Exercise the Blocks dock against the real preview modules
+        if: >-
+          !cancelled() && github.event_name == 'push' && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' &&
+          contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
+          env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH != ''
+        timeout-minutes: 10
+        env:
+          BLOCKS_REVISION: 19889aeb59e6822aac5e008986283c9ab27bec0d
+          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
+        run: |
+          set -eu
+          git init .cache/blocks
+          git -C .cache/blocks fetch --depth=1 https://github.com/Uhrendoktor/kicad-blocks.git "$BLOCKS_REVISION"
+          git -C .cache/blocks checkout --detach FETCH_HEAD
+          test "$(git -C .cache/blocks rev-parse HEAD)" = "$BLOCKS_REVISION"
+          sh .cache/blocks/native/tests/live_capture.sh
+
+      - name: Export Blocks live gallery and Eeschema log
+        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: blocks-live-gal-previews
+          path: build/blocks-preview-images/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Restore stock KiCad KIFACEs
         if: always() && env.KUA_STOCK_KIFACE_DIR != ''
