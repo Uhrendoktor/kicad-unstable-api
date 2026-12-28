@@ -137,6 +137,15 @@ std::uint32_t g_window_show_calls{};
 std::uint32_t g_window_destroy_calls{};
 std::uint32_t g_window_set_text_calls{};
 
+const std::string g_test_perspective = [] {
+    std::string value = "layout:";
+    for (int i = 0; i < 40; ++i)
+        value += "dock-state-";
+    value += "\\xCE\\xA9";
+    return value;
+}();
+std::vector<std::pair<std::string, std::int32_t>> g_perspective_load_calls;
+
 void fake_core_log(std::int32_t level, const char* message)
 {
     std::lock_guard lock(g_log_mutex);
@@ -807,6 +816,15 @@ void verify_example_plugins()
     docking.ui_aui_pane_show = [](std::uint64_t, std::uint64_t window, int visible) {
         return window == 12 && visible ? 1 : -1;
     };
+    docking.ui_aui_save_perspective = [](std::uint64_t manager, char* out, std::uint32_t capacity) {
+        return manager == 11 ? copy_text(g_test_perspective, out, capacity) : -1;
+    };
+    docking.ui_aui_load_perspective = [](std::uint64_t manager, const char* perspective, int update) {
+        if (manager != 11 || !perspective)
+            return -1;
+        g_perspective_load_calls.emplace_back(perspective, update);
+        return g_perspective_load_calls.back().first == g_test_perspective ? 1 : 0;
+    };
     docking.ui_aui_update = [](std::uint64_t) { return 1; };
     action_host.docking = &docking;
     KUA_MenusApi menus{};
@@ -865,6 +883,10 @@ void verify_example_plugins()
     const auto smoke = [&](const char* id, const char* function) { runtime.call<void>(id, function); };
     smoke(kActionPluginId, "check_editor");
     smoke(kSheetPluginId, "check_editor");
+    require(g_perspective_load_calls ==
+                std::vector<std::pair<std::string, std::int32_t>>{{g_test_perspective, 0},
+                                                                  {"not-the-saved-perspective", 1}},
+            "Python editor AUI perspective load did not preserve the UTF-8 payload and update mode");
 #ifdef KUA_TEST_BLOCKS
     smoke(kActionPluginId, "check_blocks");
     smoke(kSheetPluginId, "check_no_blocks");

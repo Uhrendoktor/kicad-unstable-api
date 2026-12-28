@@ -522,6 +522,23 @@ class EditorContext final
     /** @brief Show or hide a managed pane and update the docking layout. */
     void show_pane(WindowHandle pane, bool visible = true) const;
 
+    /**
+     * @brief Save the current native AUI layout as an owned UTF-8 perspective string.
+     * @return Serialized manager perspective; the returned string owns its data.
+     * @throws RuntimeError If the native AUI manager is unavailable or serialization fails.
+     */
+    std::string save_perspective() const;
+
+    /**
+     * @brief Restore a previously saved native AUI layout.
+     * @param perspective Serialized UTF-8 manager perspective; consumed synchronously and not retained.
+     * @param update True to apply the layout immediately; false to defer the native layout update.
+     * @return True when the native manager accepts the perspective, false when it declines a valid perspective.
+     * @throws ValueError If the input contains an embedded NUL.
+     * @throws RuntimeError If the native AUI manager is unavailable or the operation fails.
+     */
+    bool load_perspective(const std::string& perspective, bool update = true) const;
+
     /** @brief Request native keyboard focus for a live editor-owned window. */
     void set_focus(WindowHandle window) const;
 

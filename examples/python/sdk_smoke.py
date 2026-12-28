@@ -209,6 +209,11 @@ def check_editor():
     assert editor.menus() == [("Tools", 3)]
     pane, = editor.panes()
     assert editor.pane_caption(pane) == "Blocks"
+    expected_perspective = "layout:" + ("dock-state-" * 40) + "Ω"
+    assert editor.save_perspective() == expected_perspective
+    assert editor.load_perspective(expected_perspective, False) is True
+    assert editor.load_perspective("not-the-saved-perspective") is False
+    _rejects(ValueError, editor.load_perspective, "invalid\\0perspective")
     assert editor.window_size(pane) == (300, 200)
     editor.show_pane(pane)
     editor.set_focus(pane)

@@ -322,6 +322,32 @@ property_grid_handle grid(const properties_client& client, std::uint64_t frame, 
 } // namespace
 
 std::vector<std::pair<std::string, std::uint32_t>> EditorContext::menus() const
+} // namespace
+
+std::string EditorContext::save_perspective() const
+{
+    const aui_client client(host());
+    const auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
+    return display_text([&](char* out, std::uint32_t capacity) {
+        const std::int32_t length = client.save_perspective(manager, out, capacity);
+        return length >= 0 && static_cast<std::uint32_t>(length) < capacity - 4;
+    });
+}
+
+bool EditorContext::load_perspective(const std::string& perspective, bool update) const
+{
+    if (!detail::valid_string(perspective))
+        throw py::value_error("AUI perspective cannot contain NUL");
+
+    const aui_client client(host());
+    const auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
+    const auto result = client.load_perspective(manager, perspective.c_str(), update);
+    if (result == aui_operation_result::error)
+        throw std::runtime_error("KUA could not load the requested AUI perspective");
+    return result == aui_operation_result::applied;
+}
+
+std::vector<std::pair<std::string, std::uint32_t>> EditorContext::menus() const
 {
     const auto* api = host()->menus;
     if (!api || !api->ui_menu_bar_get || !api->ui_menu_bar_get_menu_count || !api->ui_menu_bar_get_menu ||
