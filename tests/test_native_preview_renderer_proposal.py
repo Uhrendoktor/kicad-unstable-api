@@ -354,7 +354,8 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             "in-module factory routing added on the feature branch",
             "exact-source compilation, runtime interaction and multi-platform acceptance are still pending",
             "FOOTPRINT_PREVIEW_PANEL",
-            "BOARD_LOADER",
+            "PCB_IO_MGR::Load",
+            ".kicad_sym",
             "CMAKE_PROJECT_INCLUDE",
         ):
             with self.subTest(phrase=phrase):

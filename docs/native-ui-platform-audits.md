@@ -305,8 +305,8 @@ This is source-only re-verification. It adds no KUA GAL API, does not change the
 
 ## Native preview renderer and ownership boundary
 
-**Status:** pinned-source audit plus a partial KUA implementation. The KUA feature branch now exposes KiCad's existing native PCB footprint preview as an opaque child-window capability; native Eeschema symbol/schematic and full-board/design-block previews remain unimplemented.  
-**Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the repository's production live-editor workflow.  
+This historical audit covers the original footprint-only implementation at [KiCad b7066f8](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400). For the four renderer factories, see the [source overlay](#10-native-preview-factories-through-a-kua-cmake-source-overlay-2026-12-27) below.
+
 **Scope:** #31, section 2 — independent native symbol, schematic and PCB preview surfaces.
 
 ### Decision
@@ -1220,7 +1220,7 @@ KUA stores the returned table pointer and opaque preview state in a host-owned t
 | KUA renderer kind | In-module implementation | Model/loading path | Native interaction |
 |---|---|---|---|
 | Symbol | Eeschema `SYMBOL_PREVIEW_WIDGET` | `PROJECT_SCH::SymbolLibAdapter` via `DisplaySymbol`, or a private `SCH_IO_KICAD_SEXPR` reader and `DisplayPart` for unregistered files | Existing `SCH_PREVIEW_PANEL`, `SCH_VIEW`, `SCH_PAINTER`, GAL and `WX_VIEW_CONTROLS` |
-| Hierarchical schematic | KUA subclass of Eeschema `SCH_DESIGN_BLOCK_PREVIEW_WIDGET` | `EESCHEMA_HELPERS::LoadSchematic` with a resolved project; `BuildSheetListSortedByPageNumbers` supplies the sheet paths and a native choice control selects the active sheet | Existing `SCH_PREVIEW_PANEL` / `SCH_VIEW` renderer and native pan/zoom controller |
+| Hierarchical schematic | KUA subclass of Eeschema `SCH_DESIGN_BLOCK_PREVIEW_WIDGET` | `EESCHEMA_HELPERS::LoadSchematic` with a separate schematic model even for a standalone root or the active project, then `BuildSheetListSortedByPageNumbers` supplies the sheet paths and a native choice control selects the active sheet | Existing `SCH_PREVIEW_PANEL` / `SCH_VIEW` renderer and native pan/zoom controller |
 | Footprint | PCBNew `FOOTPRINT_PREVIEW_PANEL::New` | `DisplayFootprint(LIB_ID)` using the project footprint-library adapter | Existing `PCB_DRAW_PANEL_GAL`, `PCB_VIEW`, `PCB_PAINTER` and `WX_VIEW_CONTROLS` |
 | PCB layout | KUA wrapper around PCBNew's `FOOTPRINT_PREVIEW_PANEL` canvas | Independent `PCB_IO_MGR::Load` snapshot, then native `SyncLayersVisibility` and `DisplayBoard` | The same real PCB GAL canvas, view, painter, layer stack and pan/zoom controller |
 
