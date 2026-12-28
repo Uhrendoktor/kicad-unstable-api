@@ -189,6 +189,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             (void)module.release();
             continue;
         }
+        // These breadcrumbs are enabled only by the disposable exact-source smoke runner.
         if (smoke_logging_enabled()) {
             const std::string python_status = python.editor ? "attached" : "not-attached";
             log_runtime_message(
