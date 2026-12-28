@@ -211,6 +211,18 @@ def _check_graphics_overlay(editor):
         editor.draw_polygon(overlay, points)
         editor.draw_polyline(overlay, points)
         editor.draw_bitmap_text(overlay, "KUA", 0, 0, 0.0, 10000, 12000)
+        _rejects(RuntimeError, editor.draw_polygon, overlay, [])
+        _rejects(
+            ValueError,
+            editor.draw_bitmap_text,
+            overlay,
+            "x" * 4097,
+            0,
+            0,
+            0.0,
+            10000,
+            12000,
+        )
         editor.clear_overlay(overlay)
     finally:
         editor.destroy_overlay(overlay)
