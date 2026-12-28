@@ -525,6 +525,7 @@ class EditorContext final
     /**
      * @brief Save the current native AUI layout as an owned UTF-8 perspective string.
      * @return Serialized manager perspective; the returned string owns its data.
+     * @details The serialized perspective is limited to 1 MiB to bound native allocation.
      * @throws RuntimeError If the native AUI manager is unavailable or serialization fails.
      */
     std::string save_perspective() const;
