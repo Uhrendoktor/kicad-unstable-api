@@ -9,10 +9,13 @@
  * @see KUA_PreviewApi
  */
 
+#include <kicad_unstable_api/editor_client.hpp>
 #include <kicad_unstable_api/kua.hpp>
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <kicad_unstable_api/window_client.hpp>
 
+#include <wx/button.h>
+#include <wx/filedlg.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 
@@ -80,6 +83,17 @@ void on_editor_window_created(const KUA_EditorContext* context)
     }
 
     sizer->Add(child, 1, wxEXPAND | wxALL, panel_window->FromDIP(6));
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
+        auto* edit = new wxButton(panel_window, wxID_ANY, "Open Device:R in Symbol Editor…");
+        const kua::editor_client editor(g_host, kua::editor_frame_handle(context->editor_window));
+        edit->Bind(wxEVT_BUTTON, [editor, panel_window](wxCommandEvent&) {
+            wxFileDialog library(panel_window, "Verify Device library", {}, {}, "*.kicad_sym",
+                                 wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+            if (library.ShowModal() == wxID_OK)
+                (void)editor.open_library_symbol("Device", "R", library.GetPath().ToStdString(wxConvUTF8));
+        });
+        sizer->Add(edit, 0, wxEXPAND);
+    }
     panel_window->Layout();
     panel_window->Show();
     g_preview.emplace(std::move(*created.widget));

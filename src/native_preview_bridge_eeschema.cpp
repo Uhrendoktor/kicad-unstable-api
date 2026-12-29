@@ -12,6 +12,11 @@
 #include <eeschema_helpers.h>
 #include <lib_id.h>
 #include <lib_symbol.h>
+#include <libraries/library_manager.h>
+#include <libraries/symbol_library_adapter.h>
+#include <project_sch.h>
+#include <symbol_editor/symbol_edit_frame.h>
+#include <wx/weakref.h>
 #include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <project.h>
 #include <sch_field.h>
@@ -473,4 +478,43 @@ const KUA_NativePreviewBridgeV1 s_bridge = {KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSIO
 extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_NativePreviewBridgeV1* KUA_GetNativePreviewBridgeV1()
 {
     return &s_bridge;
+}
+
+// Use the player's result-bearing loader inside its KIFACE. The generic
+// open-player operation and KIWAY mail alone cannot confirm the active item.
+extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_OpenLibrarySymbolV1(void* aWindow, const char* aLibrary,
+                                                                     const char* aName, const char* aFile)
+{
+    try {
+        auto* editor = dynamic_cast<SYMBOL_EDIT_FRAME*>(static_cast<wxWindow*>(aWindow));
+        if (!editor || editor->IsBeingDeleted() || !editor->IsEnabled() || !aLibrary || !aName || !aFile)
+            return 0;
+        const wxString nickname = wxString::FromUTF8(aLibrary);
+        const wxString item = wxString::FromUTF8(aName);
+        const wxFileName expected(wxString::FromUTF8(aFile));
+        if (nickname.empty() || item.empty() || nickname.Contains(":") || item.Contains(":") ||
+            !expected.IsAbsolute() || !expected.FileExists())
+            return 0;
+        const LIB_ID id(nickname, item);
+        auto* adapter = PROJECT_SCH::SymbolLibAdapter(&editor->Prj());
+        if (!id.IsValid() || !adapter)
+            return 0;
+        const auto row = adapter->GetRow(nickname);
+        if (!row || !expected.SameAs(wxFileName(LIBRARY_MANAGER::GetFullURI(*row, true, &editor->Prj()))))
+            return 0;
+
+        wxWeakRef<wxWindow> live(editor);
+        auto active = [&] {
+            return live && !live->IsBeingDeleted() && !editor->IsSymbolFromSchematic() && editor->GetCurSymbol() &&
+                   editor->GetCurSymbol()->GetLibId() == id;
+        };
+        if (active())
+            return 1;
+        if (editor->IsContentModified() || editor->HasLibModifications() || !adapter->LoadEnabledLibrary(nickname) ||
+            !adapter->LoadSymbol(id) || !live || live->IsBeingDeleted())
+            return 0;
+        return editor->LoadSymbol(id, 1, 1) && active() ? 1 : 0;
+    } catch (...) {
+        return 0;
+    }
 }

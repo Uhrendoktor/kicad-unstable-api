@@ -15,6 +15,10 @@
 #define KUA_NATIVE_PREVIEW_EXPORT __attribute__((visibility("default")))
 #endif
 
+// Independent, optional service exported only by the Eeschema overlay.
+using KUA_OpenLibrarySymbol = int32_t (*)(void*, const char*, const char*, const char*);
+#define KUA_OPEN_LIBRARY_SYMBOL "KUA_OpenLibrarySymbolV1"
+
 #define KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID (-1263881281)
 #define KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION 1u
 #define KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL "KUA_GetNativePreviewBridgeV1"

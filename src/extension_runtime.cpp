@@ -59,6 +59,7 @@ std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
 void* g_preview_getter{};
+void* g_symbol_opener{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
@@ -99,6 +100,7 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
+    g_symbol_opener = original_module.symbol(KUA_OPEN_LIBRARY_SYMBOL);
     g_preview_getter = original_module.symbol(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL);
     g_original_module_handle = original_module.release();
     g_original_kiface = original_kiface;
@@ -110,6 +112,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 
 namespace kua::proxy_internal
 {
+
+void* original_symbol_opener() noexcept { return g_symbol_opener; }
 
 void* original_preview_getter() noexcept { return g_preview_getter; }
 

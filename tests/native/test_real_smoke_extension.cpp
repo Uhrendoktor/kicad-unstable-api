@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <climits>
+#include <filesystem>
 #if defined(__linux__)
 #include <execinfo.h>
 #endif
@@ -810,13 +811,26 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         const bool player_created = first_handle != 0;
         const bool player_reused = player_created && first_handle == second_handle;
         state.symbol_editor_open_handle = first_handle;
+        bool target_ok = true;
+        const char* overlay = std::getenv("KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS");
+        if (overlay && std::strcmp(overlay, "1") == 0) {
+            const auto open = state.host->editor->ui_symbol_editor_open_symbol;
+            const auto path =
+                (std::filesystem::path(__FILE__).parent_path().parent_path() / "fixtures" / "preview.kicad_sym")
+                    .string();
+            const auto frame = document_view.frame_window;
+            target_ok = first_handle && open && open(frame, "KuaPreview", "Preview", "/missing.kicad_sym") == 0 &&
+                        open(frame, "KuaPreview", "Preview", path.c_str()) == first_handle &&
+                        open(frame, "KuaPreview", "Preview", path.c_str()) == first_handle;
+            record(target_ok ? "symbol-target-ready" : "symbol-target-failed", context->editor_kind, path.c_str());
+        }
 
         char symbol_open_details[192]{};
         std::snprintf(symbol_open_details, sizeof(symbol_open_details),
                       "opened=%d|reused=%d|class_name=%d|root=%d|invalids=%d", player_created ? 1 : 0,
                       player_reused ? 1 : 0, class_name_available ? 1 : 0, first_handle ? 1 : 0,
                       invalid_handle_rejected ? 1 : 0);
-        record(player_created && player_reused && class_name_available && invalid_handle_rejected
+        record(target_ok && player_created && player_reused && class_name_available && invalid_handle_rejected
                    ? "symbol-editor-open-requested"
                    : "symbol-editor-open-failed",
                context->editor_kind, symbol_open_details);

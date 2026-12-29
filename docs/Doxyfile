@@ -20,6 +20,7 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
                          include/kicad_unstable_api/properties_client.hpp \
+                         include/kicad_unstable_api/properties_slot.hpp \
                          include/kicad_unstable_api/gui_callback_adapter.hpp \
                          include/kicad_unstable_api/canvas_client.hpp \
                          include/kicad_unstable_api/graphics_client.hpp \

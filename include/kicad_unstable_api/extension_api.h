@@ -476,7 +476,9 @@ extern "C" {
         /** @brief wxCheckBox Boolean control. */
         KUA_UI_WINDOW_CHECK_BOX = 8,
         /** @brief wxChoice drop-down selection control. */
-        KUA_UI_WINDOW_CHOICE = 9
+        KUA_UI_WINDOW_CHOICE = 9,
+        /** @brief wxListCtrl in report mode, suitable for native tabular lists. */
+        KUA_UI_WINDOW_LIST_CTRL = 10
     } KUA_UiWindowKind;
 
 /*
@@ -1651,6 +1653,20 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_read_symbol)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                         const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
+    /**
+     * @brief Open a file-backed library symbol in the owning project's native Symbol Editor.
+     * @details GUI thread only. Requires the matching Eeschema source overlay. The editor may be
+     * shown even on failure. The host checks the loaded library URI and active LIB_ID and refuses
+     * to switch away from modified content. This does not save, reload or publish a library.
+     * @param eeschema_frame Live primary Eeschema root handle.
+     * @param library_nickname Nonempty UTF-8 library nickname, at most 255 bytes.
+     * @param symbol_name Nonempty UTF-8 library item name, at most 255 bytes.
+     * @param library_file Absolute UTF-8 path of the expected library file, at most 4095 bytes.
+     * @return Borrowed Symbol Editor root handle on verified activation, or zero on rejection or failure.
+     * @see examples/cpp/native-previews/native_previews.cpp
+     */
+    uint64_t (*ui_symbol_editor_open_symbol)(uint64_t eeschema_frame, const char* library_nickname,
+                                             const char* symbol_name, const char* library_file);
 } KUA_EditorApi;
 
 /**
@@ -1843,13 +1859,14 @@ typedef struct KUA_WindowsApi
      * @param parent Live KUA window handle for the native parent; the new handle inherits its editor scope.
      * @param kind One of the supported values from the `KUA_UiWindowKind` enum: `KUA_UI_WINDOW_PANEL`,
      * `KUA_UI_WINDOW_DIALOG`, `KUA_UI_WINDOW_FRAME`, `KUA_UI_WINDOW_NOTEBOOK`, `KUA_UI_WINDOW_STATIC_TEXT`,
-     * `KUA_UI_WINDOW_BUTTON`, `KUA_UI_WINDOW_TEXT_CTRL`, `KUA_UI_WINDOW_CHECK_BOX` or `KUA_UI_WINDOW_CHOICE`. Other
-     * values are rejected.
+     * `KUA_UI_WINDOW_BUTTON`, `KUA_UI_WINDOW_TEXT_CTRL`, `KUA_UI_WINDOW_CHECK_BOX`, `KUA_UI_WINDOW_CHOICE` or
+     * `KUA_UI_WINDOW_LIST_CTRL`. Other values are rejected.
      * @param id Native wxWindow identifier; `-1` selects `wxID_ANY`.
      * @param text Optional UTF-8 label/title/value consumed during construction; the host does not retain the caller's
      * string buffer. It is used by DIALOG, FRAME, STATIC_TEXT, BUTTON, TEXT_CTRL and CHECK_BOX; other kinds ignore it.
-     * @param style Native wxWindow style flags used by DIALOG, FRAME and NOTEBOOK. Other kinds use their native
-     * default constructor styles.
+     * @param style Native wxWindow style flags used by DIALOG, FRAME and NOTEBOOK. For LIST_CTRL, pass report-mode
+     * wxListCtrl flags including `wxLC_REPORT`; zero selects `wxLC_REPORT | wxLC_SINGLE_SEL`. Other kinds use native
+     * defaults.
      * @return Returns a nonzero editor-scoped handle when the native child is created and registered; returns `0`
      * for a call off the GUI thread, an invalid parent handle, an unsupported kind, or native creation/registration
      * failure.
@@ -2339,6 +2356,93 @@ typedef struct KUA_WindowsApi
      * @see examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
+
+    /**
+     * @brief Append a column to a native report-mode wxListCtrl.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param heading Non-null UTF-8 column heading consumed synchronously.
+     * @param width Positive pixel width, wxLIST_AUTOSIZE (-1), or wxLIST_AUTOSIZE_USEHEADER (-2).
+     * @return The new zero-based column index (including zero); -1 for invalid input/handle/type/thread or native
+     * failure.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_append_column)(uint64_t list, const char* heading, int32_t width);
+    /**
+     * @brief Insert an item at a zero-based row index in a native report-mode wxListCtrl.
+     * @details At least one column must exist. index may equal the current item count to append.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param index Insertion position in the inclusive range 0..item_count.
+     * @param text UTF-8 text for the first column, consumed synchronously.
+     * @return The inserted row index (including zero); -1 for invalid input, handle/type/thread or native failure.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_insert_item)(uint64_t list, uint32_t index, const char* text);
+    /**
+     * @brief Set one cell's UTF-8 text in a report-mode wxListCtrl.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param row Existing zero-based row index.
+     * @param column Existing zero-based column index.
+     * @param text Non-null UTF-8 cell text consumed synchronously.
+     * @return 1 when the native cell is updated, 0 when wxWidgets reports no change/failure, or -1 for invalid input,
+     * handle/type/index or calling-thread violations. No caller buffer is retained.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_set_item_text)(uint64_t list, uint32_t row, uint32_t column, const char* text);
+    /**
+     * @brief Copy one cell's text into a bounded caller-owned UTF-8 buffer.
+     * @details This operation always NUL-terminates when capacity is nonzero and may truncate at a UTF-8 boundary. It
+     * does not provide a length-query form.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param row Existing zero-based row index.
+     * @param column Existing zero-based column index.
+     * @param buffer Required output buffer.
+     * @param capacity Buffer size in bytes including the terminating NUL; must be nonzero.
+     * @return 1 after copying (possibly truncated); -1 for invalid buffer, handle/type/index or calling-thread
+     violation.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_get_item_text)(uint64_t list, uint32_t row, uint32_t column, char* buffer,
+                                          uint32_t capacity);
+    /**
+     * @brief Delete one row from a native report-mode wxListCtrl.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param row Existing zero-based row index.
+     * @return 1 when deleted, 0 when wxWidgets reports failure, or -1 for an invalid handle/type/index/thread.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_delete_item)(uint64_t list, uint32_t row);
+    /**
+     * @brief Delete all rows from a native report-mode wxListCtrl without removing its columns.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @return 1 when cleared, 0 when wxWidgets reports failure, or -1 for an invalid handle/type/thread.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_delete_all_items)(uint64_t list);
+    /**
+     * @brief Return the current row count in a native report-mode wxListCtrl.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @return A non-negative row count (zero is valid); -1 for an invalid handle/type/thread or unrepresentable count.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_get_item_count)(uint64_t list);
+    /**
+     * @brief Set or clear the selected state of one row.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @param row Existing zero-based row index.
+     * @param selected Exactly zero to clear selection or one to select the row.
+     * @return 1 when applied, 0 when wxWidgets reports failure, or -1 for invalid input, handle/type/index/thread.
+     * @see examples/c/window-controls/window_controls.c
+     */
+    int32_t (*ui_list_ctrl_set_item_selected)(uint64_t list, uint32_t row, int32_t selected);
+    /**
+     * @brief Return the first selected row index in a native list control.
+     * @param list Live KUA window handle for a report-mode wxListCtrl.
+     * @details With multi-selection styles, this returns the first selected row in native order. -1 means no selection;
+     * invalid handles/types also return -1, matching wxListCtrl's native sentinel.
+     * @see examples/c/window-controls/window_controls.c
+     * @return The first selected row index, or -1 when no row is selected or the handle/type/thread is invalid.
+     */
+    int32_t (*ui_list_ctrl_get_selected_item)(uint64_t list);
 } KUA_WindowsApi;
 
 /**

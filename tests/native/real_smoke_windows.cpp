@@ -494,6 +494,58 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     native_controls_ok =
         text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok && unsupported_window_kind == 0;
 
+    const uint64_t list_control =
+        panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_LIST_CTRL, -1, "", 0) : 0;
+    const int32_t list_column_reference =
+        list_control ? state.host->windows->ui_list_ctrl_append_column(list_control, "Reference", 110) : -1;
+    const int32_t list_column_value =
+        list_control ? state.host->windows->ui_list_ctrl_append_column(list_control, "Value", -2) : -1;
+    const int32_t list_row_first =
+        list_control ? state.host->windows->ui_list_ctrl_insert_item(list_control, 0, "R1") : -1;
+    const int32_t list_row_second =
+        list_control ? state.host->windows->ui_list_ctrl_insert_item(list_control, 1, "R2") : -1;
+    const int32_t list_set_value =
+        list_control ? state.host->windows->ui_list_ctrl_set_item_text(list_control, 0, 1, "10k") : -1;
+    char list_cell_value[32]{};
+    const int32_t list_get_value = list_control ? state.host->windows->ui_list_ctrl_get_item_text(
+                                                      list_control, 0, 1, list_cell_value, sizeof(list_cell_value))
+                                                : -1;
+    char list_short_value[3]{};
+    const int32_t list_get_short = list_control ? state.host->windows->ui_list_ctrl_get_item_text(
+                                                      list_control, 0, 1, list_short_value, sizeof(list_short_value))
+                                                : -1;
+    const int32_t list_count_two = list_control ? state.host->windows->ui_list_ctrl_get_item_count(list_control) : -1;
+    const int32_t list_select =
+        list_control ? state.host->windows->ui_list_ctrl_set_item_selected(list_control, 1, 1) : -1;
+    const int32_t list_selected = list_control ? state.host->windows->ui_list_ctrl_get_selected_item(list_control) : -2;
+    const int32_t list_deselect =
+        list_control ? state.host->windows->ui_list_ctrl_set_item_selected(list_control, 1, 0) : -1;
+    const int32_t list_no_selection =
+        list_control ? state.host->windows->ui_list_ctrl_get_selected_item(list_control) : -2;
+    const int32_t list_delete_second =
+        list_control ? state.host->windows->ui_list_ctrl_delete_item(list_control, 1) : -1;
+    const int32_t list_count_one = list_control ? state.host->windows->ui_list_ctrl_get_item_count(list_control) : -1;
+    const int32_t list_clear = list_control ? state.host->windows->ui_list_ctrl_delete_all_items(list_control) : -1;
+    const int32_t list_count_zero = list_control ? state.host->windows->ui_list_ctrl_get_item_count(list_control) : -1;
+    char invalid_list_text[8]{};
+    const int32_t list_reject_invalid_row =
+        list_control ? state.host->windows->ui_list_ctrl_get_item_text(list_control, 0, 0, invalid_list_text,
+                                                                       sizeof(invalid_list_text))
+                     : -1;
+    const int32_t list_reject_invalid_column =
+        list_control ? state.host->windows->ui_list_ctrl_set_item_text(list_control, 0, 3, "bad") : -1;
+    const int32_t list_reject_wrong_handle =
+        frame_window ? state.host->windows->ui_list_ctrl_get_item_count(frame_window) : 0;
+    const bool list_control_ok = list_control != 0 && list_column_reference == 0 && list_column_value == 1 &&
+                                 list_row_first == 0 && list_row_second == 1 && list_set_value == 1 &&
+                                 list_get_value == 1 && std::strcmp(list_cell_value, "10k") == 0 &&
+                                 list_get_short == 1 && std::strcmp(list_short_value, "10") == 0 &&
+                                 list_count_two == 2 && list_select == 1 && list_selected == 1 && list_deselect == 1 &&
+                                 list_no_selection == -1 && list_delete_second == 1 && list_count_one == 1 &&
+                                 list_clear == 1 && list_count_zero == 0 && list_reject_invalid_row == -1 &&
+                                 list_reject_invalid_column == -1 && list_reject_wrong_handle == -1;
+    native_controls_ok = native_controls_ok && list_control_ok;
+
     int sizer_replacement_ok = 1;
     int sizer_owner_destroyed_ok = 1;
     int sizer_ownership_ok = 1;

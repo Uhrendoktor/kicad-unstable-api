@@ -1108,6 +1108,31 @@ bool valid_preview_path(const char* value)
     return length > 0 && length <= 4095;
 }
 
+uint64_t ui_symbol_editor_open_symbol(uint64_t frame, const char* library, const char* name, const char* file)
+{
+    if (!on_gui_thread() || kEditorKind != KUA_EDITOR_SCHEMATIC || !valid_preview_identifier(library) ||
+        !valid_preview_identifier(name) || !valid_preview_path(file))
+        return 0;
+
+    const auto open = reinterpret_cast<KUA_OpenLibrarySymbol>(kua::proxy_internal::original_symbol_opener());
+    if (!open)
+        return 0;
+
+    // Player creation and native library loading can both re-enter the host.
+    // Copy caller data first and resolve live windows again after each call.
+    try {
+        const std::string nickname(library), item(name), path(file);
+        const uint64_t root = ui_symbol_editor_open(frame);
+        auto* window = root ? find_ui_window(root) : nullptr;
+        if (!window || !find_ui_window(frame) || !g_symbol_editor_frames.count(window) ||
+            open(window, nickname.c_str(), item.c_str(), path.c_str()) != 1)
+            return 0;
+        return find_ui_window(frame) && find_ui_window(root) == window ? root : 0;
+    } catch (...) {
+        return 0;
+    }
+}
+
 PreviewEntry* find_preview(uint64_t preview_handle, KUA_PreviewKind expected_kind)
 {
     const auto it = g_previews.find(preview_handle);
@@ -2735,6 +2760,7 @@ KUA_HostApi make_host_api_internal()
         api.ui_project_get_net_class_count = &kua::proxy_internal::ui_project_get_net_class_count;
         api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
         api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
+        api.ui_symbol_editor_open_symbol = &ui_symbol_editor_open_symbol;
         api.ui_schematic_read_symbol = &kua::proxy_internal::ui_schematic_read_symbol;
         api.ui_document_get_builtin_field_value = &kua::proxy_internal::ui_document_get_builtin_field_value;
         return api;
@@ -2799,6 +2825,15 @@ KUA_HostApi make_host_api_internal()
         api.ui_notebook_get_selection = &kua::proxy_internal::ui_notebook_get_selection;
         api.ui_notebook_set_page_text = &kua::proxy_internal::ui_notebook_set_page_text;
         api.ui_notebook_delete_page = &ui_notebook_delete_page;
+        api.ui_list_ctrl_append_column = &kua::proxy_internal::ui_list_ctrl_append_column;
+        api.ui_list_ctrl_insert_item = &kua::proxy_internal::ui_list_ctrl_insert_item;
+        api.ui_list_ctrl_set_item_text = &kua::proxy_internal::ui_list_ctrl_set_item_text;
+        api.ui_list_ctrl_get_item_text = &kua::proxy_internal::ui_list_ctrl_get_item_text;
+        api.ui_list_ctrl_delete_item = &kua::proxy_internal::ui_list_ctrl_delete_item;
+        api.ui_list_ctrl_delete_all_items = &kua::proxy_internal::ui_list_ctrl_delete_all_items;
+        api.ui_list_ctrl_get_item_count = &kua::proxy_internal::ui_list_ctrl_get_item_count;
+        api.ui_list_ctrl_set_item_selected = &kua::proxy_internal::ui_list_ctrl_set_item_selected;
+        api.ui_list_ctrl_get_selected_item = &kua::proxy_internal::ui_list_ctrl_get_selected_item;
         return api;
     }();
 

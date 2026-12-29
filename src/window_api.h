@@ -49,6 +49,16 @@ int32_t ui_choice_get_selection(uint64_t handle);
 
 int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t capacity);
 
+int32_t ui_list_ctrl_append_column(uint64_t handle, const char* heading, int32_t width);
+int32_t ui_list_ctrl_insert_item(uint64_t handle, uint32_t index, const char* text);
+int32_t ui_list_ctrl_set_item_text(uint64_t handle, uint32_t row, uint32_t column, const char* text);
+int32_t ui_list_ctrl_get_item_text(uint64_t handle, uint32_t row, uint32_t column, char* buffer, uint32_t capacity);
+int32_t ui_list_ctrl_delete_item(uint64_t handle, uint32_t row);
+int32_t ui_list_ctrl_delete_all_items(uint64_t handle);
+int32_t ui_list_ctrl_get_item_count(uint64_t handle);
+int32_t ui_list_ctrl_set_item_selected(uint64_t handle, uint32_t row, int32_t selected);
+int32_t ui_list_ctrl_get_selected_item(uint64_t handle);
+
 int32_t ui_window_enable(uint64_t handle, int32_t enabled);
 
 int32_t ui_window_raise(uint64_t handle);
