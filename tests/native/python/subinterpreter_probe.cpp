@@ -8,6 +8,8 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <chrono>
 #include <deque>
@@ -123,6 +125,7 @@ bool g_dispatch_waiting{};
 bool g_release_blocked_dispatch{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
+bool g_sdk_string_attribute_cleared{};
 
 std::uint64_t g_window_parent{};
 std::uint64_t g_window_token{};
@@ -714,7 +717,10 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
             *has = 0;
             return fake_selection_get_item_identity(frame, 0, id, ni, type, nt, root, nr, path, np);
         };
-    graphics.ui_view_get_center = [](std::uint64_t, double* x, double* y) {
+    graphics.ui_view_get_center = [](std::uint64_t frame, double* x, double* y) {
+        if (frame != 101)
+            return -1;
+
         *x = 10;
         *y = 20;
         return 1;
@@ -743,12 +749,57 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
     graphics.ui_view_fit_bounds = [](std::uint64_t, double, double, double r, double b, double margin) {
         return r == 40 && b == 40 && margin == 0.1 ? 1 : -1;
     };
-    graphics.ui_view_refresh = [](std::uint64_t frame) { return frame == 101 ? 1 : -1; };
+    graphics.ui_view_refresh = [](std::uint64_t frame) { return frame == 101 || frame == 202 ? 1 : -1; };
+    graphics.overlay_create = [](std::uint64_t frame) {
+        return frame == 101 || frame == 202 ? std::uint64_t{77} : std::uint64_t{0};
+    };
+    graphics.overlay_destroy = [](std::uint64_t overlay) { return overlay == 77 ? 1 : -1; };
+    graphics.overlay_clear = [](std::uint64_t overlay) { return overlay == 77 ? 1 : -1; };
+    graphics.overlay_set_style = [](std::uint64_t overlay, double, double, double, double, double, double, double,
+                                    double, double width, std::int32_t, std::int32_t) {
+        return overlay == 77 && std::isfinite(width) && width >= 0.0 ? 1 : -1;
+    };
+    graphics.overlay_line = [](std::uint64_t overlay, double x1, double y1, double x2, double y2) {
+        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) ? 1
+                                                                                                                 : -1;
+    };
+    graphics.overlay_circle = [](std::uint64_t overlay, double x, double y, double radius) {
+        return overlay == 77 && std::isfinite(x) && std::isfinite(y) && std::isfinite(radius) && radius >= 0.0 ? 1 : -1;
+    };
+    graphics.overlay_rectangle = [](std::uint64_t overlay, double x1, double y1, double x2, double y2) {
+        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) ? 1
+                                                                                                                 : -1;
+    };
+    graphics.overlay_segment = [](std::uint64_t overlay, double x1, double y1, double x2, double y2, double width) {
+        return overlay == 77 && std::isfinite(x1) && std::isfinite(y1) && std::isfinite(x2) && std::isfinite(y2) &&
+                       std::isfinite(width) && width >= 0.0
+                   ? 1
+                   : -1;
+    };
+    graphics.overlay_arc = [](std::uint64_t overlay, double x, double y, double radius, double start, double end) {
+        return overlay == 77 && std::isfinite(x) && std::isfinite(y) && std::isfinite(radius) && radius >= 0.0 &&
+                       std::isfinite(start) && std::isfinite(end)
+                   ? 1
+                   : -1;
+    };
+    graphics.overlay_polygon = [](std::uint64_t overlay, const double* points, std::uint32_t count) {
+        return overlay == 77 && points && count >= 3 && count <= 4096 ? 1 : -1;
+    };
+    graphics.overlay_polyline = [](std::uint64_t overlay, const double* points, std::uint32_t count) {
+        return overlay == 77 && points && count >= 2 && count <= 4096 ? 1 : -1;
+    };
+    graphics.overlay_bitmap_text = [](std::uint64_t overlay, const char* text, std::int32_t, std::int32_t, double angle,
+                                      std::int32_t width, std::int32_t height) {
+        return overlay == 77 && text && std::strlen(text) <= 4096 && std::isfinite(angle) && width > 0 && height > 0
+                   ? 1
+                   : -1;
+    };
 }
 
 void verify_example_plugins()
 {
     g_gui_thread = std::this_thread::get_id();
+    g_sdk_string_attribute_cleared = false;
 
     KUA_CoreApi core_api{};
     core_api.abi_version = KUA_EXTENSION_ABI_V1;
@@ -840,21 +891,101 @@ void verify_example_plugins()
     KUA_PropertiesApi properties{};
     properties.ui_properties_get_panel = [](std::uint64_t) { return std::uint64_t{12}; };
     properties.ui_properties_get_grid = [](std::uint64_t) { return std::uint64_t{13}; };
-    properties.ui_property_grid_get_string = [](std::uint64_t, const char*, char* out, std::uint32_t n) {
-        std::fill_n(out, std::min(n - 1, 350u), 'a');
-        out[std::min(n - 1, 350u)] = 0;
+    properties.ui_property_grid_get_string = [](std::uint64_t, const char* name, char* out, std::uint32_t n) {
+        if (std::string(name) == "KUA_PYTHON_SDK_TEXT") {
+            copy_text("value Ω", out, n);
+            return 1;
+        }
+        const auto count = std::min(n - 1, 350u);
+        std::fill_n(out, count, 'a');
+        out[count] = 0;
         return 1;
     };
-    properties.ui_property_grid_get_bool = [](std::uint64_t, const char*, int* out) {
-        *out = 0;
+    properties.ui_property_grid_get_bool = [](std::uint64_t, const char* name, int* out) {
+        *out = std::string(name) == "KUA_PYTHON_SDK_BOOL" ? 1 : 0;
         return 1;
     };
-    properties.ui_property_grid_get_int = [](std::uint64_t, const char*, std::int64_t* out) {
-        *out = 1LL << 40;
+    properties.ui_property_grid_get_int = [](std::uint64_t, const char* name, std::int64_t* out) {
+        *out = std::string(name) == "KUA_PYTHON_SDK_INT" ? 12345 : (1LL << 40);
         return 1;
     };
-    properties.ui_property_grid_get_float = [](std::uint64_t, const char*, double* out) {
-        *out = 1.5;
+    properties.ui_property_grid_get_float = [](std::uint64_t, const char* name, double* out) {
+        *out = std::string(name) == "KUA_PYTHON_SDK_FLOAT" ? 1.25 : 1.5;
+        return 1;
+    };
+    properties.ui_property_grid_delete = [](std::uint64_t grid, const char* name) {
+        return grid == 13 && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_category = [](std::uint64_t grid, const char* label, const char* name) {
+        return grid == 13 && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_string_in_category = [](std::uint64_t grid, const char* category,
+                                                               const char* label, const char* name, const char* value) {
+        return grid == 13 && category && *category && label && *label && name && *name && value ? 1 : -1;
+    };
+    properties.ui_property_grid_append_bool_in_category = [](std::uint64_t grid, const char* category,
+                                                             const char* label, const char* name, std::int32_t) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_int_in_category = [](std::uint64_t grid, const char* category, const char* label,
+                                                            const char* name, std::int64_t) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_append_float_in_category = [](std::uint64_t grid, const char* category,
+                                                              const char* label, const char* name, double) {
+        return grid == 13 && category && *category && label && *label && name && *name ? 1 : -1;
+    };
+    properties.ui_property_grid_set_attribute_string = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                          const char* value) {
+        return grid == 13 && name && *name && attribute && *attribute && value ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_string = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                          char* out, std::uint32_t n) {
+        if (grid != 13 || !name || !attribute || !out || n == 0)
+            return -1;
+        if (std::string(attribute) == "KUA_SDK_STRING_ATTR" && g_sdk_string_attribute_cleared)
+            return 0;
+        copy_text("Ω value", out, n);
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_bool = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                        std::int32_t) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_bool = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                        std::int32_t* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 1;
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_int = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                       std::int64_t) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_int = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                       std::int64_t* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 987;
+        return 1;
+    };
+    properties.ui_property_grid_set_attribute_float = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                         double) {
+        return grid == 13 && name && *name && attribute && *attribute ? 1 : -1;
+    };
+    properties.ui_property_grid_get_attribute_float = [](std::uint64_t grid, const char* name, const char* attribute,
+                                                         double* out) {
+        if (grid != 13 || !name || !attribute || !out)
+            return -1;
+        *out = 2.5;
+        return 1;
+    };
+    properties.ui_property_grid_clear_attribute = [](std::uint64_t grid, const char* name, const char* attribute) {
+        if (grid != 13 || !name || !attribute)
+            return -1;
+        if (std::string(attribute) == "KUA_SDK_STRING_ATTR")
+            g_sdk_string_attribute_cleared = true;
         return 1;
     };
     action_host.properties = &properties;
@@ -863,6 +994,7 @@ void verify_example_plugins()
     sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
     sheet_host.host_build_tag = "embedded-python-sdk-sheet-host";
     sheet_host.editor_kind = KUA_EDITOR_PCB;
+    sheet_host.graphics = &graphics;
     sheet_host.core = &core_api;
     sheet_host.editor = &editor_api;
     sheet_host.windows = &windows_api;

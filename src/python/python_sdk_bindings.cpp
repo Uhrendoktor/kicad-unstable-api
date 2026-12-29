@@ -27,6 +27,10 @@ std::uint64_t WindowHandle::value() const noexcept { return m_value; }
 
 bool WindowHandle::is_nonzero() const noexcept { return m_value != 0; }
 
+OverlayHandle::OverlayHandle(std::uint64_t value) noexcept : m_value(value) {}
+std::uint64_t OverlayHandle::value() const noexcept { return m_value; }
+bool OverlayHandle::is_nonzero() const noexcept { return m_value != 0; }
+
 namespace
 {
 template <typename T> T require(std::optional<T> result, const char* operation)
@@ -231,6 +235,88 @@ void EditorContext::fit_bounds(const Bounds& bounds, double margin) const
                                                {bounds.left, bounds.top, bounds.right, bounds.bottom}, margin));
 }
 
+std::vector<world_point> world_points(const std::vector<GraphicsPoint>& points)
+{
+    std::vector<world_point> result;
+    result.reserve(points.size());
+    for (const auto& point : points)
+        result.push_back({point.x, point.y});
+    return result;
+}
+
+OverlayHandle EditorContext::create_overlay() const
+{
+    const auto overlay =
+        require(graphics_client(host()).create_overlay(editor_frame_handle(m_window)), "create_overlay");
+    return OverlayHandle(overlay.value());
+}
+
+void EditorContext::clear_overlay(OverlayHandle overlay) const
+{
+    checked(graphics_client(host()).clear_overlay(kua::overlay_handle(overlay.value())));
+}
+
+void EditorContext::destroy_overlay(OverlayHandle overlay) const
+{
+    checked(graphics_client(host()).destroy_overlay(kua::overlay_handle(overlay.value())));
+}
+
+void EditorContext::set_overlay_style(OverlayHandle overlay, GraphicsColor stroke, GraphicsColor fill,
+                                      double line_width, bool stroke_enabled, bool fill_enabled) const
+{
+    checked(graphics_client(host()).set_style(
+        kua::overlay_handle(overlay.value()), {stroke.red, stroke.green, stroke.blue, stroke.alpha},
+        {fill.red, fill.green, fill.blue, fill.alpha}, line_width, stroke_enabled, fill_enabled));
+}
+
+void EditorContext::draw_line(OverlayHandle overlay, GraphicsPoint start, GraphicsPoint end) const
+{
+    checked(graphics_client(host()).line(kua::overlay_handle(overlay.value()), {start.x, start.y}, {end.x, end.y}));
+}
+
+void EditorContext::draw_circle(OverlayHandle overlay, GraphicsPoint center, double radius) const
+{
+    checked(graphics_client(host()).circle(kua::overlay_handle(overlay.value()), {center.x, center.y}, radius));
+}
+
+void EditorContext::draw_rectangle(OverlayHandle overlay, GraphicsPoint first, GraphicsPoint second) const
+{
+    checked(graphics_client(host()).rectangle(kua::overlay_handle(overlay.value()), {first.x, first.y},
+                                              {second.x, second.y}));
+}
+
+void EditorContext::draw_segment(OverlayHandle overlay, GraphicsPoint start, GraphicsPoint end, double width) const
+{
+    checked(graphics_client(host()).segment(kua::overlay_handle(overlay.value()), {start.x, start.y}, {end.x, end.y},
+                                            width));
+}
+
+void EditorContext::draw_arc(OverlayHandle overlay, GraphicsPoint center, double radius, double start_degrees,
+                             double end_degrees) const
+{
+    checked(graphics_client(host()).arc(kua::overlay_handle(overlay.value()), {center.x, center.y}, radius,
+                                        start_degrees, end_degrees));
+}
+
+void EditorContext::draw_polygon(OverlayHandle overlay, const std::vector<GraphicsPoint>& points) const
+{
+    checked(graphics_client(host()).polygon(kua::overlay_handle(overlay.value()), world_points(points)));
+}
+
+void EditorContext::draw_polyline(OverlayHandle overlay, const std::vector<GraphicsPoint>& points) const
+{
+    checked(graphics_client(host()).polyline(kua::overlay_handle(overlay.value()), world_points(points)));
+}
+
+void EditorContext::draw_bitmap_text(OverlayHandle overlay, const std::string& text, std::int32_t x, std::int32_t y,
+                                     double angle_degrees, std::int32_t glyph_width, std::int32_t glyph_height) const
+{
+    if (!detail::valid_string(text) || text.size() > 4096)
+        throw py::value_error("Bitmap text must be valid text without NUL and at most 4096 bytes");
+    checked(graphics_client(host()).bitmap_text(kua::overlay_handle(overlay.value()), text.c_str(), x, y, angle_degrees,
+                                                glyph_width, glyph_height));
+}
+
 Candidate EditorContext::candidate(double x, double y, std::int32_t accuracy) const
 {
     detail::identity_buffers identity;
@@ -312,13 +398,31 @@ template <class Read> std::string display_text(Read read)
     throw std::runtime_error("KUA display text unavailable or too long");
 }
 
+property_grid_handle property_grid(const properties_client& client, std::uint64_t frame)
+{
+    const auto panel = require(client.panel_for(editor_frame_handle(frame)), "properties panel");
+    return require(client.grid_for(panel), "property grid");
+}
+
 property_grid_handle grid(const properties_client& client, std::uint64_t frame, const std::string& name)
 {
     if (!detail::valid_string(name) || name.empty())
         throw py::value_error("A nonempty property name without NUL is required");
-    auto panel = require(client.panel_for(editor_frame_handle(frame)), "properties panel");
-    return require(client.grid_for(panel), "property grid");
+    return property_grid(client, frame);
 }
+
+void validate_property_text(const std::string& value, const char* field, bool allow_empty = false)
+{
+    if ((!allow_empty && value.empty()) || !detail::valid_string(value))
+        throw py::value_error(std::string(field) + " must be valid text without NUL");
+}
+
+void checked_property(property_operation_result result, const char* operation)
+{
+    if (result != property_operation_result::applied)
+        throw std::runtime_error(std::string("KUA Properties operation unavailable or rejected: ") + operation);
+}
+
 } // namespace
 
 std::string EditorContext::save_perspective() const
@@ -399,6 +503,160 @@ double EditorContext::property_float(const std::string& name) const
 {
     const properties_client client(host());
     return require(client.get_float(grid(client, m_window, name), name.c_str()).value, "property_float");
+}
+
+void EditorContext::property_append_category(const std::string& label, const std::string& name) const
+{
+    validate_property_text(label, "Category label");
+    validate_property_text(name, "Category name");
+    const properties_client client(host());
+    checked_property(client.append_category(property_grid(client, m_window), label.c_str(), name.c_str()),
+                     "append_category");
+}
+
+void EditorContext::property_append_string_in_category(const std::string& category, const std::string& label,
+                                                       const std::string& name, const std::string& value) const
+{
+    validate_property_text(category, "Category name");
+    validate_property_text(label, "Property label");
+    validate_property_text(name, "Property name");
+    validate_property_text(value, "Property value", true);
+    const properties_client client(host());
+    checked_property(client.append_string_in_category(property_grid(client, m_window), category.c_str(), label.c_str(),
+                                                      name.c_str(), value.c_str()),
+                     "append_string_in_category");
+}
+
+void EditorContext::property_append_bool_in_category(const std::string& category, const std::string& label,
+                                                     const std::string& name, bool value) const
+{
+    validate_property_text(category, "Category name");
+    validate_property_text(label, "Property label");
+    validate_property_text(name, "Property name");
+    const properties_client client(host());
+    checked_property(client.append_bool_in_category(property_grid(client, m_window), category.c_str(), label.c_str(),
+                                                    name.c_str(), value),
+                     "append_bool_in_category");
+}
+
+void EditorContext::property_append_int_in_category(const std::string& category, const std::string& label,
+                                                    const std::string& name, std::int64_t value) const
+{
+    validate_property_text(category, "Category name");
+    validate_property_text(label, "Property label");
+    validate_property_text(name, "Property name");
+    const properties_client client(host());
+    checked_property(client.append_int_in_category(property_grid(client, m_window), category.c_str(), label.c_str(),
+                                                   name.c_str(), value),
+                     "append_int_in_category");
+}
+
+void EditorContext::property_append_float_in_category(const std::string& category, const std::string& label,
+                                                      const std::string& name, double value) const
+{
+    validate_property_text(category, "Category name");
+    validate_property_text(label, "Property label");
+    validate_property_text(name, "Property name");
+    const properties_client client(host());
+    checked_property(client.append_float_in_category(property_grid(client, m_window), category.c_str(), label.c_str(),
+                                                     name.c_str(), value),
+                     "append_float_in_category");
+}
+
+void EditorContext::property_remove(const std::string& name) const
+{
+    validate_property_text(name, "Property name");
+    const properties_client client(host());
+    checked_property(client.remove(grid(client, m_window, name), name.c_str()), "remove");
+}
+
+void EditorContext::property_set_attribute_string(const std::string& name, const std::string& attribute,
+                                                  const std::string& value) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    validate_property_text(value, "Attribute value", true);
+    const properties_client client(host());
+    checked_property(
+        client.set_attribute_string(grid(client, m_window, name), name.c_str(), attribute.c_str(), value.c_str()),
+        "set_attribute_string");
+}
+
+std::string EditorContext::property_attribute_string(const std::string& name, const std::string& attribute) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    const auto handle = grid(client, m_window, name);
+    return display_text([&](char* out, std::uint32_t capacity) {
+        return client.get_attribute_string(handle, name.c_str(), attribute.c_str(), out, capacity) ==
+               property_operation_result::applied;
+    });
+}
+
+void EditorContext::property_set_attribute_bool(const std::string& name, const std::string& attribute, bool value) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    checked_property(client.set_attribute_bool(grid(client, m_window, name), name.c_str(), attribute.c_str(), value),
+                     "set_attribute_bool");
+}
+
+bool EditorContext::property_attribute_bool(const std::string& name, const std::string& attribute) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    return require(client.get_attribute_bool(grid(client, m_window, name), name.c_str(), attribute.c_str()).value,
+                   "property_attribute_bool");
+}
+
+void EditorContext::property_set_attribute_int(const std::string& name, const std::string& attribute,
+                                               std::int64_t value) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    checked_property(client.set_attribute_int(grid(client, m_window, name), name.c_str(), attribute.c_str(), value),
+                     "set_attribute_int");
+}
+
+std::int64_t EditorContext::property_attribute_int(const std::string& name, const std::string& attribute) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    return require(client.get_attribute_int(grid(client, m_window, name), name.c_str(), attribute.c_str()).value,
+                   "property_attribute_int");
+}
+
+void EditorContext::property_set_attribute_float(const std::string& name, const std::string& attribute,
+                                                 double value) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    checked_property(client.set_attribute_float(grid(client, m_window, name), name.c_str(), attribute.c_str(), value),
+                     "set_attribute_float");
+}
+
+double EditorContext::property_attribute_float(const std::string& name, const std::string& attribute) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    return require(client.get_attribute_float(grid(client, m_window, name), name.c_str(), attribute.c_str()).value,
+                   "property_attribute_float");
+}
+
+void EditorContext::property_clear_attribute(const std::string& name, const std::string& attribute) const
+{
+    validate_property_text(name, "Property name");
+    validate_property_text(attribute, "Attribute name");
+    const properties_client client(host());
+    checked_property(client.clear_attribute(grid(client, m_window, name), name.c_str(), attribute.c_str()),
+                     "clear_attribute");
 }
 
 void EditorContext::refresh() const { checked(graphics_client(host()).refresh(editor_frame_handle(m_window))); }

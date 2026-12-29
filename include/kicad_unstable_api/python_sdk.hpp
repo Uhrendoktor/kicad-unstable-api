@@ -178,6 +178,46 @@ struct Bounds final
     double bottom;
 };
 
+/**
+ * @brief An opaque editor-scoped token for one native GAL overlay.
+ *
+ * The handle is not a GAL, VIEW or canvas pointer and does not own the native
+ * overlay. Explicitly destroy it on the owning editor's GUI thread before
+ * editor reset or plugin unload.
+ */
+class OverlayHandle final
+{
+  public:
+    OverlayHandle(const OverlayHandle&) = default;
+    std::uint64_t value() const noexcept;
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit OverlayHandle(std::uint64_t value = 0) noexcept;
+    friend class EditorContext;
+    std::uint64_t m_value;
+};
+
+/** @brief A copied point in KiCad world-space internal units (IU). */
+struct GraphicsPoint final
+{
+    GraphicsPoint(double x_value = 0.0, double y_value = 0.0) : x(x_value), y(y_value) {}
+    double x{};
+    double y{};
+};
+
+/** @brief A copied normalized RGBA color used for GAL overlay styling. */
+struct GraphicsColor final
+{
+    GraphicsColor(double red_value = 0.0, double green_value = 0.0, double blue_value = 0.0, double alpha_value = 1.0)
+        : red(red_value), green(green_value), blue(blue_value), alpha(alpha_value)
+    {}
+    double red{};
+    double green{};
+    double blue{};
+    double alpha{1.0};
+};
+
 /** @brief Native PCB collection sizes. */
 struct BoardCounts final
 {
@@ -493,6 +533,61 @@ class EditorContext final
     void fit_bounds(const Bounds& bounds, double margin = 0.1) const;
 
     /**
+     * @brief Create an explicitly managed GAL overlay for this editor.
+     * @return An opaque token bound to this live editor's primary GAL view.
+     * @details All overlay operations are GUI-thread-only. Destroy the token
+     * before editor reset; the token does not retain the canvas or extend its lifetime.
+     */
+    OverlayHandle create_overlay() const;
+
+    /** @brief Remove all geometry from a live overlay without destroying its token. */
+    void clear_overlay(OverlayHandle overlay) const;
+
+    /** @brief Destroy a live overlay token and release its native resources. */
+    void destroy_overlay(OverlayHandle overlay) const;
+
+    /**
+     * @brief Set normalized stroke/fill colors and drawing flags for an overlay.
+     * @param overlay Live overlay token created by create_overlay().
+     * @param stroke Normalized RGBA stroke color; each channel must be in [0,1].
+     * @param fill Normalized RGBA fill color; each channel must be in [0,1].
+     * @param line_width Non-negative stroke width in world IU.
+     * @param stroke_enabled Enable outline drawing.
+     * @param fill_enabled Enable filled geometry.
+     * @throws RuntimeError If input values or the native operation are rejected.
+     */
+    void set_overlay_style(OverlayHandle overlay, GraphicsColor stroke, GraphicsColor fill, double line_width,
+                           bool stroke_enabled = true, bool fill_enabled = false) const;
+
+    /** @brief Draw a line between two world-space points in IU. */
+    void draw_line(OverlayHandle overlay, GraphicsPoint start, GraphicsPoint end) const;
+    /** @brief Draw a circle with a non-negative radius in world IU. */
+    void draw_circle(OverlayHandle overlay, GraphicsPoint center, double radius) const;
+    /** @brief Draw a rectangle from two world-space corner points in IU. */
+    void draw_rectangle(OverlayHandle overlay, GraphicsPoint first, GraphicsPoint second) const;
+    /** @brief Draw a segment with an explicit non-negative width in world IU. */
+    void draw_segment(OverlayHandle overlay, GraphicsPoint start, GraphicsPoint end, double width) const;
+    /** @brief Draw an arc; angles are in degrees and radius is in world IU. */
+    void draw_arc(OverlayHandle overlay, GraphicsPoint center, double radius, double start_degrees,
+                  double end_degrees) const;
+    /** @brief Draw a closed polygon from 3–4096 world-space points. */
+    void draw_polygon(OverlayHandle overlay, const std::vector<GraphicsPoint>& points) const;
+    /** @brief Draw an open polyline from 2–4096 world-space points. */
+    void draw_polyline(OverlayHandle overlay, const std::vector<GraphicsPoint>& points) const;
+    /**
+     * @brief Draw UTF-8 GAL bitmap text at an integer world-space IU position.
+     * @param overlay Live overlay token created by create_overlay().
+     * @param text UTF-8 text of at most 4096 bytes; embedded NUL is rejected.
+     * @param x Integer X coordinate in world IU.
+     * @param y Integer Y coordinate in world IU.
+     * @param angle_degrees Finite rotation angle in degrees.
+     * @param glyph_width Positive native GAL glyph width.
+     * @param glyph_height Positive native GAL glyph height.
+     */
+    void draw_bitmap_text(OverlayHandle overlay, const std::string& text, std::int32_t x, std::int32_t y,
+                          double angle_degrees, std::int32_t glyph_width, std::int32_t glyph_height) const;
+
+    /**
      * @brief Query geometric item candidates at a GAL world-space point.
      *
      * @param x World-space X coordinate in KiCad internal units (IU).
@@ -560,6 +655,38 @@ class EditorContext final
 
     /** @brief Return the current value of a floating-point Properties row. A type mismatch raises RuntimeError. */
     double property_float(const std::string& name) const;
+
+    /**
+     * @brief Append a new category and typed child rows to the native Properties grid.
+     * @param label UTF-8 category label.
+     * @param name Unique category name.
+     * @details These operations mutate the editor's native Properties grid and
+     * must be called on the owning editor's GUI thread. Remove plugin rows with
+     * property_remove() when they are no longer needed.
+     */
+    void property_append_category(const std::string& label, const std::string& name) const;
+    void property_append_string_in_category(const std::string& category, const std::string& label,
+                                            const std::string& name, const std::string& value) const;
+    void property_append_bool_in_category(const std::string& category, const std::string& label,
+                                          const std::string& name, bool value) const;
+    void property_append_int_in_category(const std::string& category, const std::string& label, const std::string& name,
+                                         std::int64_t value) const;
+    void property_append_float_in_category(const std::string& category, const std::string& label,
+                                           const std::string& name, double value) const;
+    /** @brief Delete a native Properties row or an empty category by its name. */
+    void property_remove(const std::string& name) const;
+
+    /** @brief Set or read typed wxVariant attributes on an existing row. */
+    void property_set_attribute_string(const std::string& name, const std::string& attribute,
+                                       const std::string& value) const;
+    std::string property_attribute_string(const std::string& name, const std::string& attribute) const;
+    void property_set_attribute_bool(const std::string& name, const std::string& attribute, bool value) const;
+    bool property_attribute_bool(const std::string& name, const std::string& attribute) const;
+    void property_set_attribute_int(const std::string& name, const std::string& attribute, std::int64_t value) const;
+    std::int64_t property_attribute_int(const std::string& name, const std::string& attribute) const;
+    void property_set_attribute_float(const std::string& name, const std::string& attribute, double value) const;
+    double property_attribute_float(const std::string& name, const std::string& attribute) const;
+    void property_clear_attribute(const std::string& name, const std::string& attribute) const;
 
     /** @brief Request a canvas refresh. */
     void refresh() const;

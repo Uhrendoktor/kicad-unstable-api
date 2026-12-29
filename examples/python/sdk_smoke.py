@@ -185,11 +185,106 @@ def _rejects(error, function, *args):
     raise AssertionError(f"{function} failed to raise {error.__name__}")
 
 
+def _check_graphics_overlay(editor):
+    overlay = editor.create_overlay()
+    assert overlay.is_nonzero()
+    try:
+        editor.set_overlay_style(
+            overlay,
+            kua.GraphicsColor(0.1, 0.6, 1.0, 1.0),
+            kua.GraphicsColor(0.1, 0.6, 1.0, 0.2),
+            10000.0,
+            True,
+            True,
+        )
+        _rejects(
+            RuntimeError,
+            editor.set_overlay_style,
+            overlay,
+            kua.GraphicsColor(0.1, 0.6, 1.0, 1.0),
+            kua.GraphicsColor(0.1, 0.6, 1.0, 0.2),
+            -1.0,
+            True,
+            True,
+        )
+        points = [
+            kua.GraphicsPoint(0.0, 0.0),
+            kua.GraphicsPoint(100000.0, 0.0),
+            kua.GraphicsPoint(100000.0, 100000.0),
+            kua.GraphicsPoint(0.0, 100000.0),
+        ]
+        editor.draw_line(overlay, points[0], points[2])
+        editor.draw_circle(overlay, points[0], 50000.0)
+        _rejects(RuntimeError, editor.draw_circle, overlay, points[0], -1.0)
+        editor.draw_rectangle(overlay, points[0], points[2])
+        editor.draw_segment(overlay, points[1], points[3], 5000.0)
+        editor.draw_arc(overlay, points[0], 40000.0, 0.0, 180.0)
+        editor.draw_polygon(overlay, points)
+        editor.draw_polyline(overlay, points)
+        editor.draw_bitmap_text(overlay, "KUA", 0, 0, 0.0, 10000, 12000)
+        _rejects(RuntimeError, editor.draw_polygon, overlay, [])
+        _rejects(
+            ValueError,
+            editor.draw_bitmap_text,
+            overlay,
+            "x" * 4097,
+            0,
+            0,
+            0.0,
+            10000,
+            12000,
+        )
+        editor.clear_overlay(overlay)
+    finally:
+        editor.destroy_overlay(overlay)
+
+
+def _check_properties_categories_and_attributes(editor):
+    category = "KUA_PYTHON_SDK_CATEGORY"
+    rows = ["KUA_PYTHON_SDK_TEXT", "KUA_PYTHON_SDK_BOOL", "KUA_PYTHON_SDK_INT", "KUA_PYTHON_SDK_FLOAT"]
+    category_created = False
+    created_rows = []
+    try:
+        _rejects(ValueError, editor.property_append_category, "", category)
+        editor.property_append_category("KUA Python SDK", category)
+        category_created = True
+        editor.property_append_string_in_category(category, "SDK text", rows[0], "value Ω")
+        created_rows.append(rows[0])
+        editor.property_append_bool_in_category(category, "SDK flag", rows[1], True)
+        created_rows.append(rows[1])
+        editor.property_append_int_in_category(category, "SDK count", rows[2], 12345)
+        created_rows.append(rows[2])
+        editor.property_append_float_in_category(category, "SDK gain", rows[3], 1.25)
+        created_rows.append(rows[3])
+
+        assert editor.property_text(rows[0]) == "value Ω"
+        assert editor.property_bool(rows[1]) is True
+        assert editor.property_int(rows[2]) == 12345
+        assert editor.property_float(rows[3]) == 1.25
+
+        editor.property_set_attribute_string(rows[0], "KUA_SDK_STRING_ATTR", "Ω value")
+        editor.property_set_attribute_bool(rows[1], "KUA_SDK_BOOL_ATTR", True)
+        editor.property_set_attribute_int(rows[2], "KUA_SDK_INT_ATTR", 987)
+        editor.property_set_attribute_float(rows[3], "KUA_SDK_FLOAT_ATTR", 2.5)
+        assert editor.property_attribute_string(rows[0], "KUA_SDK_STRING_ATTR") == "Ω value"
+        assert editor.property_attribute_bool(rows[1], "KUA_SDK_BOOL_ATTR") is True
+        assert editor.property_attribute_int(rows[2], "KUA_SDK_INT_ATTR") == 987
+        assert editor.property_attribute_float(rows[3], "KUA_SDK_FLOAT_ATTR") == 2.5
+        editor.property_clear_attribute(rows[0], "KUA_SDK_STRING_ATTR")
+        _rejects(RuntimeError, editor.property_attribute_string, rows[0], "KUA_SDK_STRING_ATTR")
+    finally:
+        for name in reversed(created_rows):
+            editor.property_remove(name)
+        if category_created:
+            editor.property_remove(category)
+
+
 def check_editor():
     import dependency_probe
 
     global saved_editor
     saved_editor = editor = kua.current_editor
+    _check_graphics_overlay(editor)
     expected_dependency_version = "1.0.0" if editor.kind() == kua.EditorKind.schematic else "2.0.0"
     assert dependency_probe.VERSION == expected_dependency_version
     assert editor.path() == document_path()[1]
@@ -221,6 +316,7 @@ def check_editor():
     assert editor.property_bool("Flag") is False
     assert editor.property_int("Count") == 1 << 40
     assert editor.property_float("Gain") == 1.5
+    _check_properties_categories_and_attributes(editor)
     _rejects(ValueError, editor.property_text, "bad\0name")
     assert editor.candidate(0, 0).count == 0
     hit = editor.candidate(1, 0)
