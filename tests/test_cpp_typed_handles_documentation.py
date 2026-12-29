@@ -22,8 +22,8 @@ class CppTypedHandleDocumentationTests(unittest.TestCase):
             validate_typed_handle_docs(ROOT),
             {
                 "classes": 1,
-                "aliases": 15,
-                "tag_declarations": 12,
+                "aliases": 16,
+                "tag_declarations": 13,
                 "constants": 1,
                 "public_callables": 6,
             },

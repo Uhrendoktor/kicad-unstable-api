@@ -27,6 +27,7 @@
  * @see kua_platform_loader
  */
 #include "kiface_adapter.h"
+#include "native_preview_bridge.h"
 #include "callback_guard.h"
 #include "module_loader.h"
 #include "python_bridge.hpp"
@@ -39,10 +40,13 @@
 #include <system_error>
 #include <vector>
 
-extern "C" KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program);
-
 namespace
 {
+
+// Both proxies export KIFACE_1. With globally loaded modules its address
+// can bind to the first proxy, even when called from the other editor.
+// Use a private symbol in this image for both original and plugin lookup.
+void proxy_module_anchor() {}
 
 struct LoadedExtension
 {
@@ -54,14 +58,15 @@ struct LoadedExtension
 std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
+void* g_preview_getter{};
+void* g_symbol_opener{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
 
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
-    const auto proxy_path =
-        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto proxy_path = kua::proxy_internal::current_module_path(&proxy_module_anchor);
     if (proxy_path.empty()) {
         kua::proxy_internal::log_runtime_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
@@ -95,6 +100,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
+    g_symbol_opener = original_module.symbol(KUA_OPEN_LIBRARY_SYMBOL);
+    g_preview_getter = original_module.symbol(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL);
     g_original_module_handle = original_module.release();
     g_original_kiface = original_kiface;
     *getter_out = getter;
@@ -105,6 +112,10 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 
 namespace kua::proxy_internal
 {
+
+void* original_symbol_opener() noexcept { return g_symbol_opener; }
+
+void* original_preview_getter() noexcept { return g_preview_getter; }
 
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program)
 {
@@ -120,8 +131,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         return;
     g_extensions_initialized = true;
 
-    const auto module_path =
-        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto module_path = kua::proxy_internal::current_module_path(&proxy_module_anchor);
     if (module_path.empty())
         return;
 
@@ -184,6 +194,14 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             (void)module.release();
             continue;
         }
+        // These breadcrumbs are enabled only by the disposable exact-source smoke runner.
+        if (smoke_logging_enabled()) {
+            const std::string python_status = python.editor ? "attached" : "not-attached";
+            log_runtime_message(
+                1, ("Extension Python lifecycle: " + std::string(api->extension_id ? api->extension_id : "<unnamed>") +
+                    "|" + python_status)
+                       .c_str());
+        }
         g_extensions.push_back({module.release(), api, python});
         log_runtime_message(
             1, ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
@@ -202,6 +220,14 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // Extensions are invoked synchronously on the GUI thread. Production
         // callers defer this until initial frame UI setup has completed and
         // retain a weak wxWindow reference for the duration of the callback.
+        if (smoke_logging_enabled()) {
+            log_runtime_message(1,
+                                ("Editor lifecycle dispatch: " +
+                                 std::string(extension.api->extension_id ? extension.api->extension_id : "<unnamed>") +
+                                 "|kind=" + std::to_string(context.editor_kind) +
+                                 "|python=" + std::to_string(extension.python.editor != nullptr))
+                                    .c_str());
+        }
         kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
                                                                extension.api->on_editor_window_created, &context);
         detail::invoke_extension_callback("python editor", extension.python.editor, extension.python.instance,

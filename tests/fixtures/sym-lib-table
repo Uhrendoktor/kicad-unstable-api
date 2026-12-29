@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "KuaPreview")(type "KiCad")(uri "${KIPRJMOD}/preview.kicad_sym")(options "")(descr "Symbol Editor smoke fixture"))
+)

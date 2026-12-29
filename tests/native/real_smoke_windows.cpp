@@ -1,8 +1,11 @@
 #include "real_smoke_test_support.h"
 
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 namespace kua::smoke
@@ -85,6 +88,230 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                      : 0;
     const uint64_t unsupported_window_kind =
         panel ? state.host->windows->ui_window_create(panel, 0xFFFFFFFFu, -1, "unsupported", 0) : 0;
+
+    // Exercise the four renderer factories through the renderer-neutral Preview table.
+    // The smoke uses the currently open document as an independent snapshot source where a
+    // matching schematic/board file exists beside it. The bridge owns a separate model and view.
+    const KUA_PreviewApi* preview_api = state.host ? state.host->previews : nullptr;
+    std::array<char, 4096> document_path_buffer{};
+    const int32_t document_path_length =
+        frame_window && state.host && state.host->editor && state.host->editor->ui_document_get_path
+            ? state.host->editor->ui_document_get_path(frame_window, document_path_buffer.data(),
+                                                       static_cast<uint32_t>(document_path_buffer.size()))
+            : -1;
+
+    std::filesystem::path document_path;
+    std::filesystem::path project_path;
+    std::filesystem::path schematic_path;
+    std::filesystem::path board_path;
+    bool schematic_file_exists = false;
+    bool board_file_exists = false;
+
+    if (document_path_length > 0) {
+        document_path = std::filesystem::u8path(document_path_buffer.data());
+        project_path = document_path;
+        project_path.replace_extension(".kicad_pro");
+        schematic_path = document_path;
+        schematic_path.replace_extension(".kicad_sch");
+        board_path = document_path;
+        board_path.replace_extension(".kicad_pcb");
+
+        schematic_file_exists = std::filesystem::exists(schematic_path);
+        board_file_exists = std::filesystem::exists(board_path);
+    }
+
+    struct NativePreviewProbe
+    {
+        uint32_t kind{};
+        uint64_t preview{};
+        uint64_t window{};
+        int32_t created{-2};
+        int32_t sized{-1};
+        int32_t loaded{-2};
+        int32_t refreshed{-1};
+        int32_t viewport_read{-1};
+        int32_t viewport_set{-1};
+        int32_t destroyed{-1};
+        int32_t stale_preview{-2};
+        int32_t stale_window{-2};
+    };
+
+    std::array<NativePreviewProbe, 4> native_preview_probes{{
+        {KUA_PREVIEW_SYMBOL},
+        {KUA_PREVIEW_SCHEMATIC},
+        {KUA_PREVIEW_FOOTPRINT},
+        {KUA_PREVIEW_PCB_LAYOUT},
+    }};
+
+    const bool require_native_previews = [] {
+        const char* value = std::getenv("KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS");
+        return value && std::strcmp(value, "1") == 0;
+    }();
+
+    const auto path_to_utf8 = [](const std::filesystem::path& value) {
+        const auto utf8 = value.u8string();
+        return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    };
+    const bool schematic_editor = state.editor_kind == KUA_EDITOR_SCHEMATIC;
+    const auto symbol_file = path_to_utf8(document_path.parent_path() / "preview.kicad_sym");
+    if (require_native_previews && schematic_editor) {
+        board_path = document_path.parent_path() / "modal_properties_smoke.kicad_pcb";
+        board_file_exists = std::filesystem::exists(board_path);
+    }
+    const std::string project_path_utf8 = path_to_utf8(project_path);
+    const std::string schematic_path_utf8 = path_to_utf8(schematic_path);
+    const std::string board_path_utf8 = path_to_utf8(board_path);
+
+    for (NativePreviewProbe& probe : native_preview_probes) {
+        if (!panel || !frame_window || !preview_api || !preview_api->ui_preview_create)
+            break;
+
+        // The Blocks browser in Eeschema also needs PCBNew's board renderer.
+        // No other foreign factories are required for these workflows.
+        if (schematic_editor ? probe.kind == KUA_PREVIEW_FOOTPRINT
+                             : probe.kind == KUA_PREVIEW_SYMBOL || probe.kind == KUA_PREVIEW_SCHEMATIC)
+            continue;
+        probe.created =
+            preview_api->ui_preview_create(frame_window, panel, probe.kind, nullptr, &probe.preview, &probe.window);
+
+        if (probe.created != 1)
+            continue;
+
+        probe.sized = state.host->windows->ui_window_set_size(probe.window, 320, 220);
+
+        switch (probe.kind) {
+        case KUA_PREVIEW_SYMBOL:
+            probe.loaded = preview_api->ui_preview_load_symbol
+                               ? preview_api->ui_preview_load_symbol(probe.preview, symbol_file.c_str(), "Preview", 1,
+                                                                     KUA_PREVIEW_SYMBOL_BODY_NORMAL)
+                               : -1;
+            break;
+
+        case KUA_PREVIEW_SCHEMATIC:
+            if (schematic_file_exists && preview_api->ui_preview_load_schematic) {
+                probe.loaded = preview_api->ui_preview_load_schematic(probe.preview, project_path_utf8.c_str(),
+                                                                      schematic_path_utf8.c_str());
+            } else {
+                probe.loaded = 0;
+            }
+            break;
+
+        case KUA_PREVIEW_FOOTPRINT:
+            probe.loaded = preview_api->ui_preview_load_footprint
+                               ? preview_api->ui_preview_load_footprint(probe.preview, "KuaPreview", "Preview")
+                               : -1;
+            break;
+
+        case KUA_PREVIEW_PCB_LAYOUT:
+            if (board_file_exists && preview_api->ui_preview_load_pcb_layout) {
+                probe.loaded = preview_api->ui_preview_load_pcb_layout(probe.preview, project_path_utf8.c_str(),
+                                                                       board_path_utf8.c_str());
+            } else {
+                probe.loaded = 0;
+            }
+            break;
+
+        default:
+            probe.loaded = -1;
+            break;
+        }
+
+        if (probe.loaded == 1) {
+            probe.refreshed = preview_api->ui_preview_fit && preview_api->ui_preview_fit(probe.preview) == 1 &&
+                                      preview_api->ui_preview_refresh
+                                  ? preview_api->ui_preview_refresh(probe.preview)
+                                  : -1;
+
+            KUA_PreviewViewport viewport{};
+            viewport.struct_size = sizeof(viewport);
+            probe.viewport_read = preview_api->ui_preview_get_viewport
+                                      ? preview_api->ui_preview_get_viewport(probe.preview, &viewport)
+                                      : -1;
+            probe.viewport_set = probe.viewport_read == 1 && preview_api->ui_preview_set_viewport
+                                     ? preview_api->ui_preview_set_viewport(probe.preview, &viewport)
+                                     : -1;
+
+#if defined(KUA_SMOKE_WITH_WX)
+            wxYieldIfNeeded();
+#endif
+        }
+
+        probe.destroyed = preview_api->ui_preview_destroy ? preview_api->ui_preview_destroy(probe.preview) : -1;
+        probe.stale_preview = preview_api->ui_preview_refresh ? preview_api->ui_preview_refresh(probe.preview) : 0;
+
+        char stale_preview_class[64]{};
+        probe.stale_window = state.host->windows->ui_window_get_class_name(probe.window, stale_preview_class,
+                                                                           sizeof(stale_preview_class));
+    }
+
+    const size_t common_preview_index = schematic_editor ? 0u : 2u;
+    const size_t document_preview_index = schematic_editor ? 1u : 3u;
+    const auto& board_preview = native_preview_probes[3];
+    const bool cross_editor_board_ok =
+        !schematic_editor ||
+        (board_preview.created == 1 && board_preview.sized > 0 && board_preview.loaded == 1 &&
+         board_preview.refreshed == 1 && board_preview.viewport_read == 1 && board_preview.viewport_set == 1 &&
+         board_preview.destroyed > 0 && board_preview.stale_preview == -1 && board_preview.stale_window == -1);
+    const bool all_preview_factories_unsupported =
+        std::all_of(native_preview_probes.begin(), native_preview_probes.end(),
+                    [](const NativePreviewProbe& probe) { return probe.created == 0 || probe.created == -2; });
+    const bool expected_preview_factories_created = native_preview_probes[common_preview_index].created == 1 &&
+                                                    native_preview_probes[document_preview_index].created == 1 &&
+                                                    (!require_native_previews || cross_editor_board_ok);
+
+    const bool native_preview_lifecycle_ok = expected_preview_factories_created &&
+                                             native_preview_probes[common_preview_index].sized > 0 &&
+                                             native_preview_probes[common_preview_index].destroyed > 0 &&
+                                             native_preview_probes[common_preview_index].stale_preview == -1 &&
+                                             native_preview_probes[common_preview_index].stale_window == -1 &&
+                                             native_preview_probes[document_preview_index].sized > 0 &&
+                                             native_preview_probes[document_preview_index].destroyed > 0 &&
+                                             native_preview_probes[document_preview_index].stale_preview == -1 &&
+                                             native_preview_probes[document_preview_index].stale_window == -1;
+
+    const NativePreviewProbe& common_preview = native_preview_probes[common_preview_index];
+    const bool native_preview_common_loads_ok = common_preview.loaded == 1 && common_preview.refreshed == 1 &&
+                                                common_preview.viewport_read == 1 && common_preview.viewport_set == 1;
+
+    const bool document_file_exists = schematic_editor ? schematic_file_exists : board_file_exists;
+    const bool native_preview_document_loads_ok = document_file_exists
+                                                      ? native_preview_probes[document_preview_index].loaded == 1
+                                                      : native_preview_probes[document_preview_index].loaded == 0;
+    const auto& document_preview = native_preview_probes[document_preview_index];
+    const bool native_preview_document_seen = document_preview.loaded == 1 && document_preview.refreshed == 1 &&
+                                              document_preview.viewport_read == 1 && document_preview.viewport_set == 1;
+
+    const bool native_previews_ok =
+        (preview_api && native_preview_probes[common_preview_index].created == 0 && all_preview_factories_unsupported &&
+         !require_native_previews) ||
+        (native_preview_lifecycle_ok && native_preview_common_loads_ok && native_preview_document_loads_ok &&
+         (!require_native_previews || native_preview_document_seen));
+
+    if (require_native_previews) {
+        for (const auto& probe : native_preview_probes) {
+            if (probe.created == -2)
+                continue;
+
+            const std::string details =
+                "kind=" + std::to_string(probe.kind) + " create=" + std::to_string(probe.created) +
+                " size=" + std::to_string(probe.sized) + " load=" + std::to_string(probe.loaded) +
+                " refresh=" + std::to_string(probe.refreshed) + " viewport=" + std::to_string(probe.viewport_read) +
+                "/" + std::to_string(probe.viewport_set) + " destroy=" + std::to_string(probe.destroyed) +
+                " stale=" + std::to_string(probe.stale_preview) + "/" + std::to_string(probe.stale_window);
+            record("native-preview-probe", state.editor_kind, details.c_str());
+        }
+    }
+
+    if (require_native_previews && !native_previews_ok)
+        record("native-preview-bridge-failed", state.editor_kind,
+               "owning KIFACE failed its two renderer factories, model/viewport operations or lifetime checks");
+    else if (expected_preview_factories_created)
+        record("native-preview-bridge-live", state.editor_kind,
+               "owning KIFACE renderer pair created; model loads, viewport and lifecycle checked");
+    else if (all_preview_factories_unsupported)
+        record("native-preview-bridge-unsupported", state.editor_kind,
+               "stock KIFACE modules do not contain the optional KUA bridge");
+
     const uint64_t notebook =
         panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
     const uint64_t page =
@@ -470,6 +697,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     result.sizer_replacement_ok = sizer_replacement_ok;
     result.sizer_owner_destroyed_ok = sizer_owner_destroyed_ok;
     result.sizer_ownership_ok = sizer_ownership_ok;
+    result.native_previews_ok = native_previews_ok;
 #if defined(KUA_SMOKE_WITH_WX)
     result.new_root_sizer = new_root_sizer;
     result.new_nested_sizer = new_nested_sizer;

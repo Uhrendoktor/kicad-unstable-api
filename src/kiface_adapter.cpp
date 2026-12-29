@@ -2,6 +2,10 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
+#if !defined(KUA_TEST_KIFACE_TYPES)
+#include "native_preview_bridge.h"
+#endif
+
 #if defined(KUA_TEST_KIFACE_TYPES)
 #include "test_kiface_contract.hpp"
 #else
@@ -15,6 +19,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -22,6 +27,37 @@
 #define KUA_EXPORT __declspec(dllexport)
 #else
 #define KUA_EXPORT __attribute__((visibility("default")))
+#endif
+
+#if !defined(KUA_TEST_KIFACE_TYPES)
+namespace
+{
+
+const KUA_NativePreviewBridgeV1* nativePreviewBridgeFor(KIFACE* aOriginal)
+{
+    if (!aOriginal)
+        return nullptr;
+
+    // The loader already retains the exact module. Looking up an object's
+    // address fails for heap-allocated interfaces and can reopen the wrong DSO.
+    auto getter = reinterpret_cast<KUA_NativePreviewGetter>(kua::proxy_internal::original_preview_getter());
+    if (!getter)
+        return nullptr;
+
+    const KUA_NativePreviewBridgeV1* bridge = getter();
+
+    if (!bridge || bridge->abi_version != KUA_NATIVE_PREVIEW_BRIDGE_ABI_VERSION ||
+        bridge->struct_size < sizeof(KUA_NativePreviewBridgeV1) ||
+        (bridge->editor_kind != KUA_EDITOR_SCHEMATIC && bridge->editor_kind != KUA_EDITOR_PCB) ||
+        !bridge->supported_kinds || !bridge->create || !bridge->fit || !bridge->refresh || !bridge->get_viewport ||
+        !bridge->set_viewport || !bridge->destroy) {
+        return nullptr;
+    }
+
+    return bridge;
+}
+
+} // namespace
 #endif
 
 class KIFACE_PROXY final : public KIFACE
@@ -43,7 +79,10 @@ class KIFACE_PROXY final : public KIFACE
         if (kua::proxy_internal::smoke_logging_enabled())
             kua::proxy_internal::log_runtime_message(1, "Preserved original KIFACE OnKifaceStart succeeded.");
 
-        kua::proxy_internal::initialize_extensions(program, kiway);
+        // KiWAY also starts a KIFACE for service-only requests (for example
+        // a PCB preview in Eeschema). Do not initialize the same extensions
+        // against a second host and overwrite their active editor callbacks.
+        m_program = program;
         return true;
     }
 
@@ -72,8 +111,13 @@ class KIFACE_PROXY final : public KIFACE
             return nullptr;
 
         wxWindow* window = m_original->CreateKiWindow(parent, class_id, kiway, control_bits);
-        if (window)
+        if (window) {
+            if (!m_extensions_started) {
+                m_extensions_started = true;
+                kua::proxy_internal::initialize_extensions(m_program, kiway);
+            }
             kua::proxy_internal::notify_editor_window_created(window, class_id, m_program, kiway);
+        }
         return window;
     }
 
@@ -86,7 +130,24 @@ class KIFACE_PROXY final : public KIFACE
                                    source_file, errors);
     }
 
-    void* IfaceOrAddress(int data_id) override { return m_original ? m_original->IfaceOrAddress(data_id) : nullptr; }
+    void* IfaceOrAddress(int data_id) override
+    {
+#if !defined(KUA_TEST_KIFACE_TYPES)
+        if (data_id == KUA_NATIVE_PREVIEW_BRIDGE_SERVICE_ID) {
+            const KUA_NativePreviewBridgeV1* bridge = nativePreviewBridgeFor(m_original);
+            if (kua::proxy_internal::smoke_logging_enabled()) {
+                const std::string message =
+                    "native-preview-service|editor=" + std::to_string(kua::proxy_internal::current_editor_kind()) +
+                    "|original=" + std::to_string(m_original != nullptr) +
+                    "|getter=" + std::to_string(kua::proxy_internal::original_preview_getter() != nullptr) +
+                    "|bridge=" + std::to_string(bridge != nullptr);
+                kua::proxy_internal::log_runtime_message(1, message.c_str());
+            }
+            return const_cast<KUA_NativePreviewBridgeV1*>(bridge);
+        }
+#endif
+        return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
+    }
 
     void GetActions(std::vector<TOOL_ACTION*>& actions) const override
     {
@@ -150,6 +211,7 @@ class KIFACE_PROXY final : public KIFACE
   private:
     KIFACE* m_original{};
     PGM_BASE* m_program{};
+    bool m_extensions_started{};
 };
 
 namespace

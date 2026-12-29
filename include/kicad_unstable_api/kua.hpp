@@ -23,6 +23,7 @@
  */
 
 #include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/preview_client.hpp>
 #include <kicad_unstable_api/selection_subscription.hpp>
 #include <kicad_unstable_api/typed_handles.hpp>
 #include <wx/settings.h>

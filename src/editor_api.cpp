@@ -10,6 +10,7 @@
 #include <project/net_settings.h>
 #include <netclass.h>
 #include <eda_draw_frame.h>
+#include <widgets/properties_panel.h>
 #include <base_screen.h>
 #if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
 #include <board.h>
@@ -1144,6 +1145,13 @@ int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char*
 
     selection.SetIsHover(false);
     draw_frame->Refresh();
+    // Programmatic selection bypasses the interactive selection tool's UI
+    // notification. Ask the owning editor to rebuild its own fields before
+    // observers append any extension properties for this selection.
+    if (selection_matches && currently_selected != (selected != 0)) {
+        if (auto* panel = draw_frame->GetPropertiesPanel(); panel && !panel->IsBeingDeleted())
+            panel->UpdateData();
+    }
     return selection_matches ? 1 : 0;
 }
 
@@ -1199,6 +1207,10 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
         return -1;
 
     draw_frame->Refresh();
+    if (!selected_items.empty()) {
+        if (auto* panel = draw_frame->GetPropertiesPanel(); panel && !panel->IsBeingDeleted())
+            panel->UpdateData();
+    }
     return 1;
 }
 

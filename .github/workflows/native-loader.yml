@@ -14,6 +14,13 @@ on:
         required: false
         default: false
         type: boolean
+      native_preview_overlay:
+        description: >-
+          Build the pinned KiCad Eeschema and PCBNew KIFACEs with KUA's optional native
+          preview source overlay, then require all four native factories in live smoke.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -21,7 +28,8 @@ permissions:
 concurrency:
   # Portable checkpoints must not cancel a running exact-source editor build.
   group: native-loader-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[full-editor-validation]') && '-portable' || '' }}
-  cancel-in-progress: true
+  # A follow-up consumer check should reuse the current build's compiler cache.
+  cancel-in-progress: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[blocks-preview-validation]') }}
 
 jobs:
   format-pr-source:
@@ -104,15 +112,18 @@ jobs:
   real-kicad-linux:
     if: >-
       (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[full-editor-validation]')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.full_editor_validation || inputs.native_preview_overlay)) ||
       (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'full-editor-validation'))
+       (contains(github.event.pull_request.labels.*.name, 'full-editor-validation') ||
+        contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
+      KUA_NATIVE_PREVIEW_OVERLAY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-preview-overlay]')) || (github.event_name == 'workflow_dispatch' && inputs.native_preview_overlay) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')) }}
       KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
+      KUA_WX_SOURCE_VERSION: 3.4.0+dfsg-2~kicad26.04.1
       KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
@@ -139,6 +150,9 @@ jobs:
             libprotobuf-dev protobuf-compiler swig python3-pip python3-venv
             libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth strace
           "
+          if [ "$KUA_NATIVE_PREVIEW_OVERLAY" = "true" ]; then
+            packages="$packages ccache"
+          fi
           apt_options="-o Acquire::http::Timeout=30
             -o Acquire::https::Timeout=30
             -o Acquire::Retries=3
@@ -197,11 +211,21 @@ jobs:
           test "$installed_version" = "$package_version"
           echo "Installed KiCad nightly package: $installed_version"
 
+      # Only reuse development packages from the identical distribution and
+      # source revision. Verify them against the installed runtime on every run.
+      - name: Restore matching wxWidgets development packages
+        id: wx-dev
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/wx-dev
+          key: wx-dev-ubuntu26-amd64-${{ env.KUA_WX_SOURCE_VERSION }}
+
       - name: Build matching wxWidgets 3.4 development packages from the KiCad PPA source
+        if: steps.wx-dev.outputs.cache-hit != 'true'
         timeout-minutes: 35
         run: |
           set -eu
-          wx_source_version="3.4.0+dfsg-2~kicad26.04.1"
+          wx_source_version="$KUA_WX_SOURCE_VERSION"
           runtime_version="$(dpkg-query -W -f='${Version}' libwxgtk3.4-0)"
           test "$runtime_version" = "$wx_source_version"
 
@@ -217,6 +241,18 @@ jobs:
           cd "$source_dir"
           dpkg-buildpackage -b -us -uc -j2
 
+          mkdir -p "$GITHUB_WORKSPACE/.cache/wx-dev"
+          cp "$work_dir/wx3.4-headers_${wx_source_version}_all.deb" \
+             "$work_dir/libwxgtk3.4-dev_${wx_source_version}_amd64.deb" \
+             "$work_dir/libwxgtk-webview3.4-dev_${wx_source_version}_amd64.deb" \
+             "$GITHUB_WORKSPACE/.cache/wx-dev/"
+
+      - name: Verify and install wxWidgets headers for the pinned runtime
+        run: |
+          set -eu
+          wx_source_version="$KUA_WX_SOURCE_VERSION"
+          test "$(dpkg-query -W -f='${Version}' libwxgtk3.4-0)" = "$wx_source_version"
+          work_dir="$GITHUB_WORKSPACE/.cache/wx-dev"
           headers_deb="$(find "$work_dir" -maxdepth 1 -type f -name "wx3.4-headers_${wx_source_version}_all.deb" -print -quit)"
           gtk_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
           webview_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk-webview3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
@@ -256,6 +292,13 @@ jobs:
             *"wx_gtk3u_core-3.4"*) ;;
             *) echo "::error::wx-config does not select wxWidgets 3.4 libraries"; exit 1 ;;
           esac
+
+      - name: Save verified wxWidgets development packages
+        if: steps.wx-dev.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/wx-dev
+          key: wx-dev-ubuntu26-amd64-${{ env.KUA_WX_SOURCE_VERSION }}
 
       - name: Fetch exact KiCad source for matching headers and generated build metadata
         run: |
@@ -343,6 +386,82 @@ jobs:
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
 
+      - name: Preserve stock Eeschema and PCBNew KIFACEs for final restoration
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/kua-stock-kifaces"
+          cp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_eeschema.kiface"
+          cp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_pcbnew.kiface"
+          echo "KUA_STOCK_KIFACE_DIR=$RUNNER_TEMP/kua-stock-kifaces" >> "$GITHUB_ENV"
+
+      # Compiling both KIFACEs from scratch takes most of the job budget.
+      # Save the compiler cache before smoke so a failing probe is cheap to retry.
+      - name: Restore pinned KiCad object cache
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        id: preview-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/kua-ccache
+          key: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-${{ hashFiles('src/native_preview_bridge*', 'include/kicad_unstable_api/extension_api.h', 'cmake/kicad-native-preview-inject.cmake') }}
+          restore-keys: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-
+
+      - name: Build source-injected native preview KIFACEs
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        timeout-minutes: 95
+        run: |
+          set -eu
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.cache/kua-ccache"
+          export CCACHE_MAXSIZE=1G
+          cmake -S .cache/kicad-source -B .cache/kicad-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DKICAD_USE_CMAKE_FINDPROTOBUF=ON \
+            -DKICAD_USE_PCH=OFF \
+            -DKICAD_SCRIPTING_WXPYTHON=OFF \
+            -DKICAD_BUILD_QA_TESTS=OFF \
+            -DKICAD_BUILD_I18N=OFF \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kicad-native-preview-inject.cmake"
+          cmake --build .cache/kicad-build --target eeschema_kiface pcbnew_kiface --parallel 2
+
+          ccache --show-stats
+
+      - name: Save pinned KiCad object cache
+        if: always() && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && steps.preview-cache.outputs.cache-hit != 'true' && steps.preview-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/kua-ccache
+          key: ${{ steps.preview-cache.outputs.cache-primary-key }}
+
+      - name: Install source-injected KIFACEs in the disposable runtime
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        run: |
+          set -eu
+          eeschema_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_eeschema.so' -o -name '_eeschema.kiface' \) -print -quit)"
+          pcbnew_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_pcbnew.so' -o -name '_pcbnew.kiface' \) -print -quit)"
+          test -n "$eeschema_module"
+          test -n "$pcbnew_module"
+
+          nm -D --defined-only "$eeschema_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
+          nm -D --defined-only "$pcbnew_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
+          echo "Verified the two owner-KIFACE native preview bridge exports."
+
+          build_lib_dirs="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)"
+          export LD_LIBRARY_PATH="$KUA_GAL_LIBRARY_DIR:$build_lib_dirs:${LD_LIBRARY_PATH:-}"
+          for module in "$eeschema_module" "$pcbnew_module"; do
+            unresolved="$(ldd "$module" | grep 'not found' || true)"
+            if [ -n "$unresolved" ]; then
+              echo "::error::Injected KIFACE dependencies are unresolved:"
+              printf '%s\n' "$unresolved"
+              exit 1
+            fi
+          done
+
+          cp "$eeschema_module" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
+          cp "$pcbnew_module" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
+          echo "KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "Installed source-injected Eeschema and PCBNew modules for live smoke."
+
       - name: Verify original KIFACE wxWidgets imports against the packaged runtime
         run: |
           set -eu
@@ -364,7 +483,7 @@ jobs:
               if [ "$provider" != true ]; then
                 echo "::error::$(basename "$module") imports wxEvtHandler::WXReservedEvtHandler1(void*), but no wxWidgets 3.4 runtime library exports it."
                 echo "This is an ABI mismatch inside the packaged KiCad editor/KIFACE pair, before KUA is loaded."
-                printf '%s\\n' "$required"
+                printf '%s\n' "$required"
                 exit 1
               fi
             fi
@@ -473,6 +592,7 @@ jobs:
             -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
           cmake --build build/smoke-extension --target \
             kua_real_smoke_extension kua_c_capability_example kua_cpp_wxwidgets_example \
+            kua_cpp_native_previews_example kua_footprint_preview_example \
             kua_cpp_selection_subscription_example kua_cpp_sdk_test kua_extension_api_c_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test \
             kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
           ctest --test-dir build/smoke-extension -C Release --output-on-failure
@@ -517,6 +637,8 @@ jobs:
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
           KUA_SMOKE_LD_DEBUG: "1"
+          KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS: ${{ env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && '1' || '0' }}
+          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH || env.LD_LIBRARY_PATH }}
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/kua-venv/bin/python" tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
@@ -534,6 +656,47 @@ jobs:
             --timeout 180 \
             --graceful-exit \
             --shutdown-timeout 45
+
+      # Opt-in consumer check only. Pin the source of the test driver as well as
+      # the extension. Never execute an arbitrary PR head or a moving branch.
+      - name: Exercise the Blocks dock against the real preview modules
+        if: >-
+          !cancelled() && github.event_name == 'push' && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' &&
+          contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
+          env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH != ''
+        timeout-minutes: 10
+        env:
+          # Keep the live consumer on the exact native integration revision validated by Blocks CI.
+          BLOCKS_REVISION: 6c559da551a48bc1f88e165dabf79d0500da2e3d
+          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
+        run: |
+          set -eu
+          git init .cache/blocks
+          git -C .cache/blocks fetch --depth=1 https://github.com/Uhrendoktor/kicad-blocks.git "$BLOCKS_REVISION"
+          git -C .cache/blocks checkout --detach FETCH_HEAD
+          test "$(git -C .cache/blocks rev-parse HEAD)" = "$BLOCKS_REVISION"
+          sh .cache/blocks/native/tests/live_capture.sh
+
+      - name: Export Blocks live gallery and Eeschema log
+        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: blocks-live-gal-previews
+          path: build/blocks-preview-images/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Restore stock KiCad KIFACEs
+        if: always() && env.KUA_STOCK_KIFACE_DIR != ''
+        run: |
+          set -eu
+          if [ -f "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" ]; then
+            cp "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
+          fi
+          if [ -f "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" ]; then
+            cp "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
+          fi
+          echo "Restored stock nightly KIFACEs."
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
         run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics --require-cpp-wx-lifecycle

@@ -274,10 +274,14 @@ int main()
     check(iface->OnKifaceStart(&program, 9, &kiway), "successful native startup not propagated");
     check(g.calls[Start] == 2 && g.started_program == &program && g.start_bits == 9 && g.started_kiway == &kiway,
           "startup args mismatch");
-    check(g.initialize_count == 1 && g.initialized_program == &program && g.initialized_kiway == &kiway,
-          "extension initialization hook mismatch");
+    check(g.initialize_count == 0, "service-only KIFACE started editor extensions");
+    g.window_result = nullptr;
+    check(!iface->CreateKiWindow(&parent, 124, &kiway, 6) && g.initialize_count == 0,
+          "failed window creation started extensions");
     g.window_result = &frame;
     check(iface->CreateKiWindow(&parent, 123, &kiway, 5) == &frame, "window result mismatch");
+    check(g.initialize_count == 1 && g.initialized_program == &program && g.initialized_kiway == &kiway,
+          "extension initialization hook mismatch");
     check(g.create_parent == &parent && g.create_id == 123 && g.create_kiway == &kiway && g.create_bits == 5,
           "window arguments mismatch");
     check(g.window_count == 1 && g.notified_window == &frame && g.notified_id == 123 &&

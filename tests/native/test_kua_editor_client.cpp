@@ -89,6 +89,17 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     fail_second = false;
     api.ui_symbol_editor_open = [](std::uint64_t f) { return f; };
     assert(client.open_symbol_editor() == token);
+    const std::string catalog = "/tmp/power.kicad_sym";
+    assert(!client.open_library_symbol("Power", "Regulator", catalog));
+    api.ui_symbol_editor_open_symbol = [](uint64_t f, const char* lib, const char* item, const char* file) {
+        assert(f == frame && std::string(lib) == "Power" && std::string(item) == "Regulator");
+        return std::string(file) == "/tmp/power.kicad_sym" ? frame : UINT64_C(0);
+    };
+    assert(client.open_library_symbol("Power", "Regulator", catalog) == token);
+    assert(!client.open_library_symbol("Power", "Regulator", "/other"));
+    assert(!client.open_library_symbol("Power", std::string("Regulator\0x", 11), catalog));
+    assert(!client.open_library_symbol("", "Regulator", catalog));
+    assert(!client.open_library_symbol(std::string(256, 'x'), "Regulator", catalog));
 
     host.editor_kind = KUA_EDITOR_PCB;
     api.ui_board_get_item_counts = [](std::uint64_t, std::uint64_t* f, std::uint64_t* t, std::uint64_t* d,

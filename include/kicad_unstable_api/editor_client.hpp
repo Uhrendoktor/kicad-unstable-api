@@ -660,6 +660,26 @@ class editor_client final
         return root ? std::optional<window_handle>(root) : std::nullopt;
     }
 
+    /**
+     * @brief Activate a specific library item after verifying its backing file.
+     * @param library Library nickname in the owning project's table.
+     * @param name Exact symbol name.
+     * @param file Absolute UTF-8 path to the catalog.
+     * @return Borrowed Symbol Editor root on success, nullopt if unavailable, unsafe or rejected.
+     * @see KUA_EditorApi::ui_symbol_editor_open_symbol
+     */
+    [[nodiscard]] std::optional<window_handle> open_library_symbol(const std::string& library, const std::string& name,
+                                                                   const std::string& file) const noexcept
+    {
+        if (!m_api || !m_api->ui_symbol_editor_open_symbol || library.empty() || name.empty() || file.empty() ||
+            library.size() > 255 || name.size() > 255 || file.size() > 4095 || !detail::valid_string(library) ||
+            !detail::valid_string(name) || !detail::valid_string(file))
+            return std::nullopt;
+        const window_handle root(
+            m_api->ui_symbol_editor_open_symbol(m_frame.value(), library.c_str(), name.c_str(), file.c_str()));
+        return root ? std::optional<window_handle>(root) : std::nullopt;
+    }
+
     /** @brief Count native action descriptors. @return Count including zero, or nullopt on failure. */
     [[nodiscard]] std::optional<std::uint32_t> action_count() const noexcept
     {
