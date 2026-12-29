@@ -123,6 +123,7 @@ jobs:
     env:
       KUA_NATIVE_PREVIEW_OVERLAY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-preview-overlay]')) || (github.event_name == 'workflow_dispatch' && inputs.native_preview_overlay) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')) }}
       KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
+      KUA_WX_SOURCE_VERSION: 3.4.0+dfsg-2~kicad26.04.1
       KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
@@ -210,11 +211,21 @@ jobs:
           test "$installed_version" = "$package_version"
           echo "Installed KiCad nightly package: $installed_version"
 
+      # Only reuse development packages from the identical distribution and
+      # source revision. Verify them against the installed runtime on every run.
+      - name: Restore matching wxWidgets development packages
+        id: wx-dev
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/wx-dev
+          key: wx-dev-ubuntu26-amd64-${{ env.KUA_WX_SOURCE_VERSION }}
+
       - name: Build matching wxWidgets 3.4 development packages from the KiCad PPA source
+        if: steps.wx-dev.outputs.cache-hit != 'true'
         timeout-minutes: 35
         run: |
           set -eu
-          wx_source_version="3.4.0+dfsg-2~kicad26.04.1"
+          wx_source_version="$KUA_WX_SOURCE_VERSION"
           runtime_version="$(dpkg-query -W -f='${Version}' libwxgtk3.4-0)"
           test "$runtime_version" = "$wx_source_version"
 
@@ -230,6 +241,18 @@ jobs:
           cd "$source_dir"
           dpkg-buildpackage -b -us -uc -j2
 
+          mkdir -p "$GITHUB_WORKSPACE/.cache/wx-dev"
+          cp "$work_dir/wx3.4-headers_${wx_source_version}_all.deb" \
+             "$work_dir/libwxgtk3.4-dev_${wx_source_version}_amd64.deb" \
+             "$work_dir/libwxgtk-webview3.4-dev_${wx_source_version}_amd64.deb" \
+             "$GITHUB_WORKSPACE/.cache/wx-dev/"
+
+      - name: Verify and install wxWidgets headers for the pinned runtime
+        run: |
+          set -eu
+          wx_source_version="$KUA_WX_SOURCE_VERSION"
+          test "$(dpkg-query -W -f='${Version}' libwxgtk3.4-0)" = "$wx_source_version"
+          work_dir="$GITHUB_WORKSPACE/.cache/wx-dev"
           headers_deb="$(find "$work_dir" -maxdepth 1 -type f -name "wx3.4-headers_${wx_source_version}_all.deb" -print -quit)"
           gtk_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
           webview_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk-webview3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
@@ -269,6 +292,13 @@ jobs:
             *"wx_gtk3u_core-3.4"*) ;;
             *) echo "::error::wx-config does not select wxWidgets 3.4 libraries"; exit 1 ;;
           esac
+
+      - name: Save verified wxWidgets development packages
+        if: steps.wx-dev.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/wx-dev
+          key: wx-dev-ubuntu26-amd64-${{ env.KUA_WX_SOURCE_VERSION }}
 
       - name: Fetch exact KiCad source for matching headers and generated build metadata
         run: |

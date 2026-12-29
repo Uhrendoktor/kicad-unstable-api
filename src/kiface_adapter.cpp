@@ -79,7 +79,10 @@ class KIFACE_PROXY final : public KIFACE
         if (kua::proxy_internal::smoke_logging_enabled())
             kua::proxy_internal::log_runtime_message(1, "Preserved original KIFACE OnKifaceStart succeeded.");
 
-        kua::proxy_internal::initialize_extensions(program, kiway);
+        // KiWAY also starts a KIFACE for service-only requests (for example
+        // a PCB preview in Eeschema). Do not initialize the same extensions
+        // against a second host and overwrite their active editor callbacks.
+        m_program = program;
         return true;
     }
 
@@ -108,8 +111,13 @@ class KIFACE_PROXY final : public KIFACE
             return nullptr;
 
         wxWindow* window = m_original->CreateKiWindow(parent, class_id, kiway, control_bits);
-        if (window)
+        if (window) {
+            if (!m_extensions_started) {
+                m_extensions_started = true;
+                kua::proxy_internal::initialize_extensions(m_program, kiway);
+            }
             kua::proxy_internal::notify_editor_window_created(window, class_id, m_program, kiway);
+        }
         return window;
     }
 
@@ -203,6 +211,7 @@ class KIFACE_PROXY final : public KIFACE
   private:
     KIFACE* m_original{};
     PGM_BASE* m_program{};
+    bool m_extensions_started{};
 };
 
 namespace
