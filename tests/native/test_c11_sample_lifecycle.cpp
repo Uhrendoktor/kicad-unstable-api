@@ -22,6 +22,8 @@ void* g_window_callback_data = nullptr;
 int32_t g_notebook_page_count = 0;
 int32_t g_notebook_selection = 0;
 std::string g_notebook_page_text;
+int32_t g_list_column_count = 0;
+int32_t g_list_item_count = 0;
 
 #define CHECK(condition)                                                                                               \
     do {                                                                                                               \
@@ -296,6 +298,68 @@ int32_t choice_get_selection(uint64_t)
     return 1;
 }
 
+int32_t list_ctrl_append_column(uint64_t, const char*, int32_t)
+{
+    record("list_ctrl_append_column");
+    return g_list_column_count++;
+}
+
+int32_t list_ctrl_insert_item(uint64_t, uint32_t index, const char*)
+{
+    record("list_ctrl_insert_item");
+    ++g_list_item_count;
+    return static_cast<int32_t>(index);
+}
+
+int32_t list_ctrl_set_item_text(uint64_t, uint32_t, uint32_t, const char*)
+{
+    record("list_ctrl_set_item_text");
+    return 1;
+}
+
+int32_t list_ctrl_get_item_text(uint64_t, uint32_t, uint32_t, char* buffer, uint32_t capacity)
+{
+    record("list_ctrl_get_item_text");
+    if (!buffer || capacity == 0)
+        return -1;
+    copy_utf8(buffer, capacity, "10k");
+    return 1;
+}
+
+int32_t list_ctrl_delete_item(uint64_t, uint32_t)
+{
+    record("list_ctrl_delete_item");
+    if (g_list_item_count <= 0)
+        return -1;
+    --g_list_item_count;
+    return 1;
+}
+
+int32_t list_ctrl_delete_all_items(uint64_t)
+{
+    record("list_ctrl_delete_all_items");
+    g_list_item_count = 0;
+    return 1;
+}
+
+int32_t list_ctrl_get_item_count(uint64_t)
+{
+    record("list_ctrl_get_item_count");
+    return g_list_item_count;
+}
+
+int32_t list_ctrl_set_item_selected(uint64_t, uint32_t, int32_t)
+{
+    record("list_ctrl_set_item_selected");
+    return 1;
+}
+
+int32_t list_ctrl_get_selected_item(uint64_t)
+{
+    record("list_ctrl_get_selected_item");
+    return 1;
+}
+
 int32_t choice_get_string_selection(uint64_t, char* buffer, uint32_t capacity)
 {
     record("choice_get_string_selection");
@@ -359,6 +423,15 @@ int main()
     windows.ui_choice_get_count = &choice_get_count;
     windows.ui_choice_get_selection = &choice_get_selection;
     windows.ui_choice_get_string_selection = &choice_get_string_selection;
+    windows.ui_list_ctrl_append_column = &list_ctrl_append_column;
+    windows.ui_list_ctrl_insert_item = &list_ctrl_insert_item;
+    windows.ui_list_ctrl_set_item_text = &list_ctrl_set_item_text;
+    windows.ui_list_ctrl_get_item_text = &list_ctrl_get_item_text;
+    windows.ui_list_ctrl_delete_item = &list_ctrl_delete_item;
+    windows.ui_list_ctrl_delete_all_items = &list_ctrl_delete_all_items;
+    windows.ui_list_ctrl_get_item_count = &list_ctrl_get_item_count;
+    windows.ui_list_ctrl_set_item_selected = &list_ctrl_set_item_selected;
+    windows.ui_list_ctrl_get_selected_item = &list_ctrl_get_selected_item;
 
     KUA_HostApi host{};
     host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -408,13 +481,24 @@ int main()
     CHECK(count_call("notebook_get_page_text") == 1);
     CHECK(g_notebook_page_count == 1);
 #elif KUA_C11_SAMPLE_LIFECYCLE_KIND == 3
-    CHECK(count_call("create") == 5);
+    CHECK(count_call("create") == 6);
     CHECK(count_call("text_ctrl_set_value") == 1);
     CHECK(count_call("check_box_set_value") == 1);
     CHECK(count_call("choice_append") == 2);
     CHECK(count_call("get_size") == 1);
     CHECK(count_call("get_position") == 1);
     CHECK(count_call("set_focus") == 1);
+    CHECK(count_call("list_ctrl_append_column") == 2);
+    CHECK(count_call("list_ctrl_insert_item") == 2);
+    CHECK(count_call("list_ctrl_set_item_text") == 1);
+    CHECK(count_call("list_ctrl_get_item_text") == 1);
+    CHECK(count_call("list_ctrl_set_item_selected") == 1);
+    CHECK(count_call("list_ctrl_get_selected_item") == 1);
+    CHECK(count_call("list_ctrl_get_item_count") == 2);
+    CHECK(count_call("list_ctrl_delete_item") == 1);
+    CHECK(count_call("list_ctrl_delete_all_items") == 1);
+    CHECK(g_list_column_count == 2);
+    CHECK(g_list_item_count == 0);
 #else
 #error "KUA_C11_SAMPLE_LIFECYCLE_KIND must select one of the compiled C11 sample modules"
 #endif

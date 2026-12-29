@@ -24,6 +24,12 @@ _Static_assert(sizeof(KUA_CoreApi) >= sizeof(void (*)(int32_t, const char*)),
 _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
                "Graphics capability must have a fixed C function-table layout");
 _Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
+_Static_assert(KUA_UI_WINDOW_LIST_CTRL == 10, "List control kind must remain stable");
+_Static_assert(offsetof(KUA_WindowsApi, ui_list_ctrl_append_column) > offsetof(KUA_WindowsApi, ui_notebook_delete_page),
+               "List control operations must append after the existing Windows capability table");
+_Static_assert(offsetof(KUA_WindowsApi, ui_list_ctrl_get_selected_item) >
+                   offsetof(KUA_WindowsApi, ui_list_ctrl_set_item_selected),
+               "List selection query must remain last in the append-only list-control tail");
 /* New Editor capability members must remain append-only to preserve all prior offsets. */
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
