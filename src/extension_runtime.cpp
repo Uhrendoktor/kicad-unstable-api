@@ -40,10 +40,13 @@
 #include <system_error>
 #include <vector>
 
-extern "C" KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program);
-
 namespace
 {
+
+// Both proxies export KIFACE_1. With globally loaded modules its address
+// can bind to the first proxy, even when called from the other editor.
+// Use a private symbol in this image for both original and plugin lookup.
+void proxy_module_anchor() {}
 
 struct LoadedExtension
 {
@@ -62,8 +65,7 @@ bool g_extensions_shutdown = false;
 
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
-    const auto proxy_path =
-        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto proxy_path = kua::proxy_internal::current_module_path(&proxy_module_anchor);
     if (proxy_path.empty()) {
         kua::proxy_internal::log_runtime_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
@@ -125,8 +127,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         return;
     g_extensions_initialized = true;
 
-    const auto module_path =
-        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto module_path = kua::proxy_internal::current_module_path(&proxy_module_anchor);
     if (module_path.empty())
         return;
 
