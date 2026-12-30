@@ -50,10 +50,12 @@ struct KUA_NativePreviewBridgeV1
 using KUA_NativePreviewGetter = const KUA_NativePreviewBridgeV1* (*)();
 
 // Private, exact-build interface. The proxy checks all editor tokens before crossing the DSO boundary.
-struct KUA_SchematicBridgeV1
+struct KUA_SchematicBridgeV2
 {
     int32_t (*place)(void*, const char*, const char*, const char*, const char*, const char*);
     int32_t (*pick)(void*, const char*, const char*, double, double);
     int32_t (*symbol)(void*, const char*, const char*, const char*, int32_t);
+    void* (*properties)(void*, char*, uint32_t);
+    void* (*preferences)(void*, int32_t, int32_t*);
 };
-using KUA_SchematicBridgeGetter = const KUA_SchematicBridgeV1* (*)();
+using KUA_SchematicBridgeGetter = const KUA_SchematicBridgeV2* (*)();

@@ -2,6 +2,7 @@
 #include "native_preview_bridge.h"
 
 #include <sch_edit_frame.h>
+#include <dialogs/dialog_symbol_properties.h>
 #include <sch_screen.h>
 #include <sch_symbol.h>
 #include <sch_pin.h>
@@ -39,8 +40,16 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
     }
     int32_t count = 0;
     for (auto* item : frame->GetScreen()->Items().OfType(SCH_SYMBOL_T)) {
-        if (item)
+        if (item) {
+            if (step == 5) {
+                DIALOG_SYMBOL_PROPERTIES dialog(frame, static_cast<SCH_SYMBOL*>(item));
+                dialog.Show();
+                auto* page = wxWindow::FindWindowByName("kicad.blocks.symbol-page", &dialog);
+                dialog.Hide();
+                return page ? 1 : 0;
+            }
             ++count;
+        }
     }
     if (step == 3 && count == 1)
         frame->GetScreen()->SetContentModified(false);

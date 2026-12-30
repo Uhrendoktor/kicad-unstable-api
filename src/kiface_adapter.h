@@ -3,7 +3,7 @@
 #include "kicad_unstable_api/extension_api.h"
 #include "kicad_unstable_api/schematic_tools.h"
 
-struct KUA_SchematicBridgeV1;
+struct KUA_SchematicBridgeV2;
 
 struct KIFACE;
 class PGM_BASE;
@@ -16,7 +16,8 @@ namespace kua::proxy_internal
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program);
 void* original_preview_getter() noexcept;
 void* original_symbol_opener() noexcept;
-const KUA_SchematicBridgeV1* schematic_bridge() noexcept;
+const KUA_SchematicBridgeV2* schematic_bridge() noexcept;
+const KUA_SchematicUiV1* schematic_ui() noexcept;
 const KUA_SchematicToolsV1* schematic_tools() noexcept;
 bool smoke_logging_enabled();
 void log_runtime_message(int level, const char* message);

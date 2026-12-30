@@ -3004,6 +3004,28 @@ namespace kua::proxy_internal
 {
 KUA_HostApi make_host_api() { return make_host_api_internal(); }
 
+const KUA_SchematicUiV1* schematic_ui() noexcept
+{
+    if (kEditorKind != KUA_EDITOR_SCHEMATIC || !schematic_bridge())
+        return nullptr;
+    static const KUA_SchematicUiV1 ui{
+        [](uint64_t frame, char* uuid, uint32_t capacity) -> uint64_t {
+            EditorFrameAccess access{};
+            if (!uuid || capacity < 37 || !resolve_editor_frame_access(frame, &access))
+                return 0;
+            auto* book = static_cast<wxWindow*>(schematic_bridge()->properties(access.frame, uuid, capacity));
+            return book ? register_ui_window(book, access.frame) : 0;
+        },
+        [](uint64_t frame, int32_t manager, int32_t* anchor) -> uint64_t {
+            EditorFrameAccess access{};
+            if (!anchor || (manager != 0 && manager != 1) || !resolve_editor_frame_access(frame, &access))
+                return 0;
+            auto* bar = static_cast<wxWindow*>(schematic_bridge()->preferences(access.frame, manager, anchor));
+            return bar ? register_ui_window(bar, access.frame) : 0;
+        }};
+    return &ui;
+}
+
 const KUA_SchematicToolsV1* schematic_tools() noexcept
 {
     if (kEditorKind != KUA_EDITOR_SCHEMATIC || !schematic_bridge())

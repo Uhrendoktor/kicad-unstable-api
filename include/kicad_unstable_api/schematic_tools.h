@@ -64,3 +64,32 @@ typedef struct KUA_SchematicToolsV1
 
 /** @brief Optional extension export, invoked only for a host with native schematic tools. */
 typedef void (*KUA_BindSchematicToolsFnV1)(const KUA_HostApi* host, const KUA_SchematicToolsV1* tools);
+
+/** @brief Optional GUI-thread-only integration points in the matched Eeschema build.
+ * @details Export KUA_BindSchematicUiV1 to receive the immutable table with
+ * its host. All returned window tokens are borrowed and expire on destruction
+ * or editor reset. Do not retain native pointers across callbacks.
+ */
+typedef struct KUA_SchematicUiV1
+{
+    /** @brief Get the real Symbol Properties notebook and its precise symbol UUID.
+     * @param frame Primary Eeschema frame token.
+     * @param uuid Output for the canonical UUID, including a terminating NUL.
+     * @param capacity Available bytes, at least 37.
+     * @return Borrowed notebook token or zero. Identity comes from the dialog
+     * constructor, including when E edits a hovered but unselected symbol.
+     */
+    uint64_t (*symbol_properties)(uint64_t frame, char* uuid, uint32_t capacity);
+
+    /** @brief Find the Preferences menu containing KiCad's library table actions.
+     * @param frame Primary Eeschema frame token.
+     * @param manager Zero for Eeschema, one for its project manager.
+     * @param anchor Output native menu item ID for the design-block library table.
+     * @return Borrowed menu bar window token or zero when absent.
+     * Re-resolve after menu rebuilds. Remove only items owned by the extension.
+     */
+    uint64_t (*library_preferences)(uint64_t frame, int32_t manager, int32_t* anchor);
+} KUA_SchematicUiV1;
+
+/** @brief Optional extension export called after native initialization. */
+typedef void (*KUA_BindSchematicUiFnV1)(const KUA_HostApi* host, const KUA_SchematicUiV1* ui);

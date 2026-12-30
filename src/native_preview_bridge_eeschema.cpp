@@ -20,6 +20,10 @@
 #include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <project.h>
 #include <sch_edit_frame.h>
+#include <cstring>
+#include <kiway.h>
+#include <tool/actions.h>
+#include <wx/menu.h>
 #include <sch_field.h>
 #include <sch_symbol.h>
 #include <tool/tool_manager.h>
@@ -652,8 +656,60 @@ int32_t manageSymbol(void* window, const char* library, const char* name, const 
 }
 } // namespace
 
-extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_SchematicBridgeV1* KUA_GetSchematicBridgeV1()
+namespace
 {
-    static const KUA_SchematicBridgeV1 bridge{&placeLibrarySymbol, &selectSymbolAt, &manageSymbol};
+struct SymbolDialog
+{
+    wxWeakRef<wxWindow> owner;
+    wxWeakRef<wxWindow> book;
+    std::string uuid;
+};
+
+SymbolDialog& currentDialog()
+{
+    static SymbolDialog target;
+    return target;
+}
+
+void* propertiesBook(void* window, char* uuid, uint32_t capacity)
+{
+    const auto& dialog = currentDialog();
+    if (dialog.owner.get() != window || !dialog.book || dialog.book->IsBeingDeleted() || !uuid || dialog.uuid.empty() ||
+        capacity <= dialog.uuid.size())
+        return nullptr;
+    std::memcpy(uuid, dialog.uuid.c_str(), dialog.uuid.size() + 1);
+    return dialog.book.get();
+}
+
+void* libraryPreferences(void* window, int32_t manager, int32_t* anchor)
+{
+    auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(static_cast<wxWindow*>(window));
+    if (!frame || frame->IsBeingDeleted() || !anchor)
+        return nullptr;
+    wxFrame* target = manager ? frame->Kiway().GetTop() : frame;
+    if (!target || (manager && target == frame) || target->IsBeingDeleted())
+        return nullptr;
+    auto* bar = target->GetMenuBar();
+    *anchor = ACTIONS::showDesignBlockLibTable.GetUIId();
+    if (!bar || *anchor <= 0 || !bar->FindItem(*anchor))
+        return nullptr;
+    return static_cast<wxWindow*>(bar);
+}
+} // namespace
+
+// Called only by the generated build-tree copy of the exact dialog constructor.
+// Copy the UUID now. Never keep a schematic object during the quasi-modal loop.
+void KUA_RecordSymbolProperties(wxWindow* owner, wxWindow* notebook, const SCH_SYMBOL* symbol)
+{
+    auto& dialog = currentDialog();
+    dialog.owner = owner;
+    dialog.book = notebook;
+    dialog.uuid = symbol ? symbol->m_Uuid.AsStdString() : std::string{};
+}
+
+extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_SchematicBridgeV2* KUA_GetSchematicBridgeV2()
+{
+    static const KUA_SchematicBridgeV2 bridge{&placeLibrarySymbol, &selectSymbolAt, &manageSymbol, &propertiesBook,
+                                              &libraryPreferences};
     return &bridge;
 }
