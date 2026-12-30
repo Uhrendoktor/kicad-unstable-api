@@ -43,7 +43,7 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
         if (item) {
             if (step == 5) {
                 DIALOG_SYMBOL_PROPERTIES dialog(frame, static_cast<SCH_SYMBOL*>(item));
-                dialog.Show();
+                dialog.Show(true);
                 auto* page = wxWindow::FindWindowByName("kicad.blocks.symbol-page", &dialog);
                 dialog.Hide();
                 return page ? 1 : 0;
