@@ -27,6 +27,10 @@ function(_kua_attach_native_preview_bridge_sources)
     target_sources(eeschema_kiface_objects PRIVATE
         "${_KUA_PREVIEW_ROOT}/src/native_preview_bridge_eeschema.cpp"
     )
+    if(KUA_TEST_SCHEMATIC_TOOLS)
+        target_sources(eeschema_kiface_objects PRIVATE
+            "${_KUA_PREVIEW_ROOT}/tests/native/schematic_tools_probe.cpp")
+    endif()
     target_include_directories(eeschema_kiface_objects PRIVATE
         "${_KUA_PREVIEW_ROOT}/include"
         "${_KUA_PREVIEW_ROOT}/src"

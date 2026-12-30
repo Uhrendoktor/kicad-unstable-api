@@ -3004,6 +3004,39 @@ namespace kua::proxy_internal
 {
 KUA_HostApi make_host_api() { return make_host_api_internal(); }
 
+const KUA_SchematicToolsV1* schematic_tools() noexcept
+{
+    if (kEditorKind != KUA_EDITOR_SCHEMATIC || !schematic_bridge())
+        return nullptr;
+    static const KUA_SchematicToolsV1 tools{
+        [](uint64_t frame, const char* document, const char* sheet, const char* lib, const char* name,
+           const char* file) -> int32_t {
+            EditorFrameAccess access{};
+            if (!resolve_editor_frame_access(frame, &access) || !valid_preview_identifier(document) ||
+                !valid_preview_path(sheet) || !valid_preview_identifier(lib) || !valid_preview_identifier(name) ||
+                !valid_preview_path(file))
+                return 0;
+            return schematic_bridge()->place(access.frame, document, sheet, lib, name, file);
+        },
+        [](uint64_t frame, const char* document, const char* sheet, double x, double y) -> int32_t {
+            EditorFrameAccess access{};
+            if (!resolve_editor_frame_access(frame, &access) || !valid_preview_identifier(document) ||
+                !valid_preview_path(sheet))
+                return -1;
+            return schematic_bridge()->pick(access.frame, document, sheet, x, y);
+        },
+        [](uint64_t player, const char* lib, const char* name, const char* file, int32_t operation) -> int32_t {
+            if (!on_gui_thread() || !valid_preview_identifier(lib) || !valid_preview_identifier(name) ||
+                !valid_preview_path(file))
+                return 0;
+            auto* window = find_ui_window(player);
+            if (!window || !g_symbol_editor_frames.count(window))
+                return 0;
+            return schematic_bridge()->symbol(window, lib, name, file, operation);
+        }};
+    return &tools;
+}
+
 uint32_t current_editor_kind() { return kEditorKind; }
 
 void disable_gui_callbacks_for_shutdown()
