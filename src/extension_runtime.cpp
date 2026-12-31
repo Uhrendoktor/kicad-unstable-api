@@ -60,6 +60,7 @@ KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
 void* g_preview_getter{};
 void* g_symbol_opener{};
+const KUA_SchematicBridgeV2* g_schematic_bridge{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
@@ -100,6 +101,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
+    if (auto getter = reinterpret_cast<KUA_SchematicBridgeGetter>(original_module.symbol("KUA_GetSchematicBridgeV2")))
+        g_schematic_bridge = getter();
     g_symbol_opener = original_module.symbol(KUA_OPEN_LIBRARY_SYMBOL);
     g_preview_getter = original_module.symbol(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL);
     g_original_module_handle = original_module.release();
@@ -112,6 +115,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 
 namespace kua::proxy_internal
 {
+
+const KUA_SchematicBridgeV2* schematic_bridge() noexcept { return g_schematic_bridge; }
 
 void* original_symbol_opener() noexcept { return g_symbol_opener; }
 
@@ -185,6 +190,15 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
                                     std::string(api->extension_id ? api->extension_id : "<unnamed>"))
                                        .c_str());
             continue;
+        }
+
+        // The v1 host and extension tables have fixed sizes. Negotiate this
+        // optional family independently, including with mixed C++/Python plugins.
+        if (const auto* tools = schematic_tools()) {
+            auto bind = reinterpret_cast<KUA_BindSchematicToolsFnV1>(module.symbol("KUA_BindSchematicToolsV1"));
+            detail::invoke_extension_callback("KUA_BindSchematicToolsV1", bind, &g_host_api, tools);
+            auto bindUi = reinterpret_cast<KUA_BindSchematicUiFnV1>(module.symbol("KUA_BindSchematicUiV1"));
+            detail::invoke_extension_callback("KUA_BindSchematicUiV1", bindUi, &g_host_api, schematic_ui());
         }
 
         PythonExtension python;

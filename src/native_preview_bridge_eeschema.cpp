@@ -19,7 +19,18 @@
 #include <wx/weakref.h>
 #include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <project.h>
+#include <sch_edit_frame.h>
+#include <cstring>
+#include <kiway.h>
+#include <tool/actions.h>
+#include <wx/menu.h>
 #include <sch_field.h>
+#include <sch_symbol.h>
+#include <tool/tool_manager.h>
+#include <tools/sch_actions.h>
+#include <tools/sch_selection_tool.h>
+#include <limits>
+#include <cmath>
 #include <sch_item.h>
 #include <sch_io/sch_io_mgr.h>
 #include <sch_screen.h>
@@ -517,4 +528,188 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_OpenLibrarySymbolV1(void* aWind
     } catch (...) {
         return 0;
     }
+}
+
+namespace
+{
+bool matchesLibrary(PROJECT& project, const LIB_ID& id, const wxFileName& expected)
+{
+    if (!id.IsValid() || !expected.IsAbsolute() || !expected.FileExists())
+        return false;
+    auto* adapter = PROJECT_SCH::SymbolLibAdapter(&project);
+    if (!adapter)
+        return false;
+    const auto row = adapter->GetRow(id.GetUniStringLibNickname());
+    return row && expected.SameAs(wxFileName(LIBRARY_MANAGER::GetFullURI(*row, true, &project)));
+}
+
+bool ready(SCH_EDIT_FRAME* frame, const std::string& document, const std::string& sheet)
+{
+    if (!frame || frame->IsBeingDeleted() || !frame->IsEnabled() || !frame->GetScreen() || !frame->GetToolManager() ||
+        !frame->GetCanvas() || !frame->ToolStackIsEmpty() || frame->GetToolManager()->IsContextMenuActive())
+        return false;
+    const auto& current = frame->GetCurrentSheet();
+    return !current.empty() && current.at(0) && current.at(0)->m_Uuid.AsStdString() == document &&
+           current.PathRef().AsString().ToStdString(wxConvUTF8) == sheet;
+}
+
+int32_t placeLibrarySymbol(void* window, const char* root, const char* path, const char* library, const char* name,
+                           const char* file)
+{
+    try {
+        auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(static_cast<wxWindow*>(window));
+        const std::string document(root), sheet(path);
+        const LIB_ID id(wxString::FromUTF8(library), wxString::FromUTF8(name));
+        const wxFileName expected(wxString::FromUTF8(file));
+        if (!ready(frame, document, sheet) || !matchesLibrary(frame->Prj(), id, expected))
+            return 0;
+        wxWeakRef<wxWindow> live(frame);
+        auto* adapter = PROJECT_SCH::SymbolLibAdapter(&frame->Prj());
+        if (!adapter->LoadEnabledLibrary(id.GetUniStringLibNickname()) || !live || !ready(frame, document, sheet))
+            return 0;
+        const auto* definition = adapter->LoadSymbol(id);
+        if (!definition || !live || !ready(frame, document, sheet) || definition->GetLibId() != id ||
+            !matchesLibrary(frame->Prj(), id, expected))
+            return 0;
+
+        auto symbol = std::make_unique<SCH_SYMBOL>(*definition, id, &frame->GetCurrentSheet(), 1, 1, VECTOR2I(0, 0),
+                                                   &frame->Schematic());
+        frame->GetCanvas()->SetFocus();
+        if (!live || !ready(frame, document, sheet))
+            return 0;
+        auto* manager = frame->GetToolManager();
+        auto* selection = manager->GetTool<SCH_SELECTION_TOOL>();
+        if (!selection)
+            return 0;
+
+        // Synchronous dispatch primes PlaceSymbol and yields at Wait(). The
+        // native tool now owns the transient item, including Escape cleanup.
+        // Never enqueue a raw symbol for a later document or sheet.
+        auto* candidate = symbol.release();
+        manager->RunAction(SCH_ACTIONS::placeSymbol, SCH_ACTIONS::PLACE_SYMBOL_PARAMS{candidate, true, false});
+        if (!live || frame->IsBeingDeleted() || selection->GetSelection().GetSize() != 1 ||
+            selection->GetSelection().Front() != candidate)
+            return 0;
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+
+int32_t selectSymbolAt(void* window, const char* root, const char* path, double x, double y)
+{
+    try {
+        auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(static_cast<wxWindow*>(window));
+        const std::string document(root), sheet(path);
+        if (!ready(frame, document, sheet) || !std::isfinite(x) || !std::isfinite(y) ||
+            std::abs(x) > std::numeric_limits<int>::max() || std::abs(y) > std::numeric_limits<int>::max())
+            return -1;
+        auto* selection = frame->GetToolManager()->GetTool<SCH_SELECTION_TOOL>();
+        if (!selection)
+            return -1;
+        bool cancelled = false;
+        EDA_ITEM* selected = nullptr;
+        wxWeakRef<wxWindow> live(frame);
+        const VECTOR2I point(static_cast<int>(std::lround(x)), static_cast<int>(std::lround(y)));
+        bool hit = selection->SelectPoint(point, {SCH_SYMBOL_T}, &selected, &cancelled);
+        if (cancelled || !live || !ready(frame, document, sheet))
+            return -1;
+        if (!hit)
+            return 0;
+        return selected && selection->GetSelection().GetSize() == 1 && selection->GetSelection().Front() == selected &&
+                       selected->Type() == SCH_SYMBOL_T
+                   ? 1
+                   : -1;
+    } catch (...) {
+        return -1;
+    }
+}
+
+int32_t manageSymbol(void* window, const char* library, const char* name, const char* file, int32_t operation)
+{
+    try {
+        auto* editor = dynamic_cast<SYMBOL_EDIT_FRAME*>(static_cast<wxWindow*>(window));
+        wxWeakRef<wxWindow> live(editor);
+        LIB_ID id(wxString::FromUTF8(library), wxString::FromUTF8(name));
+        const wxFileName expected(wxString::FromUTF8(file));
+        auto active = [&] {
+            return live && !editor->IsBeingDeleted() && editor->IsEnabled() && editor->ToolStackIsEmpty() &&
+                   !editor->IsSymbolFromSchematic() && editor->GetCurSymbol() &&
+                   editor->GetCurSymbol()->GetLibId() == id && matchesLibrary(editor->Prj(), id, expected);
+        };
+        if (!active())
+            return 0;
+        if (operation == KUA_SYMBOL_SAVE_LIBRARY) {
+            if (!editor->SaveLibraryHeadless(id.GetUniStringLibNickname()))
+                return 0;
+        } else if (operation == KUA_SYMBOL_REVERT) {
+            editor->Revert(id, true);
+        } else if (operation != KUA_SYMBOL_QUERY) {
+            return 0;
+        }
+        if (!active())
+            return 0;
+        return editor->IsContentModified() ? 2 : 1;
+    } catch (...) {
+        return 0;
+    }
+}
+} // namespace
+
+namespace
+{
+struct SymbolDialog
+{
+    wxWeakRef<wxWindow> owner;
+    wxWeakRef<wxWindow> book;
+    std::string uuid;
+};
+
+SymbolDialog& currentDialog()
+{
+    static SymbolDialog target;
+    return target;
+}
+
+void* propertiesBook(void* window, char* uuid, uint32_t capacity)
+{
+    const auto& dialog = currentDialog();
+    if (dialog.owner.get() != window || !dialog.book || dialog.book->IsBeingDeleted() || !uuid || dialog.uuid.empty() ||
+        capacity <= dialog.uuid.size())
+        return nullptr;
+    std::memcpy(uuid, dialog.uuid.c_str(), dialog.uuid.size() + 1);
+    return dialog.book.get();
+}
+
+void* libraryPreferences(void* window, int32_t manager, int32_t* anchor)
+{
+    auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(static_cast<wxWindow*>(window));
+    if (!frame || frame->IsBeingDeleted() || !anchor)
+        return nullptr;
+    wxFrame* target = manager ? frame->Kiway().GetTop() : frame;
+    if (!target || (manager && target == frame) || target->IsBeingDeleted())
+        return nullptr;
+    auto* bar = target->GetMenuBar();
+    *anchor = ACTIONS::showDesignBlockLibTable.GetUIId();
+    if (!bar || *anchor <= 0 || !bar->FindItem(*anchor))
+        return nullptr;
+    return static_cast<wxWindow*>(bar);
+}
+} // namespace
+
+// Called only by the generated build-tree copy of the exact dialog constructor.
+// Copy the UUID now. Never keep a schematic object during the quasi-modal loop.
+void KUA_RecordSymbolProperties(wxWindow* owner, wxWindow* notebook, const SCH_SYMBOL* symbol)
+{
+    auto& dialog = currentDialog();
+    dialog.owner = owner;
+    dialog.book = notebook;
+    dialog.uuid = symbol ? symbol->m_Uuid.AsStdString() : std::string{};
+}
+
+extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_SchematicBridgeV2* KUA_GetSchematicBridgeV2()
+{
+    static const KUA_SchematicBridgeV2 bridge{&placeLibrarySymbol, &selectSymbolAt, &manageSymbol, &propertiesBook,
+                                              &libraryPreferences};
+    return &bridge;
 }

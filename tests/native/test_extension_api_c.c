@@ -1,9 +1,11 @@
+#include "kicad_unstable_api/schematic_tools.h"
 #include "kicad_unstable_api/extension_api.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
+_Static_assert(offsetof(KUA_SchematicToolsV1, place_symbol) == 0, "Schematic tools v1 prefix");
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(sizeof(KUA_Status) == sizeof(int32_t), "KUA_Status must have a fixed 32-bit representation");
 _Static_assert(KUA_STATUS_OK == 0 && KUA_STATUS_INVALID_ARGUMENT == -1 && KUA_STATUS_INVALID_HANDLE == -2 &&

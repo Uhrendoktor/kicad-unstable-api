@@ -1,3 +1,4 @@
+#include <kicad_unstable_api/schematic_tools.h>
 #include <kicad_unstable_api/editor_client.hpp>
 
 #ifdef NDEBUG
@@ -237,6 +238,13 @@ void observe_and_inspect(const editor_client& client, KUA_EditorApi& api)
 
 int main()
 {
+    const KUA_SchematicToolsV1 tools{nullptr,
+                                     [](uint64_t id, const char*, const char*, double x, double y) -> int32_t {
+                                         return id == frame && x == 15 && y == -10 ? 1 : 0;
+                                     },
+                                     nullptr};
+    assert(tools.select_symbol_at(token.value(), "root", "/sheet/", 15, -10) == 1);
+    assert(tools.select_symbol_at(token.value(), "root", "/sheet/", 0, 0) == 0);
     KUA_HostApi host{};
     KUA_EditorApi api{};
     host.editor = &api;

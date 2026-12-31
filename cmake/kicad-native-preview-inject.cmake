@@ -24,9 +24,34 @@ function(_kua_attach_native_preview_bridge_sources)
         message(FATAL_ERROR "KUA native preview overlay: pcbnew_kiface_objects target is missing")
     endif()
 
+    # Eeschema does not publish an occurrence getter on its quasi-modal
+    # dialog. Instrument a private build-tree copy instead of guessing from
+    # the selection, translated captions, grid rows or a mouse position.
+    set(_dialog_dir "${CMAKE_SOURCE_DIR}/eeschema/dialogs")
+    set(_original "${_dialog_dir}/dialog_symbol_properties.cpp")
+    set(_copy "${CMAKE_BINARY_DIR}/kua_dialog_symbol_properties.cpp")
+    file(READ "${_original}" _source)
+    string(REGEX MATCHALL "    finishDialogSettings[(][)]" _matches "${_source}")
+    list(LENGTH _matches _count)
+    if(NOT _count EQUAL 1)
+        message(FATAL_ERROR "KUA: review the changed Symbol Properties constructor before building")
+    endif()
+    string(REPLACE "    finishDialogSettings();"
+        "    extern void KUA_RecordSymbolProperties(wxWindow*, wxWindow*, const SCH_SYMBOL*);\n    KUA_RecordSymbolProperties(aParent, m_notebook1, aSymbol);\n    finishDialogSettings();"
+        _patched "${_source}")
+    file(CONFIGURE OUTPUT "${_copy}" CONTENT "@_patched@" @ONLY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_original}")
+    set_property(SOURCE "${_original}" TARGET_DIRECTORY eeschema_kiface_objects PROPERTY HEADER_FILE_ONLY TRUE)
+    set_property(SOURCE "${_copy}" TARGET_DIRECTORY eeschema_kiface_objects APPEND PROPERTY INCLUDE_DIRECTORIES "${_dialog_dir}")
+    target_sources(eeschema_kiface_objects PRIVATE "${_copy}")
+
     target_sources(eeschema_kiface_objects PRIVATE
         "${_KUA_PREVIEW_ROOT}/src/native_preview_bridge_eeschema.cpp"
     )
+    if(KUA_TEST_SCHEMATIC_TOOLS)
+        target_sources(eeschema_kiface_objects PRIVATE
+            "${_KUA_PREVIEW_ROOT}/tests/native/schematic_tools_probe.cpp")
+    endif()
     target_include_directories(eeschema_kiface_objects PRIVATE
         "${_KUA_PREVIEW_ROOT}/include"
         "${_KUA_PREVIEW_ROOT}/src"

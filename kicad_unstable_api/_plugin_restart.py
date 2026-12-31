@@ -51,34 +51,6 @@ def _run_dialog_command(command: list[str], *, title: str) -> bool:
     )
 
 
-def _confirm_with_tkinter(title: str, message: str) -> bool:
-    """Fallback confirmation dialog for Linux desktops without zenity/kdialog."""
-    try:
-        import tkinter
-        from tkinter import messagebox
-
-        root = tkinter.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-        try:
-            return bool(
-                messagebox.askyesno(
-                    title,
-                    message,
-                    parent=root,
-                    default=messagebox.NO,
-                )
-            )
-        finally:
-            root.destroy()
-    except Exception as exc:
-        raise PluginInstallError(
-            "No supported graphical confirmation dialog is available. "
-            "Install zenity or kdialog, or use prompt_for_restart=False and "
-            "close KiCad manually."
-        ) from exc
-
-
 def confirm_kicad_restart(operation: str) -> bool:
     """Ask the user before requesting a normal close and restarting KiCad.
 
@@ -159,7 +131,10 @@ def confirm_kicad_restart(operation: str) -> bool:
             title="kdialog",
         )
 
-    return _confirm_with_tkinter(_RESTART_TITLE, message)
+    raise PluginInstallError(
+        "No graphical confirmation dialog is available. Install zenity or kdialog, "
+        "or close KiCad manually and retry."
+    )
 
 
 def _is_wayland_session() -> bool:

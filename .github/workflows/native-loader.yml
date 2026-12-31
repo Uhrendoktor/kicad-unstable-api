@@ -421,6 +421,7 @@ jobs:
             -DKICAD_BUILD_QA_TESTS=OFF \
             -DKICAD_BUILD_I18N=OFF \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DKUA_TEST_SCHEMATIC_TOOLS=ON \
             -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kicad-native-preview-inject.cmake"
           cmake --build .cache/kicad-build --target eeschema_kiface pcbnew_kiface --parallel 2
 
@@ -659,7 +660,7 @@ jobs:
 
       # Opt-in consumer check only. Pin the source of the test driver as well as
       # the extension. Never execute an arbitrary PR head or a moving branch.
-      - name: Exercise the Blocks dock against the real preview modules
+      - name: Exercise the floating Blocks browser against the real preview modules
         if: >-
           !cancelled() && github.event_name == 'push' && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' &&
           contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
@@ -667,7 +668,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: 76189e229d6711e54933142b7403fba189346d34
+          BLOCKS_REVISION: f86cf21b4d2e6ab941dadec0c8db8f60a35ecf7f
           LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
         run: |
           set -eu

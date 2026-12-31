@@ -51,6 +51,17 @@ class PluginRestartTests(unittest.TestCase):
             )
         self.assertEqual(command, (str(manager),))
 
+    def test_missing_native_confirmation_cannot_authorize_restart(self) -> None:
+        with (
+            mock.patch.object(_plugin_restart, "os", SimpleNamespace(name="posix")),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart.shutil, "which", return_value=None),
+            mock.patch.object(_plugin_restart.subprocess, "run") as run,
+            self.assertRaisesRegex(_plugin_restart.PluginInstallError, "close KiCad manually"),
+        ):
+            _plugin_restart.confirm_kicad_restart("install")
+        run.assert_not_called()
+
     def test_zenity_cancel_is_a_negative_confirmation(self) -> None:
         fake_os = SimpleNamespace(name="posix")
         completed = subprocess.CompletedProcess(["zenity"], 1, stdout="", stderr="")
