@@ -23,7 +23,8 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
         auto pins = editor->GetCurSymbol()->GetPinsByNumber("1");
         if (pins.size() != 1)
             return -1;
-        pins.front()->SetPosition(pins.front()->GetPosition() + VECTOR2I(schIUScale.mmToIU(-1.27), 0));
+        // Move the connection one grid step left, keeping its body end attached.
+        pins.front()->ChangeLength(pins.front()->GetLength() + schIUScale.mmToIU(1.27));
         // Add native drawing primitives on the same live symbol as the moved
         // pin. Exercise Symbol Editor's serializer and the consumer's publish.
         auto point = [](double x, double y) { return VECTOR2I(schIUScale.mmToIU(x), schIUScale.mmToIU(y)); };

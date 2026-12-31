@@ -668,7 +668,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: b71c8f7a2a411afe4ab4dedd2eae17bf9978b40b
+          BLOCKS_REVISION: c4f14b014a915ba7c5e4e149b0abc46fd1be1941
           LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
         run: |
           set -eu
