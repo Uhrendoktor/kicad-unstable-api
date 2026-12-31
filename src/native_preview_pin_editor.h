@@ -7,7 +7,7 @@
 #include <wx/timer.h>
 #include <wx/stattext.h>
 #include <algorithm>
-#include <vector>
+#include <limits>
 
 namespace
 {
@@ -69,9 +69,12 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
             const wxString id = number(row);
             const wxString base = grid->GetCellValue(row, mapping ? 2 : 1);
             const auto value = grid->GetCellValue(row, col);
+            // A blank pad is KiCad's identity mapping. Keep the original
+            // pin text for 1:1 assignments. SCH_PIN converts spaces to '_'.
+            const wxString pad = value.empty() ? id : value;
             wxString label = base;
-            if (mapping && col >= 3)
-                label += wxString::FromUTF8(" → ") + (value.empty() ? wxString::FromUTF8("—") : value);
+            if (mapping && col >= 3 && pad != id)
+                label += wxString::FromUTF8("→") + pad;
             else if (!mapping && !value.empty())
                 label = value;
             for (auto* pin : m_previewItem->GetPinsByNumber(id, unit, style)) {
@@ -82,13 +85,19 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
                     pin->ClearBrightened();
             }
             if (row == selected) {
-                detail = _("Pin") + " " + id + "  " + label;
+                detail = _("Pin") + " " + id + "  " + (mapping ? base : label);
+                if (mapping && col >= 3) {
+                    detail += wxString::FromUTF8("   ·   ") + grid->GetColLabelValue(col) + wxString::FromUTF8(" → ") +
+                              _("Pad") + " " + pad;
+                    if (value.empty())
+                        detail += " " + _("(by pin number)");
+                }
                 if (mapping && col < 3)
                     detail += wxString::FromUTF8("   ·   ") + _("Add a map below to assign pads.");
                 else if (grid->IsReadOnly(row, col))
                     detail += wxString::FromUTF8("   ·   ") + _("No alternate function defined.");
                 else
-                    detail += wxString::FromUTF8("   ·   ") + _("Double-click the pin to edit.");
+                    detail += wxString::FromUTF8("   ·   ") + _("Double-click the pin or press E to edit.");
             }
         }
         status->SetLabelText(detail);
@@ -97,7 +106,7 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
         m_preview->ForceRefresh();
     }
 
-    void changed(wxGridEvent& event)
+    void changed(wxEvent& event)
     {
         event.Skip();
         // Let KiCad commit, sort or change columns before reading the model.
@@ -106,14 +115,19 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
 
     int hit(const wxPoint& point) const
     {
-        // Work in device coordinates so the tolerance follows the mouse
-        // through zoom and pan. Pick anywhere on the pin, including its root.
+        // Use KiCad's pin geometry (including name and number) and allow
+        // a small on-screen target around the segment at low zoom. Break
+        // ties between overlapping labels by proximity to the segment.
         const auto* view = m_preview->GetView();
         const VECTOR2D p(point.x, point.y);
-        double best = std::pow(FromDIP(10), 2);
+        const VECTOR2I world(view->ToWorld(p));
+        const double tolerance = std::pow(FromDIP(8), 2);
+        double best = std::numeric_limits<double>::max();
         int result = -1;
         for (int row = firstRow(); row < grid->GetNumberRows(); ++row) {
             for (auto* pin : m_previewItem->GetPinsByNumber(number(row), unit, style)) {
+                if (!pin->IsVisible())
+                    continue;
                 const VECTOR2D a = view->ToScreen(VECTOR2D(pin->GetPosition()));
                 const VECTOR2D b = view->ToScreen(VECTOR2D(pin->GetPinRoot()));
                 const auto ab = b - a;
@@ -121,7 +135,7 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
                 const double t = std::clamp(ap.Dot(ab) / std::max(1.0, double(ab.Dot(ab))), 0.0, 1.0);
                 const auto delta = ap - ab * t;
                 const double distance = delta.Dot(delta);
-                if (distance < best) {
+                if (distance < best && (distance < tolerance || pin->HitTest(world))) {
                     result = row;
                     best = distance;
                 }
@@ -146,6 +160,29 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
             }
             return;
         }
+        m_preview->SetFocus();
+        select(row, event.LeftDClick());
+    }
+
+    void key(wxKeyEvent& event)
+    {
+        if (event.HasAnyModifiers() || !grid || grid->GetNumberCols() < 3) {
+            event.Skip();
+            return;
+        }
+        const int row = grid->GetGridCursorRow();
+        if (event.GetKeyCode() == WXK_HOME) {
+            fitOnDrawArea();
+            m_preview->ForceRefresh();
+        } else if (event.GetKeyCode() == 'E' && row >= firstRow() && row < grid->GetNumberRows()) {
+            select(row, true);
+        } else {
+            event.Skip();
+        }
+    }
+
+    void select(int row, bool edit)
+    {
         const int col = column();
         grid->SetGridCursor(row, col);
         if (grid->GetGridCursorRow() != row || grid->GetGridCursorCol() != col)
@@ -153,7 +190,7 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
         grid->MakeCellVisible(row, col);
         grid->SelectRow(row);
         synchronize();
-        if (event.LeftDClick() && !grid->IsReadOnly(row, col)) {
+        if (edit && !grid->IsReadOnly(row, col)) {
             grid->SetFocus();
             grid->EnableCellEditControl();
         }
@@ -176,11 +213,16 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
         m_preview->Bind(wxEVT_MOUSEWHEEL, &PinEditorView::navigate, this);
         m_preview->Bind(wxEVT_MAGNIFY, &PinEditorView::navigate, this);
         m_preview->Bind(wxEVT_MOTION, &PinEditorView::navigate, this);
+        m_preview->Bind(wxEVT_CHAR_HOOK, &PinEditorView::key, this);
         m_preview->Bind(wxEVT_LEFT_DOWN, &PinEditorView::click, this);
         m_preview->Bind(wxEVT_LEFT_DCLICK, &PinEditorView::click, this);
         table->Bind(wxEVT_GRID_SELECT_CELL, &PinEditorView::changed, this);
         table->Bind(wxEVT_GRID_CELL_CHANGED, &PinEditorView::changed, this);
         table->Bind(wxEVT_GRID_COL_SORT, &PinEditorView::changed, this);
+        // Add/remove rebuilds the pad columns without sending a cell edit.
+        if (mapping)
+            for (auto* control : table->GetParent()->GetChildren())
+                control->Bind(wxEVT_BUTTON, &PinEditorView::changed, this);
         CallAfter(&PinEditorView::synchronize);
     }
 };
