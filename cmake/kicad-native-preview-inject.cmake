@@ -37,7 +37,7 @@ function(_kua_attach_native_preview_bridge_sources)
         message(FATAL_ERROR "KUA: review the changed Symbol Properties constructor before building")
     endif()
     string(REPLACE "    finishDialogSettings();"
-        "    extern void KUA_RecordSymbolProperties(wxWindow*, wxWindow*, const SCH_SYMBOL*);\n    KUA_RecordSymbolProperties(aParent, m_notebook1, aSymbol);\n    finishDialogSettings();"
+        "    extern void KUA_RecordSymbolProperties(wxWindow*, wxWindow*, const SCH_SYMBOL*, wxWindow*, wxWindow*);\n    KUA_RecordSymbolProperties(aParent, m_notebook1, aSymbol, m_pinTablePage, m_pinMapPage);\n    finishDialogSettings();"
         _patched "${_source}")
     file(CONFIGURE OUTPUT "${_copy}" CONTENT "@_patched@" @ONLY)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_original}")
