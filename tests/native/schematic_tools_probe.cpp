@@ -8,6 +8,7 @@
 #include <sch_screen.h>
 #include <sch_symbol.h>
 #include <sch_pin.h>
+#include <sch_shape.h>
 #include <lib_symbol.h>
 #include <symbol_editor/symbol_edit_frame.h>
 #include <tool/actions.h>
@@ -22,8 +23,20 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
         auto pins = editor->GetCurSymbol()->GetPinsByNumber("1");
         if (pins.size() != 1)
             return -1;
-        pins.front()->SetPosition(pins.front()->GetPosition() + VECTOR2I(schIUScale.mmToIU(-1.27), 0));
+        // Move the connection one grid step left, keeping its body end attached.
+        pins.front()->ChangeLength(pins.front()->GetLength() + schIUScale.mmToIU(1.27));
+        // Add native drawing primitives on the same live symbol as the moved
+        // pin. Exercise Symbol Editor's serializer and the consumer's publish.
+        auto point = [](double x, double y) { return VECTOR2I(schIUScale.mmToIU(x), schIUScale.mmToIU(y)); };
+        auto* line = new SCH_SHAPE(SHAPE_T::POLY, LAYER_DEVICE, schIUScale.mmToIU(0.18));
+        line->AddPoint(point(-2.54, 3.175));
+        line->AddPoint(point(-1.27, 3.175));
+        editor->GetCurSymbol()->AddDrawItem(line);
+        auto* arc = new SCH_SHAPE(SHAPE_T::ARC, LAYER_DEVICE, schIUScale.mmToIU(0.18));
+        arc->SetArcGeometry(point(-1.27, 3.175), point(0, 1.905), point(1.27, 3.175));
+        editor->GetCurSymbol()->AddDrawItem(arc);
         editor->OnModify();
+        editor->RebuildView();
         return editor->IsContentModified() ? 1 : -1;
     }
 
