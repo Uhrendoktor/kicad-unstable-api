@@ -660,7 +660,7 @@ jobs:
 
       # Opt-in consumer check only. Pin the source of the test driver as well as
       # the extension. Never execute an arbitrary PR head or a moving branch.
-      - name: Exercise the Blocks dock against the real preview modules
+      - name: Exercise the floating Blocks browser against the real preview modules
         if: >-
           !cancelled() && github.event_name == 'push' && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' &&
           contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
@@ -668,7 +668,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: 21f50e6ed8974621c2824ef7dc47001c25b6baa2
+          BLOCKS_REVISION: b9aa9ec9bd01c252240a9d7e71428e33e46ae42c
           LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
         run: |
           set -eu

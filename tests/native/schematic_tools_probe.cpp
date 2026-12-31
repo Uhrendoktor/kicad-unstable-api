@@ -1,6 +1,8 @@
 // Only linked into the disposable Eeschema test build. No OS input injection.
 #include "native_preview_bridge.h"
 
+#include <base_units.h>
+#include <wx/timer.h>
 #include <sch_edit_frame.h>
 #include <dialogs/dialog_symbol_properties.h>
 #include <sch_screen.h>
@@ -20,7 +22,7 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
         auto pins = editor->GetCurSymbol()->GetPinsByNumber("1");
         if (pins.size() != 1)
             return -1;
-        pins.front()->SetPosition(pins.front()->GetPosition() + VECTOR2I(-1270000, 0));
+        pins.front()->SetPosition(pins.front()->GetPosition() + VECTOR2I(schIUScale.mmToIU(-1.27), 0));
         editor->OnModify();
         return editor->IsContentModified() ? 1 : -1;
     }
@@ -43,10 +45,13 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
         if (item) {
             if (step == 5) {
                 DIALOG_SYMBOL_PROPERTIES dialog(frame, static_cast<SCH_SYMBOL*>(item));
-                dialog.Show(true);
-                auto* page = wxWindow::FindWindowByName("kicad.blocks.symbol-page", &dialog);
-                dialog.Hide();
-                return page ? 1 : 0;
+                // Run the same nested loop as editing a symbol. Allow the
+                // consumer to inspect its tab, but bound a missing response.
+                wxTimer timeout(&dialog);
+                dialog.Bind(wxEVT_TIMER, [&](wxTimerEvent&) { dialog.EndQuasiModal(wxID_CANCEL); }, timeout.GetId());
+                timeout.StartOnce(8000);
+                dialog.ShowQuasiModal();
+                return wxWindow::FindWindowByName("kicad.blocks.symbol-page", &dialog) ? 1 : 0;
             }
             ++count;
         }
