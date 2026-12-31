@@ -1430,9 +1430,14 @@ int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top
     const double world_width = right - left;
     const double world_height = bottom - top;
     const double usable_fraction = 1.0 - 2.0 * margin_fraction;
-    const double scale_x = static_cast<double>(screen_size.x) * usable_fraction / world_width;
-    const double scale_y = static_cast<double>(screen_size.y) * usable_fraction / world_height;
-    const double requested_scale = std::min(scale_x, scale_y);
+    // VIEW zoom is a multiplier on the GAL world-to-pixel transform.
+    // A raw pixel/IU ratio loses the editor's unit and DPI conversion.
+    const VECTOR2D visible = view->ToWorld(VECTOR2D(screen_size.x, screen_size.y), false);
+    if (!std::isfinite(visible.x) || !std::isfinite(visible.y))
+        return -1;
+
+    const double ratio = std::min(std::abs(visible.x) / world_width, std::abs(visible.y) / world_height);
+    const double requested_scale = view->GetScale() * usable_fraction * ratio;
     const double center_x = left + world_width * 0.5;
     const double center_y = top + world_height * 0.5;
 

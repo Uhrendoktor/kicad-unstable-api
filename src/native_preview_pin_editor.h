@@ -4,6 +4,7 @@
 // validation and undo. The GAL view owns a copy of the exact embedded symbol.
 #include <sch_pin.h>
 #include <wx/grid.h>
+#include <wx/timer.h>
 #include <wx/stattext.h>
 #include <algorithm>
 #include <vector>
@@ -16,6 +17,34 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
     wxStaticText* status{};
     const bool mapping;
     const int unit, style;
+
+    wxTimer fitTimer{this};
+    bool initialFit = true;
+
+    // Hidden notebook pages can size the widget before GTK allocates its
+    // drawing surface. Defer the initial fit until the canvas has settled.
+    void scheduleFit(wxEvent& event)
+    {
+        event.Skip();
+        if (initialFit && !fitTimer.IsRunning() && m_preview->IsShownOnScreen())
+            fitTimer.StartOnce(90);
+    }
+
+    void fit(wxTimerEvent&)
+    {
+        if (!initialFit || !m_preview->IsShownOnScreen())
+            return;
+        initialFit = false;
+        fitOnDrawArea();
+        m_preview->ForceRefresh();
+    }
+
+    void navigate(wxMouseEvent& event)
+    {
+        event.Skip();
+        if (event.GetEventType() != wxEVT_MOTION || event.Dragging())
+            initialFit = false;
+    }
 
     int firstRow() const { return mapping ? 1 : 0; } // row zero holds footprints
     wxString number(int row) const { return grid->GetCellValue(row, mapping ? 1 : 0); }
@@ -141,6 +170,12 @@ class PinEditorView final : public SYMBOL_PREVIEW_WIDGET
         status->SetMinSize(FromDIP(wxSize(140, 22)));
         m_outerSizer->Add(status, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(5));
         DisplayPart(&symbol, unit, style);
+        Bind(wxEVT_TIMER, &PinEditorView::fit, this, fitTimer.GetId());
+        m_preview->Bind(wxEVT_SIZE, &PinEditorView::scheduleFit, this);
+        m_preview->Bind(wxEVT_PAINT, &PinEditorView::scheduleFit, this);
+        m_preview->Bind(wxEVT_MOUSEWHEEL, &PinEditorView::navigate, this);
+        m_preview->Bind(wxEVT_MAGNIFY, &PinEditorView::navigate, this);
+        m_preview->Bind(wxEVT_MOTION, &PinEditorView::navigate, this);
         m_preview->Bind(wxEVT_LEFT_DOWN, &PinEditorView::click, this);
         m_preview->Bind(wxEVT_LEFT_DCLICK, &PinEditorView::click, this);
         table->Bind(wxEVT_GRID_SELECT_CELL, &PinEditorView::changed, this);
