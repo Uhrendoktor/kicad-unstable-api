@@ -49,6 +49,8 @@
 #include <cmath>
 #include <memory>
 
+#include "native_preview_pin_editor.h"
+
 namespace
 {
 
@@ -699,12 +701,17 @@ void* libraryPreferences(void* window, int32_t manager, int32_t* anchor)
 
 // Called only by the generated build-tree copy of the exact dialog constructor.
 // Copy the UUID now. Never keep a schematic object during the quasi-modal loop.
-void KUA_RecordSymbolProperties(wxWindow* owner, wxWindow* notebook, const SCH_SYMBOL* symbol)
+void KUA_RecordSymbolProperties(wxWindow* owner, wxWindow* notebook, const SCH_SYMBOL* symbol, wxWindow* functions,
+                                wxWindow* maps)
 {
     auto& dialog = currentDialog();
     dialog.owner = owner;
     dialog.book = notebook;
     dialog.uuid = symbol ? symbol->m_Uuid.AsStdString() : std::string{};
+    if (auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(owner)) {
+        offerPinView(functions, "kua.pin-functions", &frame->Kiway(), symbol, false);
+        offerPinView(maps, "kua.pin-map", &frame->Kiway(), symbol, true);
+    }
 }
 
 extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_SchematicBridgeV2* KUA_GetSchematicBridgeV2()

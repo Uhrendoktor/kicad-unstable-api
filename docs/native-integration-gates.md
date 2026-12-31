@@ -2540,3 +2540,11 @@ fixed `KUA_Status`, cancellation, reentrancy, in-flight/queued-work
 cleanup, resource RAII and close-veto recovery. No root #3, consumer #31
 or SDK #117 acceptance checkbox is advanced by these C++ convenience
 wrappers or this documentation refresh.
+
+## Interactive pin views in Symbol Properties
+
+The matched Eeschema overlay exposes two optional child panels under the borrowed Symbol Properties notebook. Find `kua.pin-functions` and `kua.pin-map` by name within that notebook after verifying the edited symbol UUID. Call `Show()` on each desired panel and lay out its parent. Older overlays have no panels. Ordinary dialogs retain their native layout when the extension leaves the panels hidden.
+
+Each panel draws the occurrence’s embedded library symbol in KiCad’s GAL widget. Clicking a pin targets its row by pin number. Double-clicking an editable assignment uses KiCad’s own cell editor. Grid selection and edits update the preview copy. Pin Map uses the active map column and skips the footprint row. Empty space accepts double-click to fit. Symbol Properties keeps ownership of validation, Cancel, OK and undo. No extension retains the dialog or a document pointer after close.
+
+The live Blocks job records both pages and mouse interaction separately from the library previews. The Linux test uses a disposable Xvfb display. Manual coverage still includes multi-unit symbols, alternate body styles, native platform input and editing a real footprint association.
