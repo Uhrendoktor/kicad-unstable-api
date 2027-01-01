@@ -678,7 +678,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: bff2cd0c4d2385c5f82bca449f1444fe5d74f924
+          BLOCKS_REVISION: e2383c915aa4c24fe8235a6ee2f9a64315d20a1d
         run: |
           set -eu
           git init .cache/blocks
