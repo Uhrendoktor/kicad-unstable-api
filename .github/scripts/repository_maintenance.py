@@ -215,24 +215,27 @@ def branch_inventory(open_heads: set[str], open_bases: set[str], active_heads: s
             except CleanupError:
                 dates[item["name"]] = None
 
+    default_sha = (main_branch.get("commit") or {}).get("sha")
     ranked = sorted(
         [
             (dates[item["name"]], item["name"], (item.get("commit") or {}).get("sha"))
             for item in no_pr_candidates
             if dates.get(item["name"]) is not None
+            and (item.get("commit") or {}).get("sha") != default_sha
         ],
         reverse=True,
     )
     keep_names = {name for _, name, _ in ranked[:KEEP_UNREFERENCED_BRANCHES]}
-    default_sha = (main_branch.get("commit") or {}).get("sha")
     candidates = list(closed_pr_candidates)
     for branch in no_pr_candidates:
         name = branch["name"]
         sha = (branch.get("commit") or {}).get("sha")
+        if sha == default_sha:
+            candidates.append({"name": name, "sha": sha, "reason": "redundant_default_head"})
+            continue
         if name in keep_names or dates.get(name) is None:
             continue
-        reason = "redundant_default_head" if sha == default_sha else "outside_latest_five"
-        candidates.append({"name": name, "sha": sha, "reason": reason})
+        candidates.append({"name": name, "sha": sha, "reason": "outside_latest_five"})
 
     candidates.sort(key=lambda item: item["name"])
     deleted, failures = [], []
