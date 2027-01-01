@@ -11,6 +11,7 @@ from kicad_unstable_api import (
     PluginInstallError,
     get_installation_info,
     install_plugin_now,
+    read_plugin_manifest,
     schedule_plugin_install,
     verify_kicad_process,
     write_plugin_metadata_header,
@@ -218,6 +219,21 @@ class PluginInstallerTests(unittest.TestCase):
             (self.install_dir / f"_eeschema.original{self.suffix}").read_bytes(),
             b"original",
         )
+
+    def test_stock_preview_manifest_upgrades_both_legacy_proxies(self) -> None:
+        self.modules = ("_eeschema", "_pcbnew")
+        (self.install_dir / f"_pcbnew{self.suffix}").write_bytes(b"original pcb")
+        (self.proxy_dir / f"_pcbnew{self.suffix}").write_bytes(b"old pcb proxy")
+        self.install("0.1.3")
+        manifest = Path(__file__).resolve().parents[1] / "examples/cpp/native-previews/kua-plugin.toml"
+        required = read_plugin_manifest(manifest, require_module_files=False).kua_version
+        self.assertIsNotNone(required)
+        for name in self.modules:
+            (self.proxy_dir / f"{name}{self.suffix}").write_bytes(f"new {name}".encode())
+        self.assertEqual(self.install(required)["kua_action"], "updated")
+        for name, original in zip(self.modules, (b"original", b"original pcb")):
+            self.assertEqual((self.install_dir / f"{name}{self.suffix}").read_bytes(), f"new {name}".encode())
+            self.assertEqual((self.install_dir / f"{name}.original{self.suffix}").read_bytes(), original)
 
     def test_newer_installed_kua_is_not_downgraded(self) -> None:
         self.install("0.3.0")

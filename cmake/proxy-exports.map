@@ -1,0 +1,4 @@
+{
+    global: KIFACE_1; KUA_TestToolStep;
+    local: *;
+};

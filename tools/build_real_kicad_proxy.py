@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Build production KIFACE proxies with flags from a configured KiCad build.
+"""Build the KUA proxy pair for a matching stock Linux KiCad installation.
 
-KiCad does not publish a stable C++ ABI. This tool reuses the actual editor
-translation-unit compile flags from the matching KiCad compile_commands.json
-and compiles all proxy translation units against those same source, generated
-and wxWidgets headers into one module. It intentionally builds Linux ELF
-modules only; other platforms need their native build toolchain and packaging
-rules.
+Compile the native services with the pinned editor SDK. Only KUA outputs
+are staged. The optional core-only build reuses a compile database and GAL
+for ABI development without the preview and schematic services.
 """
 from __future__ import annotations
 
@@ -14,6 +11,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -169,6 +167,42 @@ def make_link_command(
     ]
 
 
+def build_stock_proxies(source: Path, build: Path, output: Path, *, dry_run: bool) -> None:
+    """Build both private adapters without a KiCad install or editor build target."""
+    project = Path(__file__).resolve().parents[1] / "cmake" / "kua-stock-proxies.cmake"
+    commands = [
+        ["cmake", "-S", str(source), "-B", str(build), "-G", "Ninja",
+         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+         "-DKICAD_USE_CMAKE_FINDPROTOBUF=ON", "-DKICAD_USE_PCH=OFF",
+         "-DKICAD_SCRIPTING_WXPYTHON=OFF", "-DKICAD_BUILD_QA_TESTS=OFF",
+         "-DKICAD_BUILD_I18N=OFF", "-DKUA_TEST_SCHEMATIC_TOOLS=OFF",
+         f"-DCMAKE_PROJECT_INCLUDE={project}"],
+        ["cmake", "--build", str(build), "--target", "kua_stock_proxies"],
+    ]
+    for command in commands:
+        print(shlex.join(command), flush=True)
+        if not dry_run:
+            subprocess.run(command, check=True)
+    if dry_run:
+        return
+
+    modules = [build / "kua-proxies" / f"_{name}.kiface" for name in EDITOR_SOURCES]
+    for module in modules:
+        exports = parse_nm_symbol_names(subprocess.check_output(
+            ["nm", "-D", "--defined-only", str(module)], text=True))
+        if "KIFACE_1" not in exports or "KUA_TestToolStep" in exports:
+            raise ValueError(f"{module} does not have the production proxy exports.")
+        # Staging a build must never overwrite a live editor in-place.
+        target = output / module.name
+        if target.is_symlink() or (target.exists() and not module.samefile(target)):
+            raise ValueError(f"Use an empty staging directory. Refusing to replace {target}.")
+    output.mkdir(parents=True, exist_ok=True)
+    for module in modules:
+        if module.parent != output:
+            shutil.copy2(module, output / module.name)
+    print(f"Stock KiCad proxies staged in {output}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kicad-source", type=Path, required=True)
@@ -180,6 +214,8 @@ def main() -> int:
         help="Required KiCad source commit (default: the repository's pinned baseline).",
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--core-only", action="store_true",
+                        help="Build just the forwarding adapter for development (no native services).")
     args = parser.parse_args()
 
     try:
@@ -212,11 +248,6 @@ def main() -> int:
                 "KiCad include/kiway.h or a required KUA proxy source is missing: "
                 + (missing or str(header))
             )
-        if not compile_db.is_file():
-            raise ValueError(
-                f"{compile_db} is missing. Configure KiCad with Ninja or Makefiles first."
-            )
-
         head = subprocess.run(
             ["git", "-C", str(source_root), "rev-parse", "HEAD"],
             check=True, capture_output=True, text=True,
@@ -226,6 +257,11 @@ def main() -> int:
                 f"KiCad source commit mismatch: expected {args.expected_source_sha}, found {head}."
             )
 
+        if not args.core_only:
+            build_stock_proxies(source_root, build_root, args.output_dir.resolve(), dry_run=args.dry_run)
+            return 0
+        if not compile_db.is_file():
+            raise ValueError(f"{compile_db} is missing. Configure KiCad with Ninja or Makefiles first.")
         entries = json.loads(compile_db.read_text(encoding="utf-8"))
         gal_candidates = list((build_root / "common" / "gal").glob("libkigal.so"))
         if not gal_candidates:

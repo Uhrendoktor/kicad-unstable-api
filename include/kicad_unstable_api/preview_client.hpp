@@ -11,11 +11,9 @@
  * and its destructor performs no GUI call; explicitly call destroy() on the GUI thread for early teardown. Parent and
  * editor destruction invalidate both preview and child-window handles.
  *
- * ABI v1 defines four renderer kinds. An optional CMake source overlay compiles private, versioned bridge
- * translation units into the matching Eeschema and PCBNew KIFACE object libraries so the SDK can construct
- * KiCad's existing native preview controls without importing their private C++ symbols into the KUA proxy.
- * Stock prebuilt KIFACEs do not contain the bridge and return unsupported. Exact-source compilation and live
- * interaction validation are tracked separately. No raster, screenshot or alternate renderer is substituted.
+ * ABI v1 defines four renderer kinds. The default KUA proxies include the matching KiCad preview controls
+ * as private implementation details. The installed editors run through their original packaged modules.
+ * A core-only proxy cannot create these previews. Check the creation result before loading content.
  *
  * @see KUA_PreviewApi
  * @see examples/cpp/native-previews/native_previews.cpp

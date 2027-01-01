@@ -33,6 +33,15 @@
 #include "python_bridge.hpp"
 
 #include <kiway.h>
+#ifdef KUA_STOCK_PROXY
+#include "editor_build_config.h"
+#include <kiface_base.h>
+extern "C" const KUA_NativePreviewBridgeV1* KUA_GetNativePreviewBridgeV1();
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
+extern "C" const KUA_SchematicBridgeV2* KUA_GetSchematicBridgeV2();
+extern "C" int32_t KUA_OpenLibrarySymbolV1(void*, const char*, const char*, const char*);
+#endif
+#endif
 
 #include <cstdlib>
 #include <filesystem>
@@ -101,10 +110,18 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
+#ifdef KUA_STOCK_PROXY
+    g_preview_getter = reinterpret_cast<void*>(&KUA_GetNativePreviewBridgeV1);
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_SCHEMATIC
+    g_schematic_bridge = KUA_GetSchematicBridgeV2();
+    g_symbol_opener = reinterpret_cast<void*>(&KUA_OpenLibrarySymbolV1);
+#endif
+#else
     if (auto getter = reinterpret_cast<KUA_SchematicBridgeGetter>(original_module.symbol("KUA_GetSchematicBridgeV2")))
         g_schematic_bridge = getter();
     g_symbol_opener = original_module.symbol(KUA_OPEN_LIBRARY_SYMBOL);
     g_preview_getter = original_module.symbol(KUA_NATIVE_PREVIEW_BRIDGE_SYMBOL);
+#endif
     g_original_module_handle = original_module.release();
     g_original_kiface = original_kiface;
     *getter_out = getter;
@@ -112,6 +129,12 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 }
 
 } // namespace
+
+#ifdef KUA_STOCK_PROXY
+// SDK widgets use the active editor's settings and project. Its stock
+// KIFACE_1 has returned this exact KIFACE_BASE before any widget is created.
+KIFACE_BASE& Kiface() { return *static_cast<KIFACE_BASE*>(g_original_kiface); }
+#endif
 
 namespace kua::proxy_internal
 {

@@ -1186,6 +1186,8 @@ This is source-only re-verification at `1ed62b5`. It does not mark Windows or ma
 
 ## 10. Native preview factories through a KUA CMake source overlay (2026-12-27)
 
+> Historical audit. The [current proxy design](api-capability-catalog.md#native-preview-context-boundary) leaves both packaged KiCad editor modules intact.
+
 **Status:** bridge implementation added on the KUA feature branch; exact-source KIFACE build and live interaction validation are pending. No file in `KiCad/kicad-source-mirror` is modified.
 
 ### Decision

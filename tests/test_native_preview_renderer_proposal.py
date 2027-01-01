@@ -119,7 +119,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         bridge_header = (ROOT / "src" / "native_preview_bridge.h").read_text(encoding="utf-8")
         eeschema_bridge = (ROOT / "src" / "native_preview_bridge_eeschema.cpp").read_text(encoding="utf-8")
         pcbnew_bridge = (ROOT / "src" / "native_preview_bridge_pcbnew.cpp").read_text(encoding="utf-8")
-        overlay = (ROOT / "cmake" / "kicad-native-preview-inject.cmake").read_text(encoding="utf-8")
+        overlay = (ROOT / "cmake" / "kua-stock-proxies.cmake").read_text(encoding="utf-8")
 
         for phrase in (
             "native_preview_bridge_for",
@@ -174,10 +174,10 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
                 self.assertIn(phrase, pcbnew_bridge)
 
         for phrase in (
-            "CMAKE_PROJECT_INCLUDE",
             "cmake_language(DEFER",
-            "target_sources(eeschema_kiface_objects",
-            "target_sources(pcbnew_kiface_objects",
+            "kua_stock_proxies",
+            "KUA_STOCK_PROXY",
+            "proxy-exports.map",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, overlay)
@@ -192,29 +192,34 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         sys.platform.startswith("linux") and all(shutil.which(tool) for tool in ("cc", "ldd", "nm")),
         "requires Linux ELF tools",
     )
-    def test_stage_real_shared_modules_in_disposable_install(self) -> None:
+    def test_stage_proxies_preserves_both_stock_modules(self) -> None:
         workflow = (ROOT / ".github/workflows/native-loader.yml").read_text(encoding="utf-8")
-        step = workflow.split("- name: Install source-injected KIFACEs", 1)[1].split("- name:", 1)[0]
+        step = workflow.split("- name: Verify stock runtime and stage only KUA proxies", 1)[1].split("- name:", 1)[0]
         script = textwrap.dedent(step.split("run: |", 1)[1])
-        with tempfile.TemporaryDirectory(prefix="preview build ") as tmp:
+        with tempfile.TemporaryDirectory(prefix="stock build ") as tmp:
             root = Path(tmp)
-            build = root / ".cache/kicad-build"
-            for name in ("eeschema/_eeschema.kiface", "pcbnew/_pcbnew.so"):
-                module = build / name
-                module.parent.mkdir(parents=True)
-                subprocess.run(
-                    ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(module)],
-                    input="int KUA_GetNativePreviewBridgeV1(void) { return 1; }",
-                    text=True, check=True,
-                )
+            build = root / ".cache/kicad-build/kua-proxies"
+            build.mkdir(parents=True)
+            stock = root / "stock"
+            stock.mkdir()
+            for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+                for folder, result in ((build, 1), (stock, 2)):
+                    subprocess.run(
+                        ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(folder / name)],
+                        input=f"int KIFACE_1(void) {{ return {result}; }}",
+                        text=True, check=True,
+                    )
+                shutil.copyfile(stock / name, root / name)
             env = dict(os.environ, GITHUB_WORKSPACE=tmp, GITHUB_ENV=str(root / "env"),
-                       KUA_GAL_LIBRARY_DIR=tmp, KUA_EESCHEMA_INSTALL_DIR=tmp, KUA_PCBNEW_INSTALL_DIR=tmp)
+                       KUA_STOCK_KIFACE_DIR=str(stock), LD_LIBRARY_PATH=tmp,
+                       KUA_EESCHEMA_INSTALL_DIR=tmp, KUA_PCBNEW_INSTALL_DIR=tmp)
             subprocess.run(["sh", "-ec", script], cwd=tmp, env=env, check=True)
-            self.assertTrue((root / "_eeschema.kiface").is_file())
-            self.assertTrue((root / "_pcbnew.kiface").is_file())
-            search_path = (root / "env").read_text().strip().split("=", 1)[1].split(":")
-            self.assertIn(str(build / "pcbnew"), search_path)
-            self.assertEqual(search_path[0], tmp)
+            for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+                self.assertEqual((root / name).read_bytes(), (stock / name).read_bytes())
+                self.assertEqual((root / "build/real-kicad" / name).read_bytes(), (build / name).read_bytes())
+            shutil.copyfile(build / "_eeschema.kiface", root / "_eeschema.kiface")
+            mismatch = subprocess.run(["sh", "-ec", script], cwd=tmp, env=env, capture_output=True)
+            self.assertNotEqual(mismatch.returncode, 0)
 
     def test_live_preview_smoke_exercises_owner_and_cross_editor_renderers(self) -> None:
         smoke = (ROOT / "tests" / "native" / "real_smoke_windows.cpp").read_text(encoding="utf-8")
@@ -350,7 +355,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, api)
 
-        # KiCad renderer classes and model loaders live only inside owner-KIFACE bridge TUs.
+        # KiCad renderer classes and model loaders live only in the private proxy adapters.
         for private_symbol in (
             "FOOTPRINT_PREVIEW_PANEL_BASE::Create",
             "SYMBOL_PREVIEW_WIDGET",
@@ -369,10 +374,10 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         cpp_manifest = (ROOT / "examples" / "cpp" / "native-previews" / "kua-plugin.toml").read_text(
             encoding="utf-8"
         )
-        self.assertIn("project(kicad_unstable_api VERSION 0.1.3", cmake)
-        self.assertIn('version = "0.1.3"', package)
-        self.assertIn('kua-version = "0.1.3"', c_manifest)
-        self.assertIn('kua-version = "0.1.3"', cpp_manifest)
+        self.assertIn("project(kicad_unstable_api VERSION 0.1.4", cmake)
+        self.assertIn('version = "0.1.4"', package)
+        self.assertIn('kua-version = "0.1.4"', c_manifest)
+        self.assertIn('kua-version = "0.1.4"', cpp_manifest)
 
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
@@ -382,15 +387,16 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         section = section.split("## 11.", 1)[0]
 
         for phrase in (
-            "**SDK implemented; native bridge in progress:**",
+            "Implemented for matching stock KiCad on Linux x86_64.",
             "Native wheel/drag/pan input remains in KiCad's existing GAL controls.",
-            "Generic host callback and typed C++ facade implemented",
-            "in-module factory routing added on the feature branch",
-            "exact-source compilation, runtime interaction and multi-platform acceptance are still pending",
+            "kua_stock_proxies",
+            "--core-only",
+            "Other package revisions and platforms require separate validation.",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
             "FOOTPRINT_PREVIEW_PANEL",
             "PCB_IO_MGR::Load",
             ".kicad_sym",
-            "CMAKE_PROJECT_INCLUDE",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

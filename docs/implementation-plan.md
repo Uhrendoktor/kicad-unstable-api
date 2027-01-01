@@ -155,10 +155,9 @@ This unit layer verifies the forwarding adapter and installation logic. It does 
 
 ### Production-header compile and live-editor probe
 
-- The `real-kicad-linux` CI job configures the pinned KiCad source revision in a Debian 13 (Trixie) environment using the upstream build dependency set. It does not build all of KiCad.
-- `tools/build_real_kicad_proxy.py` selects the `eeschema/eeschema.cpp` and `pcbnew/pcbnew.cpp` entries from the exact build's `compile_commands.json`, reuses their C++20 compiler flags, generated-header paths, wxWidgets settings and target include/definition sets, and compiles all production proxy translation units as two Linux KIFACE modules.
-- The builder first requires KiCad's `gal` target and links the resulting `common/gal/libkigal.so` into each proxy, with a build-tree-relative `$ORIGIN/../common/gal` RUNPATH. This is required because the KiCad launcher itself links `kicommon` and wxWidgets but not `gal`, and it loads the proxy with eager resolution before the proxy can open the preserved original KIFACE. The previous proxy had unresolved `KIGFX::VIEW` / `VIEW_OVERLAY` references and no `DT_NEEDED` on `libkigal`, so its entry point could not run.
-- The builder verifies `KIFACE_1` export and the `libkigal` `DT_NEEDED`/RUNPATH entries with `nm` and `readelf`.
+- The full Linux CI job installs the pinned nightly package and configures the matching KiCad source as a build dependency for KUA. It keeps reference copies of both original editor modules for byte comparisons.
+- `tools/build_real_kicad_proxy.py` builds `kua_stock_proxies` with CMake and Ninja. Both proxies link their private widget and model code and forward editor startup to the packaged modules. The build checks `KIFACE_1` and excludes the test driver from production.
+- The development `--core-only` path uses the matching `compile_commands.json` flags and GAL library to check the forwarding adapter without preview or schematic tools.
 - The module's `host_build_tag` is set to the KiCad source commit used for compilation. This is provenance metadata, not an independently verified runtime compatibility gate.
 - `tests/native/test_real_smoke_extension.cpp` is a probe extension for a live editor. It records initialization, requires non-null editor frame/canvas/view handles, creates a GAL overlay, sets style, and submits line, circle and rectangle geometry.
 - `tools/smoke_real_kicad.py` can run that probe against matching Linux Eeschema and PCB Editor binaries under X11/Xvfb. It installs both proxies reversibly, verifies the callbacks for each editor, terminates the test processes, and restores the original KIFACE modules.

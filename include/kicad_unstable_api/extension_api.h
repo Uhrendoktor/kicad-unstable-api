@@ -1655,7 +1655,7 @@ typedef struct KUA_EditorApi
                                         const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
     /**
      * @brief Open a file-backed library symbol in the owning project's native Symbol Editor.
-     * @details GUI thread only. Requires the matching Eeschema source overlay. The editor may be
+     * @details GUI thread only. Requires the matching KUA Eeschema proxy. The editor may be
      * shown even on failure. The host checks the loaded library URI and active LIB_ID and refuses
      * to switch away from modified content. This does not save, reload or publish a library.
      * @param eeschema_frame Live primary Eeschema root handle.
@@ -1674,10 +1674,9 @@ typedef struct KUA_EditorApi
  * @details One preview handle identifies a native renderer instance and its independent model/view state. Creation
  * also returns a tracked child-window handle so extensions can position the widget in KUA sizers, notebooks or AUI
  * panes. Native wheel, drag and touchpad input remains owned by the KiCad widget. Native model, renderer, GAL and
- * wxWindow pointers stay inside the owning KiCad KIFACE; none crosses this C ABI. The symbol and hierarchical
- * schematic factories are compiled into Eeschema, while the footprint and independent PCB-layout factories are
- * compiled into PCBNew by the KUA CMake source overlay. A stock prebuilt KIFACE without that overlay returns 0
- * from create for its renderer kinds; no screenshot or raster substitute is used.
+ * wxWindow pointers stay private to the host. The default KUA proxies supply the symbol, schematic,
+ * footprint and independent PCB-layout factories for a matching stock KiCad installation.
+ * If a required factory is unavailable, create returns 0. No raster substitute is used.
  */
 typedef struct KUA_PreviewApi
 {

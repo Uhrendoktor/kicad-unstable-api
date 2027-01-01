@@ -1,9 +1,8 @@
 #pragma once
 
 /*
- * Private bridge between KUA's C proxy and the native Eeschema/PCBNew KIFACE
- * modules. This is compiled into the owning KIFACE modules by the optional
- * CMake source overlay. No KiCad C++ object crosses the public extension ABI.
+ * Private bridge between KUA's C proxy and its native widget implementations.
+ * No KiCad C++ object crosses the public extension ABI.
  */
 #include "kicad_unstable_api/extension_api.h"
 #include "kicad_unstable_api/schematic_tools.h"
@@ -16,7 +15,7 @@
 #define KUA_NATIVE_PREVIEW_EXPORT __attribute__((visibility("default")))
 #endif
 
-// Independent, optional service exported only by the Eeschema overlay.
+// Independent, optional service exported only by the KUA Eeschema proxy.
 using KUA_OpenLibrarySymbol = int32_t (*)(void*, const char*, const char*, const char*);
 #define KUA_OPEN_LIBRARY_SYMBOL "KUA_OpenLibrarySymbolV1"
 

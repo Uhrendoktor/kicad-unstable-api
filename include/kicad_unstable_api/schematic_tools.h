@@ -5,7 +5,7 @@
  *
  * Export KUA_BindSchematicToolsV1 with C linkage and KUA_EXTENSION_EXPORT
  * to accept these operations after successful initialization, before the
- * first editor callback. An older host, PCB Editor or a stock KIFACE never
+ * first editor callback. Only a KUA Eeschema proxy with schematic services
  * calls the export. Keep the table with the supplied host, on the GUI thread
  * only, until shutdown. All handles are borrowed, all strings are UTF-8.
  * @example tests/native/test_kua_editor_client.cpp
@@ -19,7 +19,7 @@
 /** @brief Revert the exact active symbol using KiCad's confirmation dialog. */
 #define KUA_SYMBOL_REVERT 2
 
-/** @brief Optional, immutable operations provided by the matching Eeschema overlay. */
+/** @brief Optional, immutable operations provided by the matching KUA Eeschema proxy. */
 typedef struct KUA_SchematicToolsV1
 {
     /**

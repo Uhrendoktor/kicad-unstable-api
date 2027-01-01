@@ -11,6 +11,25 @@ the [native integration gates](native-integration-gates.md) for remaining accept
 For any capability, consult its linked current PR and workflow run rather than relying on an
 older validation entry.
 
+### 2027-01-01 — stock KiCad runtime for native extensions
+
+[PR #568](https://github.com/Uhrendoktor/kicad-unstable-api/pull/568) moved renderer and schematic services into the two KUA proxies.
+[Run 53069711702](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/53069711702) used
+[KUA 2ccba0ce](https://github.com/Uhrendoktor/kicad-unstable-api/commit/2ccba0ce48cd44cd08e73ec073909f7deb698f7d)
+and [Blocks 80ba3337](https://github.com/Uhrendoktor/kicad-blocks/commit/80ba33374d84ff59c5e93ca57672628ea56082c8)
+on the official Ubuntu 26.04 amd64 nightly package `202612241626+984d9ebb91~194~ubuntu26.04.1`.
+The [production pair](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/53069711702/artifacts/18373162309)
+passed both live-editor smoke tests, including all four native preview kinds, with the test driver removed.
+The job compared the original editor modules byte for byte before installation and after cleanup.
+
+A separate Eeschema test proxy with a tool driver exercised the [Blocks workflows](https://github.com/Uhrendoktor/kicad-blocks/blob/main/docs/visual-evidence.md)
+on the same stock package under Xvfb. It invoked the registered Properties action,
+checked both interactive pin pages, tested selection, cancellation, placement and Undo,
+and verified targeted Symbol Editor changes through save and publication.
+The native proxy implementation is shared with the production pair.
+The installer and preview consumer manifests subsequently advanced to 0.1.4
+to trigger an upgrade from 0.1.3. Other KiCad builds, platforms and physical desktop input remain separate checks.
+
 ### PR #8 exact-build live-editor evidence
 
 The append-only menu-bar/menu-item binding slice was merged in [PR
