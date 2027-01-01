@@ -32,21 +32,21 @@ concurrency:
 jobs:
   cleanup:
     name: Prune closed-PR branches and excess workflow runs
-    if: \${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN REPO MAINTENANCE')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN REPO MAINTENANCE')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Compile cleanup tool
         run: python3 -m py_compile .github/scripts/repository_maintenance.py
       - name: Run branch and workflow-run maintenance
         env:
-          GH_TOKEN: \${{ secrets.GPT_TOOLS_CLEANUP_TOKEN || github.token }}
-          DRY_RUN: \${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
-          MAX_RUN_DELETIONS: \${{ inputs.max_run_deletions || 600 }}
+          GH_TOKEN: ${{ secrets.GPT_TOOLS_CLEANUP_TOKEN || github.token }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
+          MAX_RUN_DELETIONS: ${{ inputs.max_run_deletions || 600 }}
         shell: bash
         run: |
           set -euo pipefail
