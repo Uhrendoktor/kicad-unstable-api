@@ -18,7 +18,7 @@ on:
         description: Maximum completed runs to delete in this pass
         required: false
         type: number
-        default: 1500
+        default: 200
 
 permissions:
   actions: write
@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
-          MAX_RUN_DELETIONS: ${{ inputs.max_run_deletions || 700 }}
+          MAX_RUN_DELETIONS: ${{ inputs.max_run_deletions || 200 }}
         shell: bash
         run: |
           set -euo pipefail
