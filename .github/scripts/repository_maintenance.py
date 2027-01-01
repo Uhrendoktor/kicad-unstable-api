@@ -386,3 +386,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+# Trigger a new dry-run after fixing checkout expression escaping.
