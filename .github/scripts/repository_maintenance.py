@@ -293,7 +293,7 @@ def select_run_candidates(runs, open_heads, open_shas, active_heads, active_shas
             raise CleanupError("Completed run inventory contains a record without an integer ID")
         if run_id in keep_ids:
             continue
-        if run.get("head_branch") in (open_heads | active_heads):
+        if run.get("head_branch") in active_heads:
             continue
         if run.get("head_sha") in (open_shas | active_shas):
             continue
