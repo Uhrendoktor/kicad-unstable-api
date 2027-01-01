@@ -44,9 +44,9 @@ jobs:
         run: python3 -m py_compile .github/scripts/repository_maintenance.py
       - name: Run branch and workflow-run maintenance
         env:
-          GH_TOKEN: ${{ secrets.GPT_TOOLS_CLEANUP_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
-          MAX_RUN_DELETIONS: ${{ inputs.max_run_deletions || 1500 }}
+          MAX_RUN_DELETIONS: ${{ inputs.max_run_deletions || 700 }}
         shell: bash
         run: |
           set -euo pipefail
