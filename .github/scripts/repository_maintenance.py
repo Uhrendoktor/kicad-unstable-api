@@ -437,3 +437,5 @@ if __name__ == "__main__":
 # Trigger fifth retention batch (up to 1500 runs).
 
 # Trigger sixth retention batch (up to 1500 runs).
+
+# Trigger a read-only inventory pass to recheck Actions API availability.
