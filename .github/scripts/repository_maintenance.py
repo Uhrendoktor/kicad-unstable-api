@@ -208,6 +208,7 @@ def branch_inventory(open_heads: set[str], open_bases: set[str], active_heads: s
             continue
         no_pr_candidates.append(branch)
 
+    default_sha = (main_branch.get("commit") or {}).get("sha")
     dates = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_DELETE_WORKERS) as executor:
         futures = {executor.submit(commit_date, item): item for item in no_pr_candidates}
@@ -218,13 +219,37 @@ def branch_inventory(open_heads: set[str], open_bases: set[str], active_heads: s
             except CleanupError:
                 dates[item["name"]] = None
 
-    default_sha = (main_branch.get("commit") or {}).get("sha")
+    def compare_to_default(branch):
+        sha = (branch.get("commit") or {}).get("sha")
+        if not isinstance(sha, str):
+            raise CleanupError("Branch has no commit SHA")
+        result = api(
+            "GET",
+            f"repos/{FULL_NAME}/compare/{urllib.parse.quote(sha, safe='')}...{default_sha}",
+        )
+        behind_by = result.get("behind_by")
+        if not isinstance(behind_by, int):
+            raise CleanupError(f"Unable to verify ancestry for {branch['name']}")
+        # Branch is base and default is head: behind_by=0 means no unique branch commits.
+        return behind_by == 0
+
+    merged_into_default = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_DELETE_WORKERS) as executor:
+        futures = {executor.submit(compare_to_default, item): item for item in no_pr_candidates}
+        for future in concurrent.futures.as_completed(futures):
+            item = futures[future]
+            try:
+                merged_into_default[item["name"]] = future.result()
+            except CleanupError:
+                # A failed comparison is fail-closed: retain the branch.
+                merged_into_default[item["name"]] = None
+
     ranked = sorted(
         [
             (dates[item["name"]], item["name"], (item.get("commit") or {}).get("sha"))
             for item in no_pr_candidates
             if dates.get(item["name"]) is not None
-            and (item.get("commit") or {}).get("sha") != default_sha
+            and merged_into_default.get(item["name"]) is False
         ],
         reverse=True,
     )
@@ -233,8 +258,12 @@ def branch_inventory(open_heads: set[str], open_bases: set[str], active_heads: s
     for branch in no_pr_candidates:
         name = branch["name"]
         sha = (branch.get("commit") or {}).get("sha")
-        if sha == default_sha:
-            candidates.append({"name": name, "sha": sha, "reason": "redundant_default_head"})
+        ancestry = merged_into_default.get(name)
+        if ancestry is True:
+            candidates.append({"name": name, "sha": sha, "reason": "merged_into_default"})
+            continue
+        if ancestry is None:
+            retained_protected.append(name)
             continue
         if name in keep_names or dates.get(name) is None:
             continue
