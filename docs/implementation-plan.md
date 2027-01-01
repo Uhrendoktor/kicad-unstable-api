@@ -268,7 +268,7 @@ Relevant sources:
 - https://github.com/Uhrendoktor/kicad-blocks/blob/main/docs/explanation/compatibility.md
 - https://github.com/Uhrendoktor/kicad-blocks/blob/main/docs/ui-inventory.md
 - https://github.com/Uhrendoktor/kicad-blocks/blob/main/docs/upstream/kicad-schematic-interactive-move-proposal.md
-- https://github.com/Uhrendoktor/kicad-blocks/blob/main/plugin/kicad-blocks/kicad_blocks/pcb_placement.py
+- https://github.com/Uhrendoktor/kicad-blocks/blob/main/native/kicad_blocks/pcb_placement.py
 
 ### 3. Requirements from JLCPCB Interface
 

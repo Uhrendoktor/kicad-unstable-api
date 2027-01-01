@@ -5,7 +5,7 @@ set(KUA_BLOCKS_SOURCE_DIR "" CACHE PATH "Optional checkout of kicad-blocks for t
 set(_kua_action_packages "dependency-isolation/v1/dependency_probe")
 set(_kua_action_project_args)
 if(KUA_BLOCKS_SOURCE_DIR)
-    list(APPEND _kua_action_packages "${KUA_BLOCKS_SOURCE_DIR}/plugin/kicad-blocks/kicad_blocks")
+    list(APPEND _kua_action_packages "${KUA_BLOCKS_SOURCE_DIR}/native/kicad_blocks")
     list(APPEND _kua_action_project_args PYPROJECT "${KUA_BLOCKS_SOURCE_DIR}/native/pyproject.toml")
 endif()
 
