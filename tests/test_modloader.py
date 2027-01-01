@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +56,74 @@ class ModloaderTests(unittest.TestCase):
         with self.assertRaises(modloader.ModloaderError):
             modloader.uninstall(self.install_dir)
         self.assertEqual((self.install_dir / "_eeschema.original.kiface").read_bytes(), b"original:_eeschema")
+
+    def test_failed_uninstall_restores_installed_proxies_without_original_bundle(self) -> None:
+        modloader.install(self.install_dir, self.proxy_dir)
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest_before = manifest.read_bytes()
+        for name in ("_eeschema", "_pcbnew"):
+            (self.proxy_dir / f"{name}.kiface").unlink()
+
+        atomic_copy = modloader.atomic_copy
+
+        def fail_second_restore(source: Path, destination: Path) -> None:
+            if source.name == "_pcbnew.original.kiface":
+                raise OSError("simulated second restore failure")
+            atomic_copy(source, destination)
+
+        with mock.patch.object(modloader, "atomic_copy", side_effect=fail_second_restore):
+            with self.assertRaisesRegex(OSError, "simulated second restore failure"):
+                modloader.uninstall(self.install_dir)
+
+        self.assertEqual(manifest.read_bytes(), manifest_before)
+        for name in ("_eeschema", "_pcbnew"):
+            self.assertEqual((self.install_dir / f"{name}.kiface").read_bytes(), f"proxy:{name}".encode())
+            self.assertEqual((self.install_dir / f"{name}.original.kiface").read_bytes(), f"original:{name}".encode())
+        self.assertEqual(modloader.uninstall(self.install_dir)["state"], "uninstalled")
+
+    def test_failed_uninstall_never_restores_modified_bundle_bytes(self) -> None:
+        modloader.install(self.install_dir, self.proxy_dir)
+        for name in ("_eeschema", "_pcbnew"):
+            (self.proxy_dir / f"{name}.kiface").write_bytes(b"new unrelated package bytes")
+
+        atomic_copy = modloader.atomic_copy
+
+        def fail_second_restore(source: Path, destination: Path) -> None:
+            if source.name == "_pcbnew.original.kiface":
+                raise OSError("simulated second restore failure")
+            atomic_copy(source, destination)
+
+        with mock.patch.object(modloader, "atomic_copy", side_effect=fail_second_restore):
+            with self.assertRaisesRegex(OSError, "simulated second restore failure"):
+                modloader.uninstall(self.install_dir)
+
+        for name in ("_eeschema", "_pcbnew"):
+            self.assertEqual((self.install_dir / f"{name}.kiface").read_bytes(), f"proxy:{name}".encode())
+        self.assertEqual(modloader.uninstall(self.install_dir)["state"], "uninstalled")
+
+    def test_failed_uninstall_keeps_verified_snapshots_when_rollback_fails(self) -> None:
+        modloader.install(self.install_dir, self.proxy_dir)
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest_before = manifest.read_bytes()
+        atomic_copy = modloader.atomic_copy
+
+        def fail_restore_and_rollback(source: Path, destination: Path) -> None:
+            if source.name == "_pcbnew.original.kiface":
+                raise OSError("simulated second restore failure")
+            if source.parent.name.startswith(".kua-uninstall-") and destination.name == "_eeschema.kiface":
+                raise OSError("simulated rollback failure")
+            atomic_copy(source, destination)
+
+        with mock.patch.object(modloader, "atomic_copy", side_effect=fail_restore_and_rollback):
+            with self.assertRaisesRegex(modloader.ModloaderError, "verified proxy snapshots retained"):
+                modloader.uninstall(self.install_dir)
+
+        self.assertEqual(manifest.read_bytes(), manifest_before)
+        snapshots = list(self.install_dir.glob(".kua-uninstall-*"))
+        self.assertEqual(len(snapshots), 1)
+        for name in ("_eeschema", "_pcbnew"):
+            self.assertEqual((snapshots[0] / f"{name}.kiface").read_bytes(), f"proxy:{name}".encode())
+            self.assertEqual((self.install_dir / f"{name}.original.kiface").read_bytes(), f"original:{name}".encode())
 
     def test_install_is_idempotent_when_proxy_hashes_match(self) -> None:
         first = modloader.install(self.install_dir, self.proxy_dir)

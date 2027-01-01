@@ -355,7 +355,9 @@ def uninstall(install_dir: Path) -> dict:
 
     The installed proxy and original backup hashes are verified before any
     replacement occurs. A modified proxy or missing/corrupt backup is never
-    overwritten.
+    overwritten. Verified proxy snapshots are staged beside the installed files
+    for rollback, independently of the original proxy bundle; a failed rollback
+    retains those snapshots for manual recovery.
 
     Example::
 
@@ -392,25 +394,55 @@ def uninstall(install_dir: Path) -> dict:
             raise ModloaderError(f"Original backup is missing or corrupt: {backup}")
 
     restored = []
+    rollback_dir = Path(tempfile.mkdtemp(prefix=".kua-uninstall-", dir=install_dir))
+    snapshots: dict[Path, tuple[Path, str]] = {}
+    attempted: list[Path] = []
+    keep_snapshots = False
     try:
+        # The source bundle may have been moved, deleted, or replaced since
+        # installation. Preserve the verified installed bytes, not its path.
         for item in manifest["modules"]:
             target = install_dir / item["target"]
-            backup = install_dir / item["backup"]
-            atomic_copy(backup, target)
-            if sha256(target) != item["original_sha256"]:
-                raise ModloaderError(f"Restored original failed hash verification: {target}")
-            restored.append(target)
+            snapshot = rollback_dir / item["target"]
+            shutil.copy2(target, snapshot)
+            expected_hash = item["proxy_sha256"]
+            if sha256(snapshot) != expected_hash:
+                raise ModloaderError(f"Installed proxy snapshot failed hash verification: {target}")
+            snapshots[target] = (snapshot, expected_hash)
 
-        # Removing the manifest is the uninstall commit point. Keep backups if
-        # cleanup subsequently fails; the installed files are already restored.
-        manifest_path.unlink()
-    except Exception:
-        for item in manifest["modules"]:
-            proxy = Path(item["proxy_source"])
-            target = install_dir / item["target"]
-            if proxy.is_file():
-                atomic_copy(proxy, target)
-        raise
+        try:
+            for item in manifest["modules"]:
+                target = install_dir / item["target"]
+                backup = install_dir / item["backup"]
+                attempted.append(target)
+                atomic_copy(backup, target)
+                if sha256(target) != item["original_sha256"]:
+                    raise ModloaderError(f"Restored original failed hash verification: {target}")
+                restored.append(target)
+
+            # Removing the manifest is the uninstall commit point. Keep backups if
+            # cleanup subsequently fails; the installed files are already restored.
+            manifest_path.unlink()
+        except Exception:
+            rollback_errors: list[Exception] = []
+            for target in reversed(attempted):
+                snapshot, expected_hash = snapshots[target]
+                try:
+                    atomic_copy(snapshot, target)
+                    if sha256(target) != expected_hash:
+                        raise ModloaderError(f"Rollback proxy failed hash verification: {target}")
+                except (OSError, ModloaderError) as exc:
+                    rollback_errors.append(exc)
+            if rollback_errors:
+                keep_snapshots = True
+                raise ModloaderError(
+                    "KUA uninstall failed and rollback could not restore every proxy; "
+                    f"verified proxy snapshots retained at {rollback_dir}."
+                ) from rollback_errors[0]
+            raise
+    finally:
+        if not keep_snapshots:
+            shutil.rmtree(rollback_dir, ignore_errors=True)
 
     leftovers = []
     for item in manifest["modules"]:
