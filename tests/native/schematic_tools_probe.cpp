@@ -2,9 +2,7 @@
 #include "native_preview_bridge.h"
 
 #include <base_units.h>
-#include <wx/timer.h>
 #include <sch_edit_frame.h>
-#include <dialogs/dialog_symbol_properties.h>
 #include <sch_screen.h>
 #include <sch_symbol.h>
 #include <sch_pin.h>
@@ -58,21 +56,19 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
     } else if (step == 3) {
         run(ACTIONS::undo);
     }
+    if (step == 5) {
+        // Use the stock editor's registered Properties action. The Blocks
+        // driver checks the page, both pin grids and Cancel in the nested loop.
+        if (auto* properties = manager->GetActionManager()->FindAction("eeschema.InteractiveEdit.properties")) {
+            manager->RunAction(*properties);
+            return 1;
+        }
+        return -1;
+    }
     int32_t count = 0;
     for (auto* item : frame->GetScreen()->Items().OfType(SCH_SYMBOL_T)) {
-        if (item) {
-            if (step == 5) {
-                DIALOG_SYMBOL_PROPERTIES dialog(frame, static_cast<SCH_SYMBOL*>(item));
-                // Run the same nested loop as editing a symbol. Allow the
-                // consumer to inspect its tab, but bound a missing response.
-                wxTimer timeout(&dialog);
-                dialog.Bind(wxEVT_TIMER, [&](wxTimerEvent&) { dialog.EndQuasiModal(wxID_CANCEL); }, timeout.GetId());
-                timeout.StartOnce(8000);
-                dialog.ShowQuasiModal();
-                return wxWindow::FindWindowByName("kicad.blocks.symbol-page", &dialog) ? 1 : 0;
-            }
+        if (item)
             ++count;
-        }
     }
     if (step == 3 && count == 1)
         frame->GetScreen()->SetContentModified(false);

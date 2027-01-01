@@ -19,7 +19,7 @@
 /** @brief Revert the exact active symbol using KiCad's confirmation dialog. */
 #define KUA_SYMBOL_REVERT 2
 
-/** @brief Optional, immutable operations provided by the matching Eeschema overlay. */
+/** @brief Optional, immutable operations provided by the matching KUA Eeschema proxy. */
 typedef struct KUA_SchematicToolsV1
 {
     /**

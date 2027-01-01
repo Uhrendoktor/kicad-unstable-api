@@ -14,10 +14,10 @@ on:
         required: false
         default: false
         type: boolean
-      native_preview_overlay:
+      stock_services:
         description: >-
-          Build the pinned KiCad Eeschema and PCBNew KIFACEs with KUA's optional native
-          preview source overlay, then require all four native factories in live smoke.
+          Compile the stock-compatible KUA proxies with private KiCad widget support
+          and require all four native factories in the packaged editors.
         required: false
         default: false
         type: boolean
@@ -103,7 +103,7 @@ jobs:
 
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
-  # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
+  # the exact pinned source commit. The runtime keeps the stock editor modules.
   # This is the release gate for callbacks that depend on native wx event routing,
   # including vetoable PropertyGrid edits and their lifetime-safe unbinding.
   # Package-manager index refresh and dependency installation are separately bounded.
@@ -112,16 +112,16 @@ jobs:
   real-kicad-linux:
     if: >-
       (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[full-editor-validation]')) ||
-      (github.event_name == 'workflow_dispatch' && (inputs.full_editor_validation || inputs.native_preview_overlay)) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.full_editor_validation || inputs.stock_services)) ||
       (github.event_name == 'pull_request' &&
        (contains(github.event.pull_request.labels.*.name, 'full-editor-validation') ||
-        contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')))
+        contains(github.event.pull_request.labels.*.name, 'stock-services')))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
     timeout-minutes: 120
     env:
-      KUA_NATIVE_PREVIEW_OVERLAY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-preview-overlay]')) || (github.event_name == 'workflow_dispatch' && inputs.native_preview_overlay) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')) }}
+      KUA_STOCK_SERVICES: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[stock-services]')) || (github.event_name == 'workflow_dispatch' && inputs.stock_services) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'stock-services')) }}
       KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
       KUA_WX_SOURCE_VERSION: 3.4.0+dfsg-2~kicad26.04.1
       KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
@@ -150,7 +150,7 @@ jobs:
             libprotobuf-dev protobuf-compiler swig python3-pip python3-venv
             libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth xdotool strace
           "
-          if [ "$KUA_NATIVE_PREVIEW_OVERLAY" = "true" ]; then
+          if [ "$KUA_STOCK_SERVICES" = "true" ]; then
             packages="$packages ccache"
           fi
           apt_options="-o Acquire::http::Timeout=30
@@ -394,10 +394,10 @@ jobs:
           cp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_pcbnew.kiface"
           echo "KUA_STOCK_KIFACE_DIR=$RUNNER_TEMP/kua-stock-kifaces" >> "$GITHUB_ENV"
 
-      # Compiling both KIFACEs from scratch takes most of the job budget.
+      # The private KiCad model/widget objects dominate a cold proxy build.
       # Save the compiler cache before smoke so a failing probe is cheap to retry.
       - name: Restore pinned KiCad object cache
-        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        if: env.KUA_STOCK_SERVICES == 'true'
         id: preview-cache
         uses: actions/cache/restore@v4
         with:
@@ -406,7 +406,7 @@ jobs:
           restore-keys: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-
 
       - name: Build stock-compatible KUA proxies with private preview widgets
-        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        if: env.KUA_STOCK_SERVICES == 'true'
         timeout-minutes: 95
         run: |
           set -eu
@@ -428,14 +428,14 @@ jobs:
           ccache --show-stats
 
       - name: Save pinned KiCad object cache
-        if: always() && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && steps.preview-cache.outputs.cache-hit != 'true' && steps.preview-cache.outputs.cache-primary-key != ''
+        if: always() && env.KUA_STOCK_SERVICES == 'true' && steps.preview-cache.outputs.cache-hit != 'true' && steps.preview-cache.outputs.cache-primary-key != ''
         uses: actions/cache/save@v4
         with:
           path: .cache/kua-ccache
           key: ${{ steps.preview-cache.outputs.cache-primary-key }}
 
       - name: Verify stock runtime and stage only KUA proxies
-        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        if: env.KUA_STOCK_SERVICES == 'true'
         run: |
           set -eu
           mkdir -p build/real-kicad
@@ -452,7 +452,22 @@ jobs:
           done
           cmp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface"
           cmp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface"
-          echo "KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "KUA_STOCK_PROXIES_STAGED=true" >> "$GITHUB_ENV"
+
+      - name: Rebuild without the test driver and stage distributable KUA proxies
+        if: env.KUA_STOCK_SERVICES == 'true'
+        run: |
+          set -eu
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.cache/kua-ccache"
+          export CMAKE_BUILD_PARALLEL_LEVEL=2
+          python3 tools/build_real_kicad_proxy.py \
+            --kicad-source .cache/kicad-source --kicad-build .cache/kicad-build \
+            --output-dir build/stock-proxies
+          echo "KUA_REAL_PROXY_DIR=build/stock-proxies" >> "$GITHUB_ENV"
+          cd build/stock-proxies
+          sha256sum _eeschema.kiface _pcbnew.kiface > SHA256SUMS
+          printf 'KiCad package %s\nKiCad source %s\nKUA %s\n' \
+            "$KICAD_NIGHTLY_PACKAGE_VERSION" "$KICAD_SOURCE_SHA" "$GITHUB_SHA" > BUILD.txt
 
       - name: Verify original KIFACE wxWidgets imports against the packaged runtime
         run: |
@@ -491,10 +506,10 @@ jobs:
           ls -lh "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
 
       - name: Compile both production KIFACE proxies against pinned headers and packaged GAL
-        if: env.KUA_NATIVE_PREVIEW_OVERLAY != 'true'
+        if: env.KUA_STOCK_SERVICES != 'true'
         run: |
           start="$(date +%s)"
-          python3 tools/build_real_kicad_proxy.py \
+          python3 tools/build_real_kicad_proxy.py --core-only \
             --kicad-source .cache/kicad-source \
             --kicad-build .cache/kicad-build \
             --output-dir build/real-kicad
@@ -630,13 +645,12 @@ jobs:
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
           KUA_SMOKE_LD_DEBUG: "1"
-          KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS: ${{ env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && '1' || '0' }}
-          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH || env.LD_LIBRARY_PATH }}
+          KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS: ${{ env.KUA_STOCK_SERVICES == 'true' && '1' || '0' }}
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/kua-venv/bin/python" tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
-            --proxy-dir build/real-kicad \
+            --proxy-dir "${KUA_REAL_PROXY_DIR:-build/real-kicad}" \
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so \
             --cpp-selection-subscription-example-extension build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so \
@@ -654,14 +668,13 @@ jobs:
       # the extension. Never execute an arbitrary PR head or a moving branch.
       - name: Exercise the floating Blocks browser against the real preview modules
         if: >-
-          !cancelled() && github.event_name == 'push' && env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' &&
+          !cancelled() && github.event_name == 'push' && env.KUA_STOCK_SERVICES == 'true' &&
           contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
-          env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH != ''
+          env.KUA_STOCK_PROXIES_STAGED == 'true'
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: d9d69a7790d69c9b8939536014c448d96e3bb232
-          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
+          BLOCKS_REVISION: 80ba33374d84ff59c5e93ca57672628ea56082c8
         run: |
           set -eu
           git init .cache/blocks
@@ -679,17 +692,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Restore stock KiCad KIFACEs
+      - name: Verify the installers restored both stock KiCad modules
         if: always() && env.KUA_STOCK_KIFACE_DIR != ''
         run: |
           set -eu
-          if [ -f "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" ]; then
-            cp "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
-          fi
-          if [ -f "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" ]; then
-            cp "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
-          fi
-          echo "Restored stock nightly KIFACEs."
+          cmp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface"
+          cmp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface"
+          echo "Both original KIFACEs match the installed KiCad package byte for byte."
+
+      - uses: actions/upload-artifact@v4
+        if: env.KUA_STOCK_SERVICES == 'true'
+        with:
+          name: kua-stock-proxies-linux-amd64
+          path: build/stock-proxies/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
         run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics --require-cpp-wx-lifecycle

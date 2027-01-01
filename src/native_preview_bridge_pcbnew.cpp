@@ -1,5 +1,5 @@
 /*
- * KUA's optional in-module PCBNew preview bridge.
+ * KUA's private PCB preview adapter.
  *
  * The canvas is KiCad's existing FOOTPRINT_PREVIEW_PANEL/PCB_DRAW_PANEL_GAL,
  * constructed inside the DSO that owns its implementation. PCB snapshots are

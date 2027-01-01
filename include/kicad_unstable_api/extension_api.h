@@ -1655,7 +1655,7 @@ typedef struct KUA_EditorApi
                                         const char* item_uuid, KUA_SchematicSymbolVisitor visitor, void* user_data);
     /**
      * @brief Open a file-backed library symbol in the owning project's native Symbol Editor.
-     * @details GUI thread only. Requires the matching Eeschema source overlay. The editor may be
+     * @details GUI thread only. Requires the matching KUA Eeschema proxy. The editor may be
      * shown even on failure. The host checks the loaded library URI and active LIB_ID and refuses
      * to switch away from modified content. This does not save, reload or publish a library.
      * @param eeschema_frame Live primary Eeschema root handle.

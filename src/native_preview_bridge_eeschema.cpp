@@ -1,10 +1,5 @@
-/*
- * KUA's optional in-module Eeschema preview bridge.
- *
- * This translation unit is injected into eeschema_kiface_objects by the KUA
- * CMake overlay. It deliberately creates KiCad's existing native preview
- * widgets while executing inside the DSO that owns their C++ implementations.
- */
+// KUA's Eeschema adapter. The proxy owns these private KiCad widget
+// implementations and forwards editor creation to the stock module.
 #include "native_preview_bridge.h"
 
 #include <class_draw_panel_gal.h>

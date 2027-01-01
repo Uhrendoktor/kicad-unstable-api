@@ -192,29 +192,34 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         sys.platform.startswith("linux") and all(shutil.which(tool) for tool in ("cc", "ldd", "nm")),
         "requires Linux ELF tools",
     )
-    def test_stage_real_shared_modules_in_disposable_install(self) -> None:
+    def test_stage_proxies_preserves_both_stock_modules(self) -> None:
         workflow = (ROOT / ".github/workflows/native-loader.yml").read_text(encoding="utf-8")
-        step = workflow.split("- name: Install source-injected KIFACEs", 1)[1].split("- name:", 1)[0]
+        step = workflow.split("- name: Verify stock runtime and stage only KUA proxies", 1)[1].split("- name:", 1)[0]
         script = textwrap.dedent(step.split("run: |", 1)[1])
-        with tempfile.TemporaryDirectory(prefix="preview build ") as tmp:
+        with tempfile.TemporaryDirectory(prefix="stock build ") as tmp:
             root = Path(tmp)
-            build = root / ".cache/kicad-build"
-            for name in ("eeschema/_eeschema.kiface", "pcbnew/_pcbnew.so"):
-                module = build / name
-                module.parent.mkdir(parents=True)
-                subprocess.run(
-                    ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(module)],
-                    input="int KUA_GetNativePreviewBridgeV1(void) { return 1; }",
-                    text=True, check=True,
-                )
+            build = root / ".cache/kicad-build/kua-proxies"
+            build.mkdir(parents=True)
+            stock = root / "stock"
+            stock.mkdir()
+            for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+                for folder, result in ((build, 1), (stock, 2)):
+                    subprocess.run(
+                        ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(folder / name)],
+                        input=f"int KIFACE_1(void) {{ return {result}; }}",
+                        text=True, check=True,
+                    )
+                shutil.copyfile(stock / name, root / name)
             env = dict(os.environ, GITHUB_WORKSPACE=tmp, GITHUB_ENV=str(root / "env"),
-                       KUA_GAL_LIBRARY_DIR=tmp, KUA_EESCHEMA_INSTALL_DIR=tmp, KUA_PCBNEW_INSTALL_DIR=tmp)
+                       KUA_STOCK_KIFACE_DIR=str(stock), LD_LIBRARY_PATH=tmp,
+                       KUA_EESCHEMA_INSTALL_DIR=tmp, KUA_PCBNEW_INSTALL_DIR=tmp)
             subprocess.run(["sh", "-ec", script], cwd=tmp, env=env, check=True)
-            self.assertTrue((root / "_eeschema.kiface").is_file())
-            self.assertTrue((root / "_pcbnew.kiface").is_file())
-            search_path = (root / "env").read_text().strip().split("=", 1)[1].split(":")
-            self.assertIn(str(build / "pcbnew"), search_path)
-            self.assertEqual(search_path[0], tmp)
+            for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+                self.assertEqual((root / name).read_bytes(), (stock / name).read_bytes())
+                self.assertEqual((root / "build/real-kicad" / name).read_bytes(), (build / name).read_bytes())
+            shutil.copyfile(build / "_eeschema.kiface", root / "_eeschema.kiface")
+            mismatch = subprocess.run(["sh", "-ec", script], cwd=tmp, env=env, capture_output=True)
+            self.assertNotEqual(mismatch.returncode, 0)
 
     def test_live_preview_smoke_exercises_owner_and_cross_editor_renderers(self) -> None:
         smoke = (ROOT / "tests" / "native" / "real_smoke_windows.cpp").read_text(encoding="utf-8")

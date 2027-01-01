@@ -143,7 +143,16 @@ The [Blocks mixed-plugin example](examples/python/blocks/) demonstrates this spl
 
 ### Build and test with a real KiCad build
 
-The real-editor path is separate from the portable build. It requires the matching KiCad source/build, the wxWidgets build configuration exported from that build, and a disposable KiCad installation or build tree. The opt-in KUA_SMOKE_WITH_WX CMake path deliberately rejects unrelated wxWidgets configurations.
+Compile KUA once for the exact stock KiCad package, platform and wxWidgets ABI. Every extension uses that installed proxy pair. At runtime the proxies forward to the original editor modules, including for native previews and Symbol Editor access. There is no KiCad source checkout, compiler or custom editor build required on the user's machine.
+
+The Linux build tool compiles KiCad model, widget and tool implementation objects into the private adapters using the pinned source as an SDK. This can take as long as building the editor libraries. It creates only the two KUA entry points for deployment. Supply the matching compiler, wxWidgets and KiCad build dependencies, and use an empty output directory separate from the installation.
+
+```sh
+python3 tools/build_real_kicad_proxy.py --kicad-source "$KICAD_SOURCE" \
+    --kicad-build "$KUA_BUILD" --output-dir "$KUA_PROXY_DIR"
+```
+
+Use the reversible installer on a disposable copy of the matching package. Preserve the stock editor modules and uninstall the proxies before upgrading KiCad. The optional `--core-only` mode is for forwarding and ABI checks without the model and widget services.
 
 The main entry points are:
 

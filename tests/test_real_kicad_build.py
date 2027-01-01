@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -28,6 +29,29 @@ class RealKiCadBuildToolTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp.cleanup()
+
+    def test_stock_build_stages_production_proxies_separately(self) -> None:
+        modules = self.build_dir / "kua-proxies"
+        modules.mkdir()
+        for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+            (modules / name).write_bytes(b"proxy")
+        output = self.root / "staging"
+        with patch.object(build_proxy.subprocess, "run") as run, patch.object(
+            build_proxy.subprocess, "check_output", return_value="00000000 T KIFACE_1"
+        ) as nm:
+            build_proxy.build_stock_proxies(self.source_dir, self.build_dir, output, dry_run=False)
+            configure, build = (call.args[0] for call in run.call_args_list)
+            self.assertIn("-DKUA_TEST_SCHEMATIC_TOOLS=OFF", configure)
+            self.assertEqual(build[-2:], ["--target", "kua_stock_proxies"])
+            self.assertEqual((output / "_eeschema.kiface").read_bytes(), b"proxy")
+            self.assertEqual((output / "_pcbnew.kiface").read_bytes(), b"proxy")
+            (output / "_pcbnew.kiface").write_bytes(b"stock")
+            with self.assertRaisesRegex(ValueError, "Refusing to replace"):
+                build_proxy.build_stock_proxies(self.source_dir, self.build_dir, output, dry_run=False)
+            self.assertEqual((output / "_pcbnew.kiface").read_bytes(), b"stock")
+            nm.return_value += "\n00000001 T KUA_TestToolStep"
+            with self.assertRaisesRegex(ValueError, "production proxy"):
+                build_proxy.build_stock_proxies(self.source_dir, self.build_dir, self.root / "release", dry_run=False)
 
     def test_extracts_real_compile_flags_without_object_outputs(self) -> None:
         entry = {
