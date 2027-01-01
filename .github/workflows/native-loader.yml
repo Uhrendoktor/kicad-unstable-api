@@ -402,10 +402,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/kua-ccache
-          key: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-${{ hashFiles('src/native_preview_bridge*', 'include/kicad_unstable_api/extension_api.h', 'cmake/kicad-native-preview-inject.cmake') }}
+          key: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-${{ hashFiles('src/native_preview_bridge*', 'include/kicad_unstable_api/extension_api.h', 'cmake/kua-stock-proxies.cmake') }}
           restore-keys: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-
 
-      - name: Build source-injected native preview KIFACEs
+      - name: Build stock-compatible KUA proxies with private preview widgets
         if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
         timeout-minutes: 95
         run: |
@@ -422,8 +422,8 @@ jobs:
             -DKICAD_BUILD_I18N=OFF \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DKUA_TEST_SCHEMATIC_TOOLS=ON \
-            -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kicad-native-preview-inject.cmake"
-          cmake --build .cache/kicad-build --target eeschema_kiface pcbnew_kiface --parallel 2
+            -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kua-stock-proxies.cmake"
+          cmake --build .cache/kicad-build --target kua_stock_proxies --parallel 2
 
           ccache --show-stats
 
@@ -434,34 +434,25 @@ jobs:
           path: .cache/kua-ccache
           key: ${{ steps.preview-cache.outputs.cache-primary-key }}
 
-      - name: Install source-injected KIFACEs in the disposable runtime
+      - name: Verify stock runtime and stage only KUA proxies
         if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
         run: |
           set -eu
-          eeschema_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_eeschema.so' -o -name '_eeschema.kiface' \) -print -quit)"
-          pcbnew_module="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f \( -name '_pcbnew.so' -o -name '_pcbnew.kiface' \) -print -quit)"
-          test -n "$eeschema_module"
-          test -n "$pcbnew_module"
-
-          nm -D --defined-only "$eeschema_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
-          nm -D --defined-only "$pcbnew_module" | grep -w 'KUA_GetNativePreviewBridgeV1' >/dev/null
-          echo "Verified the two owner-KIFACE native preview bridge exports."
-
-          build_lib_dirs="$(find "$GITHUB_WORKSPACE/.cache/kicad-build" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)"
-          export LD_LIBRARY_PATH="$KUA_GAL_LIBRARY_DIR:$build_lib_dirs:${LD_LIBRARY_PATH:-}"
-          for module in "$eeschema_module" "$pcbnew_module"; do
-            unresolved="$(ldd "$module" | grep 'not found' || true)"
-            if [ -n "$unresolved" ]; then
-              echo "::error::Injected KIFACE dependencies are unresolved:"
-              printf '%s\n' "$unresolved"
+          mkdir -p build/real-kicad
+          for name in eeschema pcbnew; do
+            proxy=".cache/kicad-build/kua-proxies/_${name}.kiface"
+            nm -D --defined-only "$proxy" | grep -w KIFACE_1
+            if nm -D --defined-only "$KUA_STOCK_KIFACE_DIR/_${name}.kiface" | grep -q KUA_; then
+              echo "::error::Not a stock KiCad module"
               exit 1
             fi
+            ldd "$proxy"
+            if ldd "$proxy" | grep -q 'not found'; then exit 1; fi
+            cp "$proxy" build/real-kicad/
           done
-
-          cp "$eeschema_module" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
-          cp "$pcbnew_module" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
+          cmp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface"
+          cmp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface"
           echo "KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
-          echo "Installed source-injected Eeschema and PCBNew modules for live smoke."
 
       - name: Verify original KIFACE wxWidgets imports against the packaged runtime
         run: |
@@ -500,6 +491,7 @@ jobs:
           ls -lh "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
 
       - name: Compile both production KIFACE proxies against pinned headers and packaged GAL
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY != 'true'
         run: |
           start="$(date +%s)"
           python3 tools/build_real_kicad_proxy.py \
@@ -668,7 +660,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: c4f14b014a915ba7c5e4e149b0abc46fd1be1941
+          BLOCKS_REVISION: d9d69a7790d69c9b8939536014c448d96e3bb232
           LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH }}
         run: |
           set -eu

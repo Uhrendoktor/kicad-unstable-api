@@ -119,7 +119,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         bridge_header = (ROOT / "src" / "native_preview_bridge.h").read_text(encoding="utf-8")
         eeschema_bridge = (ROOT / "src" / "native_preview_bridge_eeschema.cpp").read_text(encoding="utf-8")
         pcbnew_bridge = (ROOT / "src" / "native_preview_bridge_pcbnew.cpp").read_text(encoding="utf-8")
-        overlay = (ROOT / "cmake" / "kicad-native-preview-inject.cmake").read_text(encoding="utf-8")
+        overlay = (ROOT / "cmake" / "kua-stock-proxies.cmake").read_text(encoding="utf-8")
 
         for phrase in (
             "native_preview_bridge_for",
@@ -174,10 +174,10 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
                 self.assertIn(phrase, pcbnew_bridge)
 
         for phrase in (
-            "CMAKE_PROJECT_INCLUDE",
             "cmake_language(DEFER",
-            "target_sources(eeschema_kiface_objects",
-            "target_sources(pcbnew_kiface_objects",
+            "kua_stock_proxies",
+            "KUA_STOCK_PROXY",
+            "proxy-exports.map",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, overlay)

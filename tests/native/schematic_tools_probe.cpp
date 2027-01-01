@@ -12,6 +12,7 @@
 #include <lib_symbol.h>
 #include <symbol_editor/symbol_edit_frame.h>
 #include <tool/actions.h>
+#include <tool/action_manager.h>
 #include <tool/tool_manager.h>
 
 extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, int32_t step)
@@ -44,14 +45,18 @@ extern "C" KUA_NATIVE_PREVIEW_EXPORT int32_t KUA_TestToolStep(wxWindow* window, 
     if (!frame || !frame->GetScreen())
         return -1;
     auto* manager = frame->GetToolManager();
+    auto run = [&](const TOOL_ACTION& action) {
+        if (auto* found = manager->GetActionManager()->FindAction(action.GetName()))
+            manager->RunAction(*found);
+    };
     if (step == 1) {
-        manager->RunAction(ACTIONS::cancelInteractive);
+        run(ACTIONS::cancelInteractive);
         if (!frame->ToolStackIsEmpty())
-            manager->RunAction(ACTIONS::cancelInteractive);
+            run(ACTIONS::cancelInteractive);
     } else if (step == 2) {
-        manager->RunAction(ACTIONS::cursorClick);
+        run(ACTIONS::cursorClick);
     } else if (step == 3) {
-        manager->RunAction(ACTIONS::undo);
+        run(ACTIONS::undo);
     }
     int32_t count = 0;
     for (auto* item : frame->GetScreen()->Items().OfType(SCH_SYMBOL_T)) {

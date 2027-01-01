@@ -22,6 +22,9 @@
 #include <sch_edit_frame.h>
 #include <cstring>
 #include <kiway.h>
+#include <kiway_mail.h>
+#include <tool/action_manager.h>
+#include <dialogs/dialog_symbol_properties.h>
 #include <tool/actions.h>
 #include <wx/menu.h>
 #include <sch_field.h>
@@ -580,15 +583,16 @@ int32_t placeLibrarySymbol(void* window, const char* root, const char* path, con
         if (!live || !ready(frame, document, sheet))
             return 0;
         auto* manager = frame->GetToolManager();
-        auto* selection = manager->GetTool<SCH_SELECTION_TOOL>();
-        if (!selection)
+        auto* selection = dynamic_cast<SCH_SELECTION_TOOL*>(manager->FindTool("common.InteractiveSelection"));
+        auto* place = manager->GetActionManager()->FindAction(SCH_ACTIONS::placeSymbol.GetName());
+        if (!selection || !place)
             return 0;
 
         // Synchronous dispatch primes PlaceSymbol and yields at Wait(). The
         // native tool now owns the transient item, including Escape cleanup.
         // Never enqueue a raw symbol for a later document or sheet.
         auto* candidate = symbol.release();
-        manager->RunAction(SCH_ACTIONS::placeSymbol, SCH_ACTIONS::PLACE_SYMBOL_PARAMS{candidate, true, false});
+        manager->RunAction(*place, SCH_ACTIONS::PLACE_SYMBOL_PARAMS{candidate, true, false});
         if (!live || frame->IsBeingDeleted() || selection->GetSelection().GetSize() != 1 ||
             selection->GetSelection().Front() != candidate)
             return 0;
@@ -606,7 +610,8 @@ int32_t selectSymbolAt(void* window, const char* root, const char* path, double 
         if (!ready(frame, document, sheet) || !std::isfinite(x) || !std::isfinite(y) ||
             std::abs(x) > std::numeric_limits<int>::max() || std::abs(y) > std::numeric_limits<int>::max())
             return -1;
-        auto* selection = frame->GetToolManager()->GetTool<SCH_SELECTION_TOOL>();
+        auto* selection =
+            dynamic_cast<SCH_SELECTION_TOOL*>(frame->GetToolManager()->FindTool("common.InteractiveSelection"));
         if (!selection)
             return -1;
         bool cancelled = false;
@@ -660,27 +665,31 @@ int32_t manageSymbol(void* window, const char* library, const char* name, const 
 
 namespace
 {
-struct SymbolDialog
-{
-    wxWeakRef<wxWindow> owner;
-    wxWeakRef<wxWindow> book;
-    std::string uuid;
-};
-
-SymbolDialog& currentDialog()
-{
-    static SymbolDialog target;
-    return target;
-}
-
 void* propertiesBook(void* window, char* uuid, uint32_t capacity)
 {
-    const auto& dialog = currentDialog();
-    if (dialog.owner.get() != window || !dialog.book || dialog.book->IsBeingDeleted() || !uuid || dialog.uuid.empty() ||
-        capacity <= dialog.uuid.size())
+    // Called during wxEVT_SHOW. Inspect the dialog's bound item, never
+    // the selection or a translated caption. Keep no KiCad model pointer.
+    DIALOG_SYMBOL_PROPERTIES* dialog = nullptr;
+    for (auto* top : wxTopLevelWindows) {
+        auto* candidate = dynamic_cast<DIALOG_SYMBOL_PROPERTIES*>(top);
+        if (!candidate || candidate->IsBeingDeleted() || !candidate->IsShown() || candidate->GetParent() != window)
+            continue;
+        if (dialog)
+            return nullptr;
+        dialog = candidate;
+    }
+    if (!dialog || !dialog->m_symbol || !dialog->m_notebook1 || !uuid)
         return nullptr;
-    std::memcpy(uuid, dialog.uuid.c_str(), dialog.uuid.size() + 1);
-    return dialog.book.get();
+    const auto id = dialog->m_symbol->m_Uuid.AsStdString();
+    if (id.empty() || capacity <= id.size())
+        return nullptr;
+    auto* kiway = &dialog->GetParent()->Kiway();
+    if (!wxWindow::FindWindowByName("kua.pin-functions", dialog))
+        offerPinView(dialog->m_pinTablePage, "kua.pin-functions", kiway, dialog->m_symbol, false);
+    if (!wxWindow::FindWindowByName("kua.pin-map", dialog))
+        offerPinView(dialog->m_pinMapPage, "kua.pin-map", kiway, dialog->m_symbol, true);
+    std::memcpy(uuid, id.c_str(), id.size() + 1);
+    return dialog->m_notebook1;
 }
 
 void* libraryPreferences(void* window, int32_t manager, int32_t* anchor)
@@ -692,27 +701,15 @@ void* libraryPreferences(void* window, int32_t manager, int32_t* anchor)
     if (!target || (manager && target == frame) || target->IsBeingDeleted())
         return nullptr;
     auto* bar = target->GetMenuBar();
-    *anchor = ACTIONS::showDesignBlockLibTable.GetUIId();
+    auto* action = frame->GetToolManager()->GetActionManager()->FindAction(ACTIONS::showDesignBlockLibTable.GetName());
+    if (!action)
+        return nullptr;
+    *anchor = action->GetUIId();
     if (!bar || *anchor <= 0 || !bar->FindItem(*anchor))
         return nullptr;
     return static_cast<wxWindow*>(bar);
 }
 } // namespace
-
-// Called only by the generated build-tree copy of the exact dialog constructor.
-// Copy the UUID now. Never keep a schematic object during the quasi-modal loop.
-void KUA_RecordSymbolProperties(wxWindow* owner, wxWindow* notebook, const SCH_SYMBOL* symbol, wxWindow* functions,
-                                wxWindow* maps)
-{
-    auto& dialog = currentDialog();
-    dialog.owner = owner;
-    dialog.book = notebook;
-    dialog.uuid = symbol ? symbol->m_Uuid.AsStdString() : std::string{};
-    if (auto* frame = dynamic_cast<SCH_EDIT_FRAME*>(owner)) {
-        offerPinView(functions, "kua.pin-functions", &frame->Kiway(), symbol, false);
-        offerPinView(maps, "kua.pin-map", &frame->Kiway(), symbol, true);
-    }
-}
 
 extern "C" KUA_NATIVE_PREVIEW_EXPORT const KUA_SchematicBridgeV2* KUA_GetSchematicBridgeV2()
 {
