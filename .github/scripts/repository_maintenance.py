@@ -398,3 +398,5 @@ if __name__ == "__main__":
 # Trigger dry-run after adding sub-day run inventory windows.
 
 # Trigger first verified cleanup batch (600 completed runs).
+
+# Trigger next 600-run retention batch.
