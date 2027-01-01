@@ -319,6 +319,12 @@ class editor_client final
         return text(m_api ? m_api->ui_document_get_path : nullptr);
     }
 
+    /** @brief Read the root .kicad_sch filename, including when a child sheet is active. */
+    [[nodiscard]] std::optional<std::string> root_schematic_path() const
+    {
+        return text(m_api ? m_api->ui_schematic_get_root_path : nullptr);
+    }
+
     /** @brief Read the active screen's unsaved flag. @return False for clean, true for dirty, nullopt on error. */
     [[nodiscard]] std::optional<bool> modified() const noexcept
     {
