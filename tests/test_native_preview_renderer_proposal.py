@@ -355,7 +355,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, api)
 
-        # KiCad renderer classes and model loaders live only inside owner-KIFACE bridge TUs.
+        # KiCad renderer classes and model loaders live only in the private proxy adapters.
         for private_symbol in (
             "FOOTPRINT_PREVIEW_PANEL_BASE::Create",
             "SYMBOL_PREVIEW_WIDGET",
@@ -374,10 +374,10 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         cpp_manifest = (ROOT / "examples" / "cpp" / "native-previews" / "kua-plugin.toml").read_text(
             encoding="utf-8"
         )
-        self.assertIn("project(kicad_unstable_api VERSION 0.1.3", cmake)
-        self.assertIn('version = "0.1.3"', package)
-        self.assertIn('kua-version = "0.1.3"', c_manifest)
-        self.assertIn('kua-version = "0.1.3"', cpp_manifest)
+        self.assertIn("project(kicad_unstable_api VERSION 0.1.4", cmake)
+        self.assertIn('version = "0.1.4"', package)
+        self.assertIn('kua-version = "0.1.4"', c_manifest)
+        self.assertIn('kua-version = "0.1.4"', cpp_manifest)
 
     def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
         catalogue = (
@@ -387,15 +387,16 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
         section = section.split("## 11.", 1)[0]
 
         for phrase in (
-            "**SDK implemented; native bridge in progress:**",
+            "Implemented for matching stock KiCad on Linux x86_64.",
             "Native wheel/drag/pan input remains in KiCad's existing GAL controls.",
-            "Generic host callback and typed C++ facade implemented",
-            "in-module factory routing added on the feature branch",
-            "exact-source compilation, runtime interaction and multi-platform acceptance are still pending",
+            "kua_stock_proxies",
+            "--core-only",
+            "Other package revisions and platforms require separate validation.",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_DESIGN_BLOCK_PREVIEW_WIDGET",
             "FOOTPRINT_PREVIEW_PANEL",
             "PCB_IO_MGR::Load",
             ".kicad_sym",
-            "CMAKE_PROJECT_INCLUDE",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

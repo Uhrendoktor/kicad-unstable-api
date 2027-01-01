@@ -141,9 +141,9 @@ Create and retain native windows, controls, menus and AUI panes in C++ through t
 
 The [Blocks mixed-plugin example](examples/python/blocks/) demonstrates this split: [blocks.py](examples/python/blocks/blocks.py) implements the Python editor hooks, while [selection.cpp](examples/python/blocks/selection.cpp) creates and updates the native pane through the C++ SDK. The corresponding lifecycle and callback rollback cases are exercised by [subinterpreter_probe.cpp](tests/native/python/subinterpreter_probe.cpp).
 
-### Build and test with a real KiCad build
+### Build KUA for stock KiCad
 
-Compile KUA once for the exact stock KiCad package, platform and wxWidgets ABI. Every extension uses that installed proxy pair. At runtime the proxies forward to the original editor modules, including for native previews and Symbol Editor access. There is no KiCad source checkout, compiler or custom editor build required on the user's machine.
+Compile KUA once for the exact stock KiCad package, platform and wxWidgets ABI. Every extension uses that installed proxy pair. At runtime KUA supplies the native preview widgets and forwards editor startup to KiCad’s original modules. Symbol Editor opens through KiCad’s own tools. There is no KiCad source checkout, compiler or custom editor build required on the user's machine.
 
 The Linux build tool compiles KiCad model, widget and tool implementation objects into the private adapters using the pinned source as an SDK. This can take as long as building the editor libraries. It creates only the two KUA entry points for deployment. Supply the matching compiler, wxWidgets and KiCad build dependencies, and use an empty output directory separate from the installation.
 
@@ -152,7 +152,9 @@ python3 tools/build_real_kicad_proxy.py --kicad-source "$KICAD_SOURCE" \
     --kicad-build "$KUA_BUILD" --output-dir "$KUA_PROXY_DIR"
 ```
 
-Use the reversible installer on a disposable copy of the matching package. Preserve the stock editor modules and uninstall the proxies before upgrading KiCad. The optional `--core-only` mode is for forwarding and ABI checks without the model and widget services.
+For Linux x86_64, run the [Native loader prototype workflow](.github/workflows/native-loader.yml) with `stock_services` enabled to build and test both proxies on the pinned Ubuntu 26.04 nightly package. The `kua-stock-proxies-linux-amd64` artifact contains the two modules, `BUILD.txt` and `SHA256SUMS`. Check the package version in `BUILD.txt` against your installation and run `sha256sum -c SHA256SUMS` from the extracted directory. The archive contains only the shared KUA host. Install each desired extension separately.
+
+Use the reversible installer on a disposable copy of the matching package. Preserve the stock editor modules and uninstall the proxies before upgrading KiCad. Extensions that require native previews on stock KiCad should declare `kua-version = "0.1.4"` in their plugin manifest so an older installation upgrades both proxies. The optional `--core-only` mode is for forwarding and ABI checks without the model and widget services.
 
 The main entry points are:
 

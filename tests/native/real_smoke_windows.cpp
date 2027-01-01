@@ -310,7 +310,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                "owning KIFACE renderer pair created; model loads, viewport and lifecycle checked");
     else if (all_preview_factories_unsupported)
         record("native-preview-bridge-unsupported", state.editor_kind,
-               "stock KIFACE modules do not contain the optional KUA bridge");
+               "this KUA host lacks native renderer factories");
 
     const uint64_t notebook =
         panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
