@@ -1,0 +1,57 @@
+name: Repository maintenance
+run-name: Repository maintenance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/repository_maintenance.py"
+      - ".github/workflows/repository-maintenance.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inventory candidates without deleting
+        required: false
+        type: boolean
+        default: true
+      max_run_deletions:
+        description: Maximum completed runs to delete in this pass
+        required: false
+        type: number
+        default: 600
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: repository-maintenance
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Prune closed-PR branches and excess workflow runs
+    if: \${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN REPO MAINTENANCE')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: \${{ github.sha }}
+          persist-credentials: false
+      - name: Compile cleanup tool
+        run: python3 -m py_compile .github/scripts/repository_maintenance.py
+      - name: Run branch and workflow-run maintenance
+        env:
+          GH_TOKEN: \${{ secrets.GPT_TOOLS_CLEANUP_TOKEN || github.token }}
+          DRY_RUN: \${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
+          MAX_RUN_DELETIONS: \${{ inputs.max_run_deletions || 600 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == "true" ]]; then
+            python3 .github/scripts/repository_maintenance.py --dry-run --max-run-deletions "$MAX_RUN_DELETIONS"
+          else
+            python3 .github/scripts/repository_maintenance.py --max-run-deletions "$MAX_RUN_DELETIONS"
+          fi
