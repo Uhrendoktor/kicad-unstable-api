@@ -3,6 +3,10 @@ name: Native loader prototype
 
 on:
   push:
+    paths-ignore:
+      - ".github/scripts/repository_maintenance.py"
+      - ".github/workflows/repository-maintenance.yml"
+      - ".github/workflows/native-loader.yml"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
