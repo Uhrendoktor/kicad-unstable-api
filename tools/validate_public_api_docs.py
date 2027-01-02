@@ -28,7 +28,7 @@ CAPABILITY_TABLES = (
     ("KUA_PropertiesApi", "properties"),
     ("KUA_GraphicsApi", "graphics"),
 )
-EXPECTED_OPERATION_COUNT = 214
+EXPECTED_OPERATION_COUNT = 215
 
 C_TYPE_PRELUDE = """\
 typedef signed char int8_t;
