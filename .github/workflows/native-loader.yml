@@ -105,6 +105,30 @@ jobs:
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
+  desktop-installer:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    name: PCM installer on ${{ matrix.os }} (${{ matrix.machine }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, machine: x86_64, python: x64}
+          - {os: ubuntu-24.04-arm, machine: aarch64, python: arm64}
+          - {os: windows-latest, machine: x86_64, python: x64}
+          - {os: windows-11-arm, machine: aarch64, python: arm64}
+          - {os: macos-15-intel, machine: x86_64, python: x64}
+          - {os: macos-15, machine: aarch64, python: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.python }}
+      - run: python -m pip install . jsonschema pefile uv==0.13.15
+      - run: python -m unittest discover -s tests -p test_ipc_installer.py -v
+      - run: python tests/ipc_desktop_build.py ${{ matrix.machine }}
+
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. The runtime keeps the stock editor modules.
@@ -670,7 +694,7 @@ jobs:
 
       # Opt-in consumer check only. Pin the source of the test driver as well as
       # the extension. Never execute an arbitrary PR head or a moving branch.
-      - name: Exercise the floating Blocks browser against the real preview modules
+      - name: Exercise the Blocks browser and verify its generated IPC installer
         if: >-
           !cancelled() && github.event_name == 'push' && env.KUA_STOCK_SERVICES == 'true' &&
           contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
@@ -678,7 +702,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: 3fdf8e7f9ede8d00690d0303a9f8b0c4e1a1dc34
+          BLOCKS_REVISION: 57061c6d3c2c7537f2ec08cc290c1572cdbc1e21
         run: |
           set -eu
           git init .cache/blocks
@@ -686,6 +710,20 @@ jobs:
           git -C .cache/blocks checkout --detach FETCH_HEAD
           test "$(git -C .cache/blocks rev-parse HEAD)" = "$BLOCKS_REVISION"
           sh .cache/blocks/native/tests/live_capture.sh
+          python3 -m zipfile -e build/blocks-capture/pcm/kicad_blocks_native.zip build/blocks-pcm
+
+      # The downloaded artifact itself must be a PCM ZIP, without an extra archive layer.
+      - name: Export verified KiCad Blocks Setup package
+        if: >-
+          github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
+          env.KUA_STOCK_PROXIES_STAGED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiCad-Blocks-Setup-Ubuntu-26.04-amd64
+          path: build/blocks-pcm/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
 
       - name: Export Blocks live gallery and Eeschema log
         if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]')

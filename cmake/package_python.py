@@ -290,6 +290,8 @@ def package(
     entry: str | None = None,
     manifest: Path | None = None,
     native_module: str | None = None,
+    worker_bootstrap: bool = False,
+    worker_requirements: Path | None = None,
 ) -> None:
     """Build the plugin archive and atomically replace the last known-good output."""
     entries = {}
@@ -343,7 +345,14 @@ def package(
         if worker:
             if worker.suffix != ".py":
                 raise ValueError("WORKER must be a Python script")
-            add(worker, worker.parent, "__main__.py")
+            if worker_bootstrap:
+                if not manifest_metadata:
+                    raise ValueError("Offline workers require a KUA manifest")
+                bootstrap = Path(__file__).with_name("worker_bootstrap.py")
+                add(bootstrap, bootstrap.parent, "__main__.py")
+                add(worker, worker.parent, "__kua_worker__.py")
+            else:
+                add(worker, worker.parent, "__main__.py")
         names = set()
         for source in sources:
             name = source.name if source.is_dir() else source.stem
@@ -371,6 +380,19 @@ def package(
                 "python_entry": entry,
                 "target_environment": target_environment(),
             }
+            if worker_bootstrap and worker_requirements and manifest_metadata:
+                # Kernel build strings differ even between machines using the
+                # same distribution packages. Keep exact markers if they can
+                # affect resolution, including markers on transitive wheels.
+                inputs = [worker_requirements]
+                for path in (project, plugin_project):
+                    if path:
+                        inputs.extend([path, path.with_name("uv.lock")])
+                kernel_marker = re.compile(rb"platform[._](?:release|version)\b", re.IGNORECASE)
+                if not any(kernel_marker.search(path.read_bytes()) for path in inputs) and not any(
+                    kernel_marker.search(data) for name, data in entries.items() if name.endswith(".dist-info/METADATA")
+                ):
+                    metadata["format_version"] = 4
             if plugin_metadata:
                 metadata.update({
                     "requires_python": plugin_metadata["requires_python"],
@@ -402,8 +424,11 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path, help="Canonical kua-plugin.toml shared with the native target")
     parser.add_argument("--native-module", help="CMake target name listed by extension-modules in --manifest")
     parser.add_argument("--worker", type=Path)
+    parser.add_argument("--worker-bootstrap", action="store_true")
+    parser.add_argument("--worker-requirements", type=Path)
     args = parser.parse_args()
     package(
         args.output.resolve(), args.sources, args.project, args.extra, args.worker,
-        args.plugin_project, args.plugin_extra, args.entry, args.manifest, args.native_module,
+        args.plugin_project, args.plugin_extra, args.entry, args.manifest, args.native_module, args.worker_bootstrap,
+        args.worker_requirements,
     )

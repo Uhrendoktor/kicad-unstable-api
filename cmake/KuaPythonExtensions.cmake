@@ -32,7 +32,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/KuaPythonRuntime.cmake")
 
 # Build a single dual-entry-point library and its private Python import archive.
 function(kua_add_python_extension target)
-    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS;PYPROJECT;PLUGIN_PROJECT;WORKER"
+    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS;PYPROJECT;PLUGIN_PROJECT;WORKER;WORKER_REQUIREMENTS"
         "SOURCES;PACKAGES;EXTRAS;PLUGIN_EXTRAS")
     if(PY_UNPARSED_ARGUMENTS OR PY_KEYWORDS_MISSING_VALUES OR NOT PY_ENTRY OR
        NOT target MATCHES "^[a-zA-Z_][a-zA-Z0-9_]*$")
@@ -101,6 +101,15 @@ function(kua_add_python_extension target)
         list(APPEND files "${worker}")
         list(APPEND dependencies --worker "${worker}")
         target_compile_definitions(${target} PRIVATE KUA_WORKER_PYTHON="$<TARGET_FILE:Python3::Interpreter>")
+    endif()
+    if(PY_WORKER_REQUIREMENTS)
+        if(NOT PY_WORKER)
+            message(FATAL_ERROR "WORKER_REQUIREMENTS requires WORKER")
+        endif()
+        get_filename_component(requirements "${PY_WORKER_REQUIREMENTS}" ABSOLUTE)
+        set_property(TARGET ${target} PROPERTY KUA_WORKER_REQUIREMENTS "${requirements}")
+        list(APPEND files "${helper}/worker_bootstrap.py" "${requirements}")
+        list(APPEND dependencies --worker-bootstrap --worker-requirements "${requirements}")
     endif()
     if(PY_PYPROJECT)
         get_filename_component(project_file "${PY_PYPROJECT}" ABSOLUTE)

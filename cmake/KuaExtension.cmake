@@ -1,5 +1,6 @@
 include_guard(GLOBAL)
 include(CMakeParseArguments)
+include("${CMAKE_CURRENT_LIST_DIR}/KuaIpcInstaller.cmake")
 
 function(kua_enable_warnings target)
     if(MSVC)
@@ -106,6 +107,8 @@ function(kua_add_extension target)
         # appending Release/Debug to the manifest's expected extension path.
         LIBRARY_OUTPUT_DIRECTORY "$<1:${_kua_output}>"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${_kua_output}>")
+
+    _kua_ipc_installer(${target} "${_kua_manifest}")
 
     if(KUA_WARNINGS)
         kua_enable_warnings(${target})

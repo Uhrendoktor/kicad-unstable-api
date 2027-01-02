@@ -668,9 +668,9 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 const auto format_version = metadata.attr("get")("format_version").cast<std::uint32_t>();
                 const auto package_api_version = metadata.attr("get")("api_version").cast<std::uint32_t>();
                 const auto runtime_api_version = py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
-                if (format_version != 2 && format_version != 3)
+                if (format_version != 2 && format_version != 3 && format_version != 4)
                     throw std::runtime_error("Unsupported KUA Python archive format version.");
-                has_manifest_identity = format_version == 3;
+                has_manifest_identity = format_version >= 3;
                 if (package_api_version != runtime_api_version)
                     throw std::runtime_error("KUA Python SDK API version mismatch: plugin requires " +
                                              std::to_string(package_api_version) + ", host provides " +
@@ -731,9 +731,14 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 require_string("os_name", os_module.attr("name").cast<std::string>());
                 require_string("platform_python_implementation",
                                platform.attr("python_implementation")().cast<std::string>());
-                require_string("platform_release", platform.attr("release")().cast<std::string>());
+                // Format 4 is emitted for offline workers whose dependencies do
+                // not select by kernel release or build string. Preserve all
+                // identity, Python ABI, machine, OS and pointer-width checks.
+                if (format_version != 4) {
+                    require_string("platform_release", platform.attr("release")().cast<std::string>());
+                    require_string("platform_version", platform.attr("version")().cast<std::string>());
+                }
                 require_string("platform_system", platform.attr("system")().cast<std::string>());
-                require_string("platform_version", platform.attr("version")().cast<std::string>());
                 const py::tuple python_version = platform.attr("python_version_tuple")().cast<py::tuple>();
                 require_string("python_version",
                                python_version[0].cast<std::string>() + "." + python_version[1].cast<std::string>());

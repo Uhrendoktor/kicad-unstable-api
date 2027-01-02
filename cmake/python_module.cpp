@@ -13,9 +13,14 @@
  * WX provides native.is_dark() for the current wxWidgets appearance.
  * Add WORKER ipc.py to package a one-shot Python script in the same archive.
  * From a GUI callback, native.launch_worker(["action", path]) runs it
- * asynchronously with the build interpreter or a supplied python= path.
+ * asynchronously. An installed worker uses the interpreter from the loaded
+ * Python home. Development builds use the build interpreter. The optional
+ * python= argument selects a specific interpreter.
  * The worker receives KUA_APPEARANCE (light or dark) and its own sys.argv.
  * It has no borrowed editor pointers and can safely call the editor over IPC.
+ * WORKER_REQUIREMENTS requirements.txt bundles binary wheels for the IPC
+ * installer. These are private to the worker and never enter the embedded
+ * interpreter. Without an installed runtime the worker uses its normal paths.
  * For the plugin's own dependencies, pass PLUGIN_PROJECT pyproject.toml and
  * optional PLUGIN_EXTRAS names. A sibling uv.lock is required, and [tool.kua]
  * must declare api-version = 1 and python-entry matching ENTRY. The canonical
@@ -54,7 +59,20 @@ long launch_worker(const std::vector<std::string>& args, const std::string& pyth
     if (!std::filesystem::is_regular_file(archive))
         throw std::runtime_error("Missing KUA worker archive");
 
-    std::vector<std::wstring> values{wxString::FromUTF8(python).ToStdWstring(), L"-E",
+    auto executable = std::filesystem::u8path(python);
+    const auto worker = archive.parent_path().parent_path() / (std::string(KUA_PLUGIN_EXTENSION_ID) + ".worker");
+    if (python == KUA_WORKER_PYTHON && std::filesystem::is_regular_file(worker / "kua-worker.json")) {
+        const auto home = std::filesystem::u8path(py::module_::import("sys").attr("base_prefix").cast<std::string>());
+#if defined(_WIN32)
+        executable = home / "python.exe";
+#else
+        executable =
+            home / "bin" / ("python" + std::to_string(PY_MAJOR_VERSION) + "." + std::to_string(PY_MINOR_VERSION));
+#endif
+        if (!std::filesystem::is_regular_file(executable))
+            throw std::runtime_error("Missing Python interpreter for the installed KUA worker");
+    }
+    std::vector<std::wstring> values{wxString::FromUTF8(executable.u8string()).ToStdWstring(), L"-E",
                                      wxString::FromUTF8(archive.u8string()).ToStdWstring()};
     for (const auto& value : args)
         values.push_back(wxString::FromUTF8(value).ToStdWstring());

@@ -3,7 +3,7 @@
  * @brief Lazy process-wide host for extensions built with kua_add_python_extension.
  *
  * Install kua_python_host alongside the mixed extensions. Keep the base
- * interpreter used to build this host available at its configured location.
+ * interpreter compatible with this host available next to its shared library.
  * A virtual environment provides build tools. Its site-packages are excluded.
  * Use the matching CPython runtime for both host and extensions. The KUA loader
  * initializes native code first. The Python entry module may define
@@ -17,10 +17,13 @@
  * version and compiled ENTRY before initialize() is invoked. Archive format 2
  * records every base PEP 508 marker value exposed by pinned uv 0.13.15, plus
  * CPython's cache tag and pointer width. Every marker value is compared before
- * Python entry import. Native wheels are not included; native dependencies
+ * Python entry import for formats 2 and 3. Format 4 allows different kernel
+ * release and build strings for portable workers with no such markers.
+ * Native wheels are not included; native dependencies
  * share process-global state.
  */
 #include "plugin_runtime.hpp"
+#include "module_loader.h"
 #include "python_bridge.hpp"
 
 #include <Python.h>
@@ -33,6 +36,29 @@ using kua::proxy_internal::PythonExtension;
 // The two KIFACEs may load the same plugin. Each owner needs its own host
 // table and must never receive the other editor's opaque handles.
 std::unique_ptr<plugin_runtime> runtime;
+
+// Use the runtime actually loaded by the OS. A CI runner's installation
+// path is not a reliable Python home on another desktop.
+std::filesystem::path python_home()
+{
+    const auto library =
+        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&Py_GetVersion));
+#if !defined(_WIN32)
+    const auto version = "python" + std::to_string(PY_MAJOR_VERSION) + "." + std::to_string(PY_MINOR_VERSION);
+#endif
+    auto directory = library.parent_path();
+    for (int level = 0; level < 3 && !directory.empty(); ++level) {
+#if defined(_WIN32)
+        const auto standard_library = directory / "Lib";
+#else
+        const auto standard_library = directory / "lib" / version;
+#endif
+        if (std::filesystem::is_regular_file(standard_library / "encodings" / "__init__.py"))
+            return directory;
+        directory = directory.parent_path();
+    }
+    return std::filesystem::u8path(KUA_PYTHON_HOME);
+}
 
 struct Instance
 {
@@ -80,7 +106,7 @@ extern "C" KUA_EXTENSION_EXPORT int KUA_AttachPythonV1(const KUA_HostApi* host, 
         plugin->host = host;
         plugin->key = std::to_string(host->editor_kind) + "/" + id;
         if (!runtime)
-            runtime = std::make_unique<plugin_runtime>(std::filesystem::u8path(KUA_PYTHON_HOME));
+            runtime = std::make_unique<plugin_runtime>(python_home());
         runtime->load_plugin(id, file.stem().string(), file, host, plugin->key);
         *result = {plugin.release(), editor, stop};
         return 1;
