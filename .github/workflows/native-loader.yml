@@ -670,7 +670,7 @@ jobs:
 
       # Opt-in consumer check only. Pin the source of the test driver as well as
       # the extension. Never execute an arbitrary PR head or a moving branch.
-      - name: Exercise the floating Blocks browser against the real preview modules
+      - name: Exercise the Blocks browser and verify its generated IPC installer
         if: >-
           !cancelled() && github.event_name == 'push' && env.KUA_STOCK_SERVICES == 'true' &&
           contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
@@ -678,7 +678,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: 3fdf8e7f9ede8d00690d0303a9f8b0c4e1a1dc34
+          BLOCKS_REVISION: b0d9bf9858559f09ca11e32c270e902dd70233b2
         run: |
           set -eu
           git init .cache/blocks
@@ -686,6 +686,20 @@ jobs:
           git -C .cache/blocks checkout --detach FETCH_HEAD
           test "$(git -C .cache/blocks rev-parse HEAD)" = "$BLOCKS_REVISION"
           sh .cache/blocks/native/tests/live_capture.sh
+          python3 -m zipfile -e build/blocks-capture/pcm/kicad_blocks_native.zip build/blocks-pcm
+
+      # The downloaded artifact itself must be a PCM ZIP, without an extra archive layer.
+      - name: Export verified KiCad Blocks Setup package
+        if: >-
+          github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]') &&
+          env.KUA_STOCK_PROXIES_STAGED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiCad-Blocks-Setup-Ubuntu-26.04-amd64
+          path: build/blocks-pcm/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
 
       - name: Export Blocks live gallery and Eeschema log
         if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]')

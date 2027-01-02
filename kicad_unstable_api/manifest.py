@@ -26,6 +26,35 @@
 # Use a disposable KiCad install/build tree for tests; never replace KIFACE
 # modules in a production installation for validation.
 #
+# @section kua_generated_setup Generate a setup-only IPC add-on
+#
+# On Linux, kua_add_extension() and kua_add_python_extension() create a
+# separate CMake target for each extension. For a target named meter, run
+# @code{.sh}
+# cmake --build build --target meter_ipc_installer
+# @endcode
+# The result is pcm/meter.zip under that target's build directory. Ordinary
+# builds do not need the packaging tools. Specify a PCM-compatible license
+# string in [project]. The optional authors and urls fields populate package
+# contacts and resources. By default the action uses the project name and
+# appends .setup to the extension ID. Set display-name or ipc-identifier
+# in [tool.kicad-unstable-api] to override those defaults, for example when
+# the extension ID contains underscores that PCM does not accept.
+#
+# For mixed extensions, WORKER_REQUIREMENTS requirements.txt alongside
+# WORKER bundles wheels solely for that extension's external worker.
+# The shared Python host and the import archive are included automatically.
+# Native-only targets require neither a Python host nor a worker.
+#
+# Build on the supported Ubuntu 26.04 amd64 nightly host with the matching
+# wx-config, system Python, KUA bootstrap dependencies, uv and jsonschema.
+# Configure KUA_IPC_PROXY_DIR with the production proxies, BUILD.txt and
+# SHA256SUMS, and KUA_KICAD_SOURCE_DIR with the matching KiCad sources.
+# The defaults are build/stock-proxies and .cache/kicad-source in the SDK.
+# Export KUA_STOCK_KIFACE_DIR for the two untouched modules and set
+# KUA_EESCHEMA_INSTALL_DIR and KUA_PCBNEW_INSTALL_DIR to their common
+# installed directory. Verification uses disposable copies of both modules.
+#
 # @see kua_plugin_manifest
 # @see KUA_ExtensionApi
 #
