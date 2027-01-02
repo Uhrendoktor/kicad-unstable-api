@@ -28,8 +28,9 @@
 #
 # @section kua_generated_setup Generate a setup-only IPC add-on
 #
-# On Linux, kua_add_extension() and kua_add_python_extension() create a
-# separate CMake target for each extension. For a target named meter, run
+# On native Windows, macOS and Linux builds, kua_add_extension() and
+# kua_add_python_extension() create a separate CMake target for each
+# extension. For a target named meter, run
 # @code{.sh}
 # cmake --build build --target meter_ipc_installer
 # @endcode
@@ -46,14 +47,31 @@
 # The shared Python host and the import archive are included automatically.
 # Native-only targets require neither a Python host nor a worker.
 #
-# Build on the supported Ubuntu 26.04 amd64 nightly host with the matching
-# wx-config, system Python, KUA bootstrap dependencies, uv and jsonschema.
+# Use native x64 or ARM64 builds with matching KiCad and wxWidgets inputs,
+# Python, KUA bootstrap dependencies, uv, jsonschema and pefile on Windows.
+# The setup dialog uses KUA_WX_BUILD_CONFIG or the local wxWidgets package.
+# KUA_IPC_DIALOG may point to a matching standalone setup dialog executable.
 # Configure KUA_IPC_PROXY_DIR with the production proxies, BUILD.txt and
 # SHA256SUMS, and KUA_KICAD_SOURCE_DIR with the matching KiCad sources.
 # The defaults are build/stock-proxies and .cache/kicad-source in the SDK.
 # Export KUA_STOCK_KIFACE_DIR for the two untouched modules and set
 # KUA_EESCHEMA_INSTALL_DIR and KUA_PCBNEW_INSTALL_DIR to their common
 # installed directory. Verification uses disposable copies of both modules.
+#
+# To ship one PCM ZIP across several desktops, build each variant from
+# the same SDK and plugin revision. On the final host, configure
+# KUA_IPC_EXTRA_PACKAGES with a semicolon-separated list of the other
+# individual ZIPs (absolute paths or relative to the target build directory).
+# @code{.sh}
+# cmake -S . -B build "-DKUA_IPC_EXTRA_PACKAGES=/packages/intel.zip;/packages/arm.zip"
+# cmake --build build --target meter_ipc_installer
+# @endcode
+# The launcher selects the OS, processor, Python environment and exact
+# hashes of both original editor modules before making changes. Each
+# native build needs its own production proxies. The live-tested baseline
+# is the pinned Ubuntu 26.04 x64 nightly. Signed macOS bundles cannot be
+# modified in place. Protected Windows installs need a system Python in
+# Program Files. Elevated operations are limited to the packaged path.
 #
 # @see kua_plugin_manifest
 # @see KUA_ExtensionApi
