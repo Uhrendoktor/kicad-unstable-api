@@ -1,11 +1,10 @@
-"""Offline KUA deployment for the one Linux build identified by this PCM package."""
+"""Offline KUA deployment for the selected native desktop build."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -15,18 +14,20 @@ from tempfile import TemporaryDirectory
 import psutil
 
 from kicad_unstable_api import install_plugin_now, read_plugin_manifest
+from kicad_unstable_api._ipc_device import device
 from kicad_unstable_api._plugin_installation import uninstall_plugin
 from kicad_unstable_api._plugin_process import (
     HostProcessSet,
     _is_kicad_process_name,
-    discover_kicad_host,
+    _kiface_directory_for_executable,
     wait_for_hosts,
 )
+from kicad_unstable_api._plugin_types import validate_kiface_suffix
 from kicad_unstable_api._plugin_worker import _installation_lock
 from kicad_unstable_api.modloader import MANIFEST_NAME
 
 ROOT = Path(__file__).resolve().parent
-SYSTEM = "/usr/bin/python3"
+KIFACE = validate_kiface_suffix(None)
 
 
 def build():
@@ -38,22 +39,25 @@ def manifest():
 
 
 def show(mode, message, *args):
-    helper = ROOT / "dialog"
-    helper.chmod(0o700)
+    helper = ROOT / ("dialog.exe" if os.name == "nt" else "dialog")
+    if os.name != "nt":
+        helper.chmod(0o700)
     code = subprocess.run([helper, mode, message, build()["display_name"], *args], check=False).returncode
     if code not in (0, 10, 11):
         raise RuntimeError("Setup could not display its window.")
     return code
 
 
-def target():
-    """Only permit the packaged editor directory, never a path passed to pkexec."""
+def target(folder=None):
+    """Allow discovered writable installs. Elevated operations use only the packaged path."""
     metadata = build()
-    folder = Path(metadata["install_dir"])
+    folder = Path(folder or metadata["install_dir"])
     if not folder.is_absolute() or folder.resolve() != folder:
         raise ValueError("Invalid editor installation path.")
-    if platform.machine() != "x86_64" or tuple(sys.version_info[:2]) != tuple(metadata["python"]):
-        raise ValueError("This package requires the Ubuntu 26.04 amd64 system Python.")
+    if device() != metadata["device"]:
+        raise ValueError(f"The package requires {metadata['device']}.")
+    if sys.platform == "darwin" and (folder.parent / "_CodeSignature/CodeResources").is_file():
+        raise ValueError("Replacing modules would invalidate this signed app. Use a matching KUA-enabled build.")
     for package, version in metadata["packages"].items():
         result = subprocess.run(
             ["/usr/bin/dpkg-query", "-W", "-f=${Version}", package],
@@ -68,10 +72,9 @@ def registration(folder):
     return folder / "kicad-unstable-api" / "extensions" / f".kua-plugin-{manifest().extension_id}.json"
 
 
-def discover():
-    folder, hosts = discover_kicad_host()
-    if folder.resolve() != target():
-        raise ValueError("Start Setup from the supported KiCad Nightly installation.")
+def discover(folder, hosts):
+    folder = target(folder)
+    verify_originals(folder, build()["originals"])
     info = manifest()
     status = ""
     if registration(folder).exists():
@@ -82,7 +85,7 @@ def discover():
     choice = show("choose", info.plugin_version, status, str(folder))
     if choice == 0:
         return None
-    return json.dumps({"action": "install" if choice == 10 else "remove", "hosts": hosts.to_payload()})
+    return {"action": "install" if choice == 10 else "remove", "hosts": hosts.to_payload(), "folder": str(folder)}
 
 
 def require_closed(folder):
@@ -91,18 +94,28 @@ def require_closed(folder):
         if not _is_kicad_process_name(proc.info["name"] or ""):
             continue
         try:
-            if Path(proc.exe()).resolve().parent == folder:
+            if _kiface_directory_for_executable(proc.exe()) == folder:
                 raise RuntimeError("Close all KiCad windows and run Setup again.")
         except psutil.NoSuchProcess:
             continue
+        except psutil.AccessDenied as error:
+            raise RuntimeError("Cannot check whether KiCad has closed.") from error
+
+
+def original_hashes(folder):
+    backup = ".original" if (folder / MANIFEST_NAME).exists() else ""
+    hashes = {}
+    for editor in ("eeschema", "pcbnew"):
+        path = folder / f"_{editor}{backup}{KIFACE}"
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Missing or unsafe editor module {path.name}.")
+        hashes[editor] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
 
 
 def verify_originals(folder, expected):
-    for editor, digest in expected.items():
-        name = f"_{editor}.original.kiface" if (folder / MANIFEST_NAME).exists() else f"_{editor}.kiface"
-        path = folder / name
-        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError(f"{name} does not match the supported stock KiCad build.")
+    if original_hashes(folder) != expected:
+        raise ValueError("Editor modules do not match the supported stock KiCad build.")
 
 
 def worker_dir(folder):
@@ -138,8 +151,7 @@ def transact(folder, action):
         info = manifest()
         if action == "remove" and not registration(folder).is_file():
             raise ValueError(f"{info.name} is not registered with KUA.")
-        if action == "install":
-            verify_originals(folder, build()["originals"])
+        verify_originals(folder, build()["originals"])
         check_runtime(runtime)
         # Swap optional worker wheels on the same filesystem as the native
         # files. Restore them if KUA refuses an update or removal.
@@ -182,7 +194,7 @@ data = Path(payload).read_bytes()
 if hashlib.sha256(data).hexdigest() != expected:
     raise ValueError("The setup package changed. Please run Setup again.")
 os.umask(0o022)
-with tempfile.TemporaryDirectory(prefix="kua-install-") as root:
+with tempfile.TemporaryDirectory(prefix="kua-install-", ignore_cleanup_errors=os.name == "nt") as root:
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         archive.extractall(root)
     sys.path.insert(0, root)
@@ -191,27 +203,45 @@ with tempfile.TemporaryDirectory(prefix="kua-install-") as root:
 """
 
 
-def finish(launcher, request, digest):
+def elevate(archive, digest, action):
+    # No target path in the elevated command. Only the authenticated build
+    # record can supply it. Do not execute a user-installed Python as admin.
+    args = ["-I", "-B", "-S", "-c", VERIFIED_APPLY, action, str(archive), digest]
+    if sys.platform == "win32":
+        from kicad_unstable_api._ipc_windows import run_elevated
+
+        run_elevated(args)
+        return
+    if sys.platform != "linux" or not Path("/usr/bin/pkexec").is_file():
+        raise RuntimeError("This KiCad installation is protected. Use a writable matching installation.")
+    result = subprocess.run(
+        ["/usr/bin/pkexec", "/usr/bin/python3", *args],
+        text=True, capture_output=True, check=False, cwd="/",
+    )
+    if result.returncode:
+        if result.returncode in (126, 127):
+            raise RuntimeError("Installation was not authorized.")
+        raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr.strip()
+                           else "Unable to update the extension.")
+
+
+def finish(archive, request, digest):
     operation = json.loads(request)
     wait_for_hosts(HostProcessSet.from_payload(operation["hosts"]))
-    folder = target()
+    folder = target(operation["folder"])
     require_closed(folder)
+    verify_originals(folder, build()["originals"])
     action = operation["action"]
-    if os.access(folder, os.W_OK):
-        apply(action)
+    try:
+        # os.access() alone does not check Windows ACLs.
+        with TemporaryDirectory(dir=folder, prefix=".kua-access-"):
+            pass
+    except PermissionError:
+        if folder != target():
+            raise RuntimeError("Administrator access is limited to the packaged KiCad installation path.")
+        elevate(archive, digest, action)
     else:
-        if not Path("/usr/bin/pkexec").is_file():
-            raise RuntimeError("The desktop authorization tool pkexec is missing. Install it and retry.")
-        result = subprocess.run(
-            ["/usr/bin/pkexec", SYSTEM, "-I", "-B", "-c", VERIFIED_APPLY,
-             action, str(launcher.with_name("payload.zip")), digest],
-            text=True, capture_output=True, check=False, cwd="/",
-        )
-        if result.returncode:
-            if result.returncode in (126, 127):
-                raise RuntimeError("Installation was not authorized.")
-            raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr.strip()
-                               else "Unable to update the extension.")
+        transact(folder, action)
     name = build()["display_name"]
     show("info", f"{name} was removed. Shared KUA files were retained." if action == "remove"
          else f"{name} is ready. Reopen KiCad to use the extension.")

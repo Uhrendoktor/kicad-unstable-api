@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def main(output, stock):
-    with tempfile.TemporaryDirectory() as work:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=sys.platform == "win32") as work:
         root = Path(work) / "setup"
         plugin = output / "plugins"
         runpy.run_path(str(plugin / "setup.py"))["extract"](plugin / "payload.zip", root)
@@ -18,8 +18,11 @@ def main(output, stock):
         deploy.target()
         folder = Path(work) / "editor"
         folder.mkdir()
-        for name in ("_eeschema.kiface", "_pcbnew.kiface"):
+        for editor in ("eeschema", "pcbnew"):
+            name = f"_{editor}{deploy.KIFACE}"
             shutil.copyfile(stock / name, folder / name)
+        deploy.target(folder.resolve())
+        deploy.verify_originals(folder, deploy.build()["originals"])
         first = deploy.transact(folder, "install")
         assert first["kua_action"] == "installed"
         installed = folder / "kicad-unstable-api"
@@ -35,8 +38,8 @@ def main(output, stock):
         deploy.transact(folder, "remove")
         assert not worker.exists() and not deploy.registration(folder).exists()
         assert all(not (installed / "extensions" / name).exists() for name in first["extensions"])
-        assert (folder / "_eeschema.original.kiface").is_file()
-        assert (folder / "_pcbnew.original.kiface").is_file()
+        assert (folder / f"_eeschema.original{deploy.KIFACE}").is_file()
+        assert (folder / f"_pcbnew.original{deploy.KIFACE}").is_file()
         print("Verified installer, repair and uninstall with shared KUA retained.")
 
 

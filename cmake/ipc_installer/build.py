@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -23,12 +23,15 @@ HERE = Path(__file__).resolve().parent
 SDK = HERE.parents[1]
 sys.path.insert(0, str(SDK))
 from kicad_unstable_api import read_plugin_manifest
+from kicad_unstable_api._ipc_device import device
+from kicad_unstable_api._ipc_native import check_machine, inspect_module
+from kicad_unstable_api._plugin_types import PYTHON_HOST_NAME, validate_kiface_suffix
+from kicad_unstable_api.manifest import platform_extension_suffix
 
 EDITORS = ("eeschema", "pcbnew")
-PACKAGES = {
-    "kicad-nightly": "202612241626+984d9ebb91~194~ubuntu26.04.1",
-    "libwxgtk3.4-0": "3.4.0+dfsg-2~kicad26.04.1",
-}
+KIFACE = validate_kiface_suffix(None)
+MODULE = platform_extension_suffix()
+DIALOG = "dialog.exe" if os.name == "nt" else "dialog"
 
 
 def digest(file):
@@ -84,11 +87,11 @@ def descriptions(manifest):
         **common, "type": "plugin",
         "description_full": (
             f"Open {name} Setup in the schematic or PCB editor. Close all KiCad windows after "
-            f"choosing an action. Requires Ubuntu 26.04 amd64 and kicad-nightly {PACKAGES['kicad-nightly']}."
+            "choosing an action. Setup checks the CPU, Python and exact KiCad editor binaries before installing."
         ),
         "author": {"name": author.get("name", manifest.name), "contact": contact},
         "license": project["license"], "resources": urls,
-        "versions": [{"version": manifest.plugin_version, "status": "testing", "platforms": ["linux"],
+        "versions": [{"version": manifest.plugin_version, "status": "testing", "platforms": [device()["system"]],
                       "kicad_version": "10.0", "runtime": "ipc"}],
     }
     ipc = {
@@ -107,19 +110,17 @@ def stage_extension(payload, manifest, module):
         raise ValueError(f"{module} does not match the KUA manifest.")
     shutil.copyfile(manifest.path, payload / "kua-plugin.toml")
     for binary in manifest.extension_modules:
-        if binary.suffix != ".so":
-            raise ValueError(f"Expected a Linux module, got {binary}")
+        if binary.suffix != MODULE:
+            raise ValueError(f"Expected a {MODULE} module, got {binary}")
         sources = [binary]
         if manifest.python_entry:
-            sources.extend([binary.with_suffix(".python.zip"), binary.with_name("kua_python_host.so")])
+            sources.extend([binary.with_suffix(".python.zip"), binary.with_name(PYTHON_HOST_NAME)])
         for source in sources:
             if source.is_symlink() or not source.is_file():
                 raise ValueError(f"Missing or unsafe extension file {source}")
-            if source.suffix == ".so":
-                deps = subprocess.check_output(["ldd", source], text=True)
-                python = f"libpython{sys.version_info.major}.{sys.version_info.minor}"
-                if "not found" in deps or (manifest.python_entry and python not in deps):
-                    raise ValueError(f"Unresolved or incompatible native dependency in {source}\n{deps}")
+            if source.suffix == MODULE:
+                check_machine(source, device()["machine"])
+                inspect_module(source, python=bool(manifest.python_entry))
             dest = payload / source.relative_to(manifest.path.parent)
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, dest)
@@ -127,30 +128,49 @@ def stage_extension(payload, manifest, module):
 
 def stage(payload, args, manifest, stock, install):
     proxies = args.proxies
-    if not (proxies / "BUILD.txt").read_text().startswith("KiCad package " + PACKAGES["kicad-nightly"] + "\n"):
-        raise ValueError("KUA and KiCad build identities do not match.")
-    subprocess.run(["sha256sum", "--check", "SHA256SUMS"], cwd=proxies, check=True)
+    provenance = (proxies / "BUILD.txt").read_text(encoding="utf-8").splitlines()
+    if not provenance or not provenance[0].startswith("KiCad package "):
+        raise ValueError("Missing KiCad package identity in the proxy build record.")
+    packages = {}
+    if os.environ.get("KICAD_NIGHTLY_PACKAGE_VERSION"):
+        packages["kicad-nightly"] = os.environ["KICAD_NIGHTLY_PACKAGE_VERSION"]
+        if provenance[0] != "KiCad package " + packages["kicad-nightly"]:
+            raise ValueError("KUA and KiCad build identities do not match.")
+        if os.environ.get("KUA_WX_SOURCE_VERSION"):
+            packages["libwxgtk3.4-0"] = os.environ["KUA_WX_SOURCE_VERSION"]
     metadata = {
-        "originals": {name: digest(stock / f"_{name}.kiface") for name in EDITORS},
-        "install_dir": str(install.resolve()),
-        "packages": PACKAGES, "python": list(sys.version_info[:2]),
+        "originals": {}, "device": device(), "packages": packages,
+        "install_dir": str(install.resolve()), "build": provenance[0],
     }
+    checksums = {}
+    for line in (proxies / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        checksum, filename = line.split(maxsplit=1)
+        checksums[filename.removeprefix("*").removeprefix("./")] = checksum.lower()
     shutil.copyfile(HERE / "deploy.py", payload / "deploy.py")
     shutil.copytree(SDK / "kicad_unstable_api", payload / "kicad_unstable_api",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     (payload / "native/proxy").mkdir(parents=True)
     for name in EDITORS:
-        binary = proxies / f"_{name}.kiface"
-        symbols = subprocess.check_output(["nm", "-D", "--defined-only", binary], text=True)
-        if "KUA_TestToolStep" in symbols or "KIFACE_1" not in symbols:
-            raise ValueError("Only production KUA proxies may be shipped.")
+        binary = proxies / f"_{name}{KIFACE}"
+        original = stock / binary.name
+        for file in (binary, original):
+            if file.is_symlink() or not file.is_file():
+                raise ValueError(f"Unsafe or missing module {file}")
+            check_machine(file, metadata["device"]["machine"])
+        if checksums.get(binary.name) != digest(binary):
+            raise ValueError(f"Missing or incorrect proxy checksum for {binary.name}")
+        metadata["originals"][name] = digest(original)
+        if metadata["originals"][name] == checksums[binary.name]:
+            raise ValueError("The original KiCad module cannot be the proxy.")
+        inspect_module(binary, proxy=True)
         shutil.copyfile(binary, payload / "native/proxy" / binary.name)
     stage_extension(payload, manifest, args.module)
-    wx = shlex.split(subprocess.check_output(["wx-config", "--cxxflags", "--libs", "core,base"], text=True))
-    subprocess.run(["c++", "-std=c++17", "-O2", HERE / "dialog.cpp", "-o", payload / "dialog", *wx], check=True)
-    pip = ["uv", "pip", "install", "--no-cache", "--only-binary", ":all:", "--python", "/usr/bin/python3"]
+    check_machine(args.dialog, metadata["device"]["machine"])
+    shutil.copyfile(args.dialog, payload / DIALOG)
+    pip = ["uv", "pip", "install", "--no-cache", "--python", sys.executable]
     with tempfile.TemporaryDirectory() as libs:
-        subprocess.run([*pip, "--target", libs, "psutil==7.2.2", "portalocker==4.5.0"], check=True)
+        subprocess.run([*pip, "--target", libs, "psutil==7.2.2", "portalocker==4.5.0",
+                        "tomli>=2; python_version < '3.11'"], check=True)
         shutil.copytree(libs, payload, dirs_exist_ok=True)
     if args.worker_requirements:
         worker = payload / "worker"
@@ -160,19 +180,46 @@ def stage(payload, args, manifest, stock, install):
     return metadata
 
 
-def package(payload, output, metadata):
+def package(payload, output, metadata, extra_packages=()):
     manifest = read_plugin_manifest(payload / "kua-plugin.toml")
     pcm, ipc, name = descriptions(manifest)
     write_json(payload / "build.json", {**metadata, "display_name": name})
     plugin = output / "plugins"
     plugin.mkdir(parents=True)
-    write_json(output / "metadata.json", pcm)
     write_json(plugin / "plugin.json", ipc)
     (plugin / "requirements.txt").write_text("# Setup uses only the standard library before extraction.\n")
     archive = plugin / "payload.zip"
     compress(payload, archive)
+    targets = {}
+
+    def add_variant(path, info):
+        record = {"device": info["device"], "originals": info["originals"]}
+        if any(all(other[key] == value for key, value in record.items()) for other in targets.values()):
+            raise ValueError("Duplicate KiCad installer target.")
+        targets[path.name] = {**record, "sha256": digest(path)}
+
+    add_variant(archive, metadata)
+    for index, package_file in enumerate(extra_packages, 1):
+        with ZipFile(package_file) as other:
+            if json.loads(other.read("plugins/plugin.json")) != ipc:
+                raise ValueError("Cannot combine different IPC actions.")
+            data = other.read("plugins/payload.zip")
+            with ZipFile(io.BytesIO(data)) as variant:
+                if variant.read("kua-plugin.toml") != manifest.path.read_bytes():
+                    raise ValueError("Cannot combine different KUA manifests.")
+                if variant.read("deploy.py") != (payload / "deploy.py").read_bytes():
+                    raise ValueError("All installer variants must use the same SDK deployment code.")
+                info = json.loads(variant.read("build.json"))
+            file = plugin / f"payload-{index}.zip"
+            file.write_bytes(data)
+            add_variant(file, info)
+            (output / f"BUILD-{index}.txt").write_bytes(other.read("BUILD.txt"))
+    pcm["versions"][0]["platforms"] = sorted({item["device"]["system"] for item in targets.values()})
+    write_json(output / "metadata.json", pcm)
     launcher = (HERE / "setup.py").read_text(encoding="utf-8")
-    (plugin / "setup.py").write_text(launcher.replace("@SHA256@", digest(archive)), encoding="utf-8")
+    launcher = launcher.replace("from kicad_unstable_api._ipc_device import device",
+                                (SDK / "kicad_unstable_api/_ipc_device.py").read_text(encoding="utf-8"))
+    (plugin / "setup.py").write_text(launcher.replace("TARGETS = {}", f"TARGETS = {targets!r}"), encoding="utf-8")
 
 
 def notices(args, output, manifest):
@@ -194,9 +241,10 @@ def notices(args, output, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("manifest", "module", "source-dir", "output", "proxies", "kicad-source"):
+    for name in ("manifest", "module", "source-dir", "output", "proxies", "kicad-source", "dialog"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--worker-requirements")
+    parser.add_argument("--include-package", type=Path, action="append", default=[])
     args = parser.parse_args()
     for key in ("KUA_STOCK_KIFACE_DIR", "KUA_EESCHEMA_INSTALL_DIR", "KUA_PCBNEW_INSTALL_DIR"):
         if not os.environ.get(key):
@@ -212,12 +260,12 @@ def main():
         payload, output = root / "payload", root / "pcm"
         payload.mkdir()
         metadata = stage(payload, args, manifest, stock, install)
-        package(payload, output, metadata)
+        package(payload, output, metadata, args.include_package)
         notices(args, output, manifest)
         validate(args.kicad_source / "api/schemas/api.v1.schema.json", output / "plugins/plugin.json", "Plugin")
         for schema in ("pcm.v1.schema.json", "pcm.v2.schema.json"):
             validate(args.kicad_source / "kicad/pcm/schemas" / schema, output / "metadata.json", "Package")
-        subprocess.run(["/usr/bin/python3", "-I", "-B", HERE / "verify.py", output, stock], check=True)
+        subprocess.run([sys.executable, "-I", "-B", HERE / "verify.py", output, stock], check=True)
         archive = root / "installer.zip"
         compress(output, archive)
         archive.replace(str(args.output) + ".zip")
