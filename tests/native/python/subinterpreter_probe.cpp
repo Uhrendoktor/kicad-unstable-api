@@ -392,8 +392,11 @@ void verify_incompatible_target_environment_is_rejected(kua::embedded_python::pl
     const auto archive = native_module.parent_path() / (std::string(kActionModuleName) + ".python.zip");
     auto backup = archive;
     backup += ".kua-environment-backup";
+    auto portable = archive;
+    portable += ".portable";
     require(std::filesystem::is_regular_file(archive), "Python compatibility probe archive is missing");
-    require(!std::filesystem::exists(backup), "Python compatibility probe backup path already exists");
+    require(!std::filesystem::exists(backup) && !std::filesystem::exists(portable),
+            "Python compatibility probe backup path already exists");
     std::filesystem::copy_file(archive, backup);
 
     try {
@@ -433,6 +436,13 @@ with zipfile.ZipFile(temporary_path, "w") as target:
     for member, content in entries:
         target.writestr(member, content)
 os.replace(temporary_path, archive_path)
+with zipfile.ZipFile(archive_path + ".portable", "w") as target:
+    for member, content in entries:
+        if member.filename == "__kua__/plugin.json":
+            metadata["format_version"] = 4
+            metadata["target_environment"]["platform_version"] = "another kernel build"
+            content = json.dumps(metadata).encode()
+        target.writestr(member, content)
 )PY",
                               globals);
         });
@@ -448,9 +458,10 @@ os.replace(temporary_path, archive_path)
         require(rejected, "runtime did not reject an archive from a mismatched platform release");
         require(runtime.plugin_count() == 0, "mismatched Python archive was registered or activated");
 
-        // A forged extension ID must be rejected against the already-loaded
-        // native descriptor before CPython imports the binding module.
-        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        // The same kernel change is allowed for portable archives. These
+        // must still reject a forged extension ID before importing the binding.
+        std::filesystem::copy_file(portable, archive, std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::remove(portable);
         runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
         runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
             py::dict globals;
@@ -618,6 +629,7 @@ os.replace(temporary_path, archive_path)
         std::error_code error;
         std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing, error);
         std::filesystem::remove(backup, error);
+        std::filesystem::remove(portable, error);
         throw;
     }
 

@@ -13,3 +13,15 @@ def device():
     if not system or machine not in ("x86_64", "aarch64") or sys.maxsize <= 2**32:
         raise RuntimeError(f"Unsupported KiCad desktop {sys.platform} {machine}.")
     return {"system": system, "machine": machine, "python": list(sys.version_info[:2])}
+
+
+def compatible(record, current):
+    """Mixed archives may impose additional constraints beyond the interpreter ABI."""
+    if record["device"] != current:
+        return False
+    runtime = {
+        "python_full_version": platform.python_version(),
+        "platform_release": platform.release(),
+        "platform_version": platform.version(),
+    }
+    return all(runtime.get(key) == value for key, value in record.get("runtime", {}).items())

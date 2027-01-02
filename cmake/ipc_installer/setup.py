@@ -10,13 +10,13 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-from kicad_unstable_api._ipc_device import device
+from kicad_unstable_api._ipc_device import compatible, device
 
 TARGETS = {}  # generated at packaging time
 
 
 def candidates(targets, current):
-    matches = [name for name, record in targets.items() if record["device"] == current]
+    matches = [name for name, record in targets.items() if compatible(record, current)]
     if not matches:
         raise RuntimeError(f"No matching installer for {current['system']} {current['machine']} "
                            f"with Python {'.'.join(map(str, current['python']))}.")
@@ -38,7 +38,7 @@ def main():
     if os.name != "nt" and not sys.flags.isolated:
         python = sys.executable
         if sys.platform == "linux" and Path("/usr/bin/python3").is_file():
-            if not any(record["device"] == device() for record in TARGETS.values()):
+            if not any(compatible(record, device()) for record in TARGETS.values()):
                 python = "/usr/bin/python3"
         os.execv(python, [python, "-I", "-B", str(launcher), *sys.argv[1:]])
     if hasattr(os, "geteuid") and os.geteuid() == 0:

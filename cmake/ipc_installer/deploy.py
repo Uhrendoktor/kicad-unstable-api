@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import psutil
 
 from kicad_unstable_api import install_plugin_now, read_plugin_manifest
-from kicad_unstable_api._ipc_device import device
+from kicad_unstable_api._ipc_device import compatible, device
 from kicad_unstable_api._plugin_installation import uninstall_plugin
 from kicad_unstable_api._plugin_process import (
     HostProcessSet,
@@ -54,8 +54,8 @@ def target(folder=None):
     folder = Path(folder or metadata["install_dir"])
     if not folder.is_absolute() or folder.resolve() != folder:
         raise ValueError("Invalid editor installation path.")
-    if device() != metadata["device"]:
-        raise ValueError(f"The package requires {metadata['device']}.")
+    if not compatible(metadata, device()):
+        raise ValueError(f"The package requires {metadata['device']} and {metadata.get('runtime', {})}.")
     if sys.platform == "darwin" and (folder.parent / "_CodeSignature/CodeResources").is_file():
         raise ValueError("Replacing modules would invalidate this signed app. Use a matching KUA-enabled build.")
     for package, version in metadata["packages"].items():

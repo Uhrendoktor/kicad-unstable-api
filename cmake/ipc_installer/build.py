@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 SDK = HERE.parents[1]
 sys.path.insert(0, str(SDK))
 from kicad_unstable_api import read_plugin_manifest
-from kicad_unstable_api._ipc_device import device
+from kicad_unstable_api._ipc_device import compatible, device
 from kicad_unstable_api._ipc_native import check_machine, inspect_module
 from kicad_unstable_api._plugin_types import PYTHON_HOST_NAME, validate_kiface_suffix
 from kicad_unstable_api.manifest import platform_extension_suffix
@@ -132,7 +134,7 @@ def stage(payload, args, manifest, stock, install):
     if not provenance or not provenance[0].startswith("KiCad package "):
         raise ValueError("Missing KiCad package identity in the proxy build record.")
     packages = {}
-    if os.environ.get("KICAD_NIGHTLY_PACKAGE_VERSION"):
+    if sys.platform == "linux" and os.environ.get("KICAD_NIGHTLY_PACKAGE_VERSION"):
         packages["kicad-nightly"] = os.environ["KICAD_NIGHTLY_PACKAGE_VERSION"]
         if provenance[0] != "KiCad package " + packages["kicad-nightly"]:
             raise ValueError("KUA and KiCad build identities do not match.")
@@ -172,12 +174,39 @@ def stage(payload, args, manifest, stock, install):
         subprocess.run([*pip, "--target", libs, "psutil==7.2.2", "portalocker==4.5.0",
                         "tomli>=2; python_version < '3.11'"], check=True)
         shutil.copytree(libs, payload, dirs_exist_ok=True)
+    worker = payload / "worker"
     if args.worker_requirements:
-        worker = payload / "worker"
         subprocess.run([*pip, "--target", worker, "-r", args.worker_requirements], check=True)
         hashes = {p.relative_to(worker).as_posix(): digest(p) for p in files(worker)}
         write_json(worker / "kua-worker.json", hashes)
+    if manifest.python_entry:
+        # Match the runtime's archive checks before changing an installation.
+        with ZipFile(args.module.with_suffix(".python.zip")) as bundle:
+            identity = json.loads(bundle.read("__kua__/plugin.json"))
+        environment = identity["target_environment"]
+        keys = ["python_full_version"]
+        if identity["format_version"] != 4 or any(
+            re.search(rb"platform[._](?:release|version)\b", path.read_bytes(), re.IGNORECASE)
+            for path in worker.glob("*.dist-info/METADATA")
+        ):
+            keys.extend(["platform_release", "platform_version"])
+        metadata["runtime"] = {key: environment[key] for key in keys}
+        if not compatible(metadata, device()):
+            raise ValueError("Rebuild the Python archive for the current packaging interpreter.")
     return metadata
+
+
+def read_variant(other):
+    # Read the generated literal without executing code from an input package.
+    launcher = ast.parse(other.read("plugins/setup.py"))
+    table, = [ast.literal_eval(node.value) for node in launcher.body if isinstance(node, ast.Assign)
+              and any(isinstance(target, ast.Name) and target.id == "TARGETS" for target in node.targets)]
+    if set(table) != {"payload.zip"}:
+        raise ValueError("Include individual native packages, not combined installers.")
+    data = other.read("plugins/payload.zip")
+    if hashlib.sha256(data).hexdigest() != table["payload.zip"]["sha256"]:
+        raise ValueError("The included installer payload is damaged.")
+    return data
 
 
 def package(payload, output, metadata, extra_packages=()):
@@ -193,7 +222,7 @@ def package(payload, output, metadata, extra_packages=()):
     targets = {}
 
     def add_variant(path, info):
-        record = {"device": info["device"], "originals": info["originals"]}
+        record = {"device": info["device"], "originals": info["originals"], "runtime": info.get("runtime", {})}
         if any(all(other[key] == value for key, value in record.items()) for other in targets.values()):
             raise ValueError("Duplicate KiCad installer target.")
         targets[path.name] = {**record, "sha256": digest(path)}
@@ -203,11 +232,14 @@ def package(payload, output, metadata, extra_packages=()):
         with ZipFile(package_file) as other:
             if json.loads(other.read("plugins/plugin.json")) != ipc:
                 raise ValueError("Cannot combine different IPC actions.")
-            data = other.read("plugins/payload.zip")
+            data = read_variant(other)
             with ZipFile(io.BytesIO(data)) as variant:
-                if variant.read("kua-plugin.toml") != manifest.path.read_bytes():
+                def matches(path):
+                    return variant.read(path.name).decode().splitlines() == path.read_text(encoding="utf-8").splitlines()
+
+                if not matches(manifest.path):
                     raise ValueError("Cannot combine different KUA manifests.")
-                if variant.read("deploy.py") != (payload / "deploy.py").read_bytes():
+                if not matches(payload / "deploy.py"):
                     raise ValueError("All installer variants must use the same SDK deployment code.")
                 info = json.loads(variant.read("build.json"))
             file = plugin / f"payload-{index}.zip"
@@ -217,7 +249,7 @@ def package(payload, output, metadata, extra_packages=()):
     pcm["versions"][0]["platforms"] = sorted({item["device"]["system"] for item in targets.values()})
     write_json(output / "metadata.json", pcm)
     launcher = (HERE / "setup.py").read_text(encoding="utf-8")
-    launcher = launcher.replace("from kicad_unstable_api._ipc_device import device",
+    launcher = launcher.replace("from kicad_unstable_api._ipc_device import compatible, device",
                                 (SDK / "kicad_unstable_api/_ipc_device.py").read_text(encoding="utf-8"))
     (plugin / "setup.py").write_text(launcher.replace("TARGETS = {}", f"TARGETS = {targets!r}"), encoding="utf-8")
 

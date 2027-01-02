@@ -39,7 +39,7 @@ class InstallerTests(unittest.TestCase):
             path.write_text(f"stock {name}")
             self.originals[name] = self.build.digest(path)
 
-    def plugin(self, name="meter", mixed=False):
+    def plugin(self, name="meter", mixed=False, requirements=""):
         root = self.root / name
         modules = root / "native/extensions"
         proxies = root / "native/proxy"
@@ -72,14 +72,28 @@ extension-modules = ["native/extensions/{name}"]
             worker = root / "worker.py"
             worker.write_text("import sys, binding; print(binding.value, sys.argv[1])")
             package = runpy.run_path(str(ROOT / "cmake/package_python.py"))["package"]
+            deps = root / "requirements.txt"
+            deps.write_text(requirements)
             package(modules / f"{name}.python.zip", [entry], worker=worker, entry="plugin",
-                    manifest=manifest, native_module=name, worker_bootstrap=True)
+                    manifest=manifest, native_module=name, worker_bootstrap=True, worker_requirements=deps)
             wheels = root / "worker"
             wheels.mkdir()
             (wheels / "binding.py").write_text(f"value = '{name}'")
             self.build.write_json(wheels / "kua-worker.json", {"binding.py": self.build.digest(wheels / "binding.py")})
         self.deploy.ROOT = root
         return root
+
+    def test_offline_worker_kernel_and_python_requirements(self):
+        for version, marker in ((4, ""), (3, 'binding; platform_release == "5"')):
+            name = f"plugin{version}"
+            root = self.plugin(name, mixed=True, requirements=marker)
+            with ZipFile(root / f"native/extensions/{name}.python.zip") as archive:
+                metadata = json.loads(archive.read("__kua__/plugin.json"))
+                self.assertEqual(metadata["format_version"], version)
+        device = self.build.device()
+        record = {"device": device, "runtime": {"python_full_version": "0.1.2"}}
+        with self.assertRaisesRegex(RuntimeError, "No matching installer"):
+            load("setup").candidates({"payload.zip": record}, device)
 
     def test_metadata_launcher_and_payload_integrity(self):
         root = self.plugin()
@@ -181,6 +195,7 @@ extension-modules = ["native/extensions/{name}"]
                    for system in ("windows", "linux", "macos") for cpu in ("x86_64", "aarch64")]
         extras = []
         for i, device in enumerate(devices[1:]):
+            (root / "deploy.py").write_bytes(b"# shared fixture" + (b"\r\n" if i % 2 else b"\n"))
             output = self.root / str(i)
             self.build.package(root, output, {"originals": self.originals, "device": device})
             (output / "BUILD.txt").write_text("fixture")
@@ -204,6 +219,10 @@ extension-modules = ["native/extensions/{name}"]
             self.build.package(root, self.root / "duplicate", first, [*extras, extras[0]])
         versions = json.loads((output / "metadata.json").read_text())["versions"]
         self.assertEqual(versions[0]["platforms"], ["linux", "macos", "windows"])
+        (self.root / "0/plugins/payload.zip").write_bytes(b"damaged")
+        self.build.compress(self.root / "0", extras[0])
+        with self.assertRaisesRegex(ValueError, "damaged"):
+            self.build.package(root, self.root / "damaged", first, extras)
 
     def test_relocated_editor_requires_matching_stock_and_architecture(self):
         root = self.plugin()
