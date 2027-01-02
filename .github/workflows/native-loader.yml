@@ -648,7 +648,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: f3235a498d3265ee02b6ab85626c0d0023add3ac
+          BLOCKS_REVISION: 16fea3cdd8a34e1469b00e1d598ee9ccaff73369
         run: |
           set -eu
           git init .cache/blocks
@@ -656,6 +656,30 @@ jobs:
           git -C .cache/blocks checkout --detach FETCH_HEAD
           test "$(git -C .cache/blocks rev-parse HEAD)" = "$BLOCKS_REVISION"
           sh .cache/blocks/native/tests/live_capture.sh
+
+      - name: Assemble and verify the offline KiCad Blocks IPC installer
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]') && env.KUA_STOCK_PROXIES_STAGED == 'true'
+        timeout-minutes: 8
+        run: |
+          set -eu
+          export PATH="$RUNNER_TEMP/kua-venv/bin:$PATH"
+          python -m pip install jsonschema
+          python .cache/blocks/installer/build.py --kua "$GITHUB_WORKSPACE" --output build/blocks-pcm
+          cp .cache/kicad-source/LICENSE build/blocks-pcm/KICAD-LICENSE
+          cp .cache/kicad-source/LICENSE.GPLv3 build/blocks-pcm/KICAD-LICENSE.GPLv3
+          cp .cache/blocks/LICENSE build/blocks-pcm/BLOCKS-LICENSE
+          cp build/stock-proxies/BUILD.txt build/blocks-pcm/BUILD.txt
+          echo "KiCad Blocks $(git -C .cache/blocks rev-parse HEAD)" >> build/blocks-pcm/BUILD.txt
+
+      # Upload the package tree so the downloaded artifact itself is a PCM ZIP.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]') && env.KUA_STOCK_PROXIES_STAGED == 'true'
+        with:
+          name: KiCad-Blocks-Setup-Ubuntu-26.04-amd64
+          path: build/blocks-pcm/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
 
       - name: Export Blocks live gallery and Eeschema log
         if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[blocks-preview-validation]')
