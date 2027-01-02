@@ -263,9 +263,10 @@ class editor_document_client final
      *
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @return True when modified, false when clean, or std::nullopt when the operation/table/frame is unavailable,
-     * the host reports an error, or it returns an unexpected status.
-     * @details Native status 1 maps to true and 0 maps to false; every other value is treated as unavailable.
-     * The host retains responsibility for stale-handle, editor-context and GUI-thread validation.
+     * the host reports an error, or the output is outside the boolean domain.
+     * @details KUA_STATUS_OK reports success and the separate output pointer carries 1 (modified) or 0 (clean).
+     * Any non-success status maps to std::nullopt. The host retains responsibility for stale-handle,
+     * editor-context, shutdown and GUI-thread validation.
      * @see KUA_EditorApi::ui_document_is_modified
      */
     [[nodiscard]] std::optional<bool> document_is_modified(editor_frame_handle editor_frame) const noexcept
@@ -273,14 +274,11 @@ class editor_document_client final
         if (!m_editor || !m_editor->ui_document_is_modified || !editor_frame)
             return std::nullopt;
 
-        switch (m_editor->ui_document_is_modified(editor_frame.value())) {
-        case 1:
-            return true;
-        case 0:
-            return false;
-        default:
+        std::int32_t modified = -1;
+        if (m_editor->ui_document_is_modified(editor_frame.value(), &modified) != KUA_STATUS_OK ||
+            (modified != 0 && modified != 1))
             return std::nullopt;
-        }
+        return modified == 1;
     }
 
     /**

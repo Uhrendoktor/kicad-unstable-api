@@ -157,7 +157,7 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     }
 
     const int32_t selection_before = state.host->editor->ui_selection_get_count(frame);
-    const int32_t modified_before = state.host->editor->ui_document_is_modified(frame);
+    const int32_t modified_before = read_document_modified_state(state.host->editor, frame);
     double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
     const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(frame, &scale_before);
     const int32_t center_before_read =
@@ -291,7 +291,7 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                                    : -1;
 
     const int32_t selection_after = state.host->editor->ui_selection_get_count(frame);
-    const int32_t modified_after = state.host->editor->ui_document_is_modified(frame);
+    const int32_t modified_after = read_document_modified_state(state.host->editor, frame);
     double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
     const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(frame, &scale_after);
     const int32_t center_after_read = state.host->graphics->ui_view_get_center(frame, &center_x_after, &center_y_after);
@@ -514,7 +514,7 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
         !editor->ui_project_get_net_class_properties)
         return false;
 
-    const int32_t modified_before = editor->ui_document_is_modified(editor_frame);
+    const int32_t modified_before = read_document_modified_state(editor, editor_frame);
     const int32_t count = editor->ui_project_get_net_class_count(editor_frame);
 
     char default_name[32]{};
@@ -554,7 +554,7 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     const int32_t invalid_properties_result = editor->ui_project_get_net_class_properties(0, 0, &invalid_properties);
     const int32_t null_properties_result = editor->ui_project_get_net_class_properties(editor_frame, 0, nullptr);
 
-    const int32_t modified_after = editor->ui_document_is_modified(editor_frame);
+    const int32_t modified_after = read_document_modified_state(editor, editor_frame);
     const bool output_guards_ok =
         out_of_range_name == 0 && out_of_range_result == 0 &&
         std::memcmp(short_name, short_name_before_out_of_range, sizeof(short_name)) == 0 &&
@@ -1002,7 +1002,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window
             ? state.host->editor->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
             : -1;
-    const int32_t document_modified = frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
+    const int32_t document_modified =
+        frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
 
     char document_uuid[64]{};
     const int32_t document_identity_length =
@@ -1041,6 +1042,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                                : (document_path_length >= static_cast<int32_t>(sizeof(document_path))
                                                       ? sizeof(document_path) - 1
                                                       : static_cast<size_t>(document_path_length));
+    std::int32_t invalid_modified_sentinel = 0x12345678;
+    const KUA_Status invalid_modified_status =
+        state.host->editor->ui_document_is_modified(0, &invalid_modified_sentinel);
     const bool document_ops_ok =
         frame_window && document_path_length >= 0 && document_path_read == document_path_length &&
         std::strlen(document_path) == expected_document_bytes && document_path_truncated == document_path_length &&
@@ -1048,7 +1052,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         (document_modified == 0 || document_modified == 1) &&
         state.host->editor->ui_document_get_path(0, nullptr, 0) == -1 &&
         state.host->editor->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
-        state.host->editor->ui_document_is_modified(0) == -1;
+        invalid_modified_status == KUA_STATUS_INVALID_HANDLE && invalid_modified_sentinel == 0x12345678;
 
     char current_sheet_path[4096]{};
     const int32_t sheet_path_length =
@@ -1282,7 +1286,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const int32_t selection_count_before_bounds =
         frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
     const int32_t modified_before_bounds =
-        frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
+        frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
     item_bounds_result =
         frame_window && document_item_uuid.size() == 36
             ? state.host->editor->ui_document_get_item_bounds(
@@ -1291,7 +1295,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             : -1;
     const int32_t selection_count_after_bounds =
         frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
-    const int32_t modified_after_bounds = frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
+    const int32_t modified_after_bounds =
+        frame_window ? read_document_modified_state(state.host->editor, frame_window) : -1;
     const bool bounds_values_ok =
         item_bounds_result == 1 &&
         ((item_bounds_has == 0 && item_bounds_left == 0.0 && item_bounds_top == 0.0 && item_bounds_right == 0.0 &&

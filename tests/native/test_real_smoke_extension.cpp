@@ -459,7 +459,7 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         const int32_t active_path_before_length = state.host->editor->ui_schematic_get_current_sheet_path(
             context->editor_window, active_path_before, sizeof(active_path_before));
         const int32_t selection_before = state.host->editor->ui_selection_get_count(context->editor_window);
-        const int32_t modified_before = state.host->editor->ui_document_is_modified(context->editor_window);
+        const int32_t modified_before = read_document_modified_state(state.host->editor, context->editor_window);
 
         char class_a[128]{};
         char class_b[128]{};
@@ -535,7 +535,7 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             &invalid_left, &invalid_top, &invalid_right, &invalid_bottom);
 
         const int32_t selection_after = state.host->editor->ui_selection_get_count(context->editor_window);
-        const int32_t modified_after = state.host->editor->ui_document_is_modified(context->editor_window);
+        const int32_t modified_after = read_document_modified_state(state.host->editor, context->editor_window);
         const int32_t active_path_after_length = state.host->editor->ui_schematic_get_current_sheet_path(
             context->editor_window, active_path_after, sizeof(active_path_after));
         const bool read_only_unchanged = selection_before >= 0 && selection_after == selection_before &&
