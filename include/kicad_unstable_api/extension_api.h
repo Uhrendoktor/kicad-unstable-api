@@ -1667,6 +1667,20 @@ typedef struct KUA_EditorApi
      */
     uint64_t (*ui_symbol_editor_open_symbol)(uint64_t eeschema_frame, const char* library_nickname,
                                              const char* symbol_name, const char* library_file);
+    /**
+     * @brief Copy the root schematic file path, independent of the currently displayed sheet.
+     * @details Eeschema resolves the root SCH_SHEET from the active SCHEMATIC::CurrentSheet() path and reads
+     * that root sheet's SCH_SCREEN filename. This is distinct from ui_document_get_path(), which returns the
+     * active screen filename and may name a referenced child-sheet file. An unsaved root returns an empty string.
+     * The output follows the same UTF-8 byte-count, length-query and bounded NUL-terminated copy contract.
+     * @param eeschema_frame Live primary Eeschema frame handle.
+     * @param buffer Optional UTF-8 destination; NULL is allowed only with capacity zero.
+     * @param capacity Destination capacity in bytes, including NUL when a copy is requested.
+     * @return Required UTF-8 byte count excluding NUL, including zero for an unsaved root; -1 for invalid
+     * frame/buffer, non-Eeschema editor, unavailable root/screen or wrong thread.
+     * @see examples/c/schematic-sheet-paths/sheet_paths.c
+     */
+    int32_t (*ui_schematic_get_root_path)(uint64_t eeschema_frame, char* buffer, uint32_t capacity);
 } KUA_EditorApi;
 
 /**

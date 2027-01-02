@@ -269,13 +269,13 @@ int initialize(const KUA_HostApi* host)
         !host->graphics->overlay_arc || !host->graphics->overlay_polygon || !host->graphics->overlay_polyline ||
         !host->graphics->overlay_bitmap_text || !host->graphics->ui_view_set_layer_visible ||
         !host->graphics->ui_view_set_layer_display_only || !host->editor->ui_document_get_path ||
-        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class ||
-        !host->editor->ui_document_is_modified || !host->editor->ui_selection_set_item_selected ||
-        !host->editor->ui_selection_clear || !host->graphics->ui_view_set_scale ||
-        !host->graphics->ui_view_set_center || !host->graphics->ui_canvas_input_subscribe ||
-        !host->graphics->ui_canvas_input_unsubscribe || !host->editor->ui_action_get_count ||
-        !host->editor->ui_action_get_descriptor || !host->properties->ui_property_grid_bind_changing_event ||
-        !host->editor->ui_symbol_editor_open) {
+        !host->editor->ui_schematic_get_root_path || !host->editor->ui_document_get_identity ||
+        !host->editor->ui_document_get_item_class || !host->editor->ui_document_is_modified ||
+        !host->editor->ui_selection_set_item_selected || !host->editor->ui_selection_clear ||
+        !host->graphics->ui_view_set_scale || !host->graphics->ui_view_set_center ||
+        !host->graphics->ui_canvas_input_subscribe || !host->graphics->ui_canvas_input_unsubscribe ||
+        !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor ||
+        !host->properties->ui_property_grid_bind_changing_event || !host->editor->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -312,6 +312,9 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     char document_uuid[64]{};
     const int32_t document_length =
         state.host->editor->ui_document_get_identity(context->editor_window, document_uuid, sizeof(document_uuid));
+    char root_path[2048]{};
+    const int32_t root_path_length =
+        state.host->editor->ui_schematic_get_root_path(context->editor_window, root_path, sizeof(root_path));
     uint32_t path_count = std::numeric_limits<uint32_t>::max();
     const int32_t count_result =
         state.host->editor->ui_schematic_get_sheet_path_count(context->editor_window, document_uuid, &path_count);
@@ -376,13 +379,17 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     }
 
     bool ordered_paths_match = paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
+    const bool root_path_valid = root_path_length > 0 && root_path_length < static_cast<int32_t>(sizeof(root_path)) &&
+                                 std::strlen(root_path) == static_cast<size_t>(root_path_length) &&
+                                 std::string(root_path).find("issue10926_1.kicad_sch") != std::string::npos;
     for (size_t index = 0; ordered_paths_match && index < paths.size(); ++index)
         ordered_paths_match = paths[index] == expected_paths[index];
 
     // KiCad repairs the fixture's duplicate page 4 and missing page number during load,
     // assigning the affected paths pages 6 and 7 before SortByPageNumbers().
     const bool hierarchy_paths_valid = paths_valid && ordered_paths_match && paths.size() == 7 &&
-                                       depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
+                                       depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4 &&
+                                       root_path_valid;
     wxWindow* frame_window = context_window(state.host, context);
     const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
 
@@ -572,11 +579,13 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "frame=%d|document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
-                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u|ordered_paths=%d|"
+                  "root_path=%s|root_path_length=%d|root_path_valid=%d|root_paths=%u|shared_child_paths=%u|nested_"
+                  "child_paths=%u|ordered_paths=%d|"
                   "item_query=%d|%s",
                   frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
-                  depth_counts[1], depth_counts[2], depth_counts[3], ordered_paths_match ? 1 : 0,
-                  sheet_item_queries_ok ? 1 : 0, sheet_item_query_details);
+                  root_path, root_path_length, root_path_valid ? 1 : 0, depth_counts[1], depth_counts[2],
+                  depth_counts[3], ordered_paths_match ? 1 : 0, sheet_item_queries_ok ? 1 : 0,
+                  sheet_item_query_details);
     const bool control_ready = hierarchy_paths_valid && frame_window_valid && sheet_item_queries_ok;
     record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
     record(sheet_item_queries_ok ? "sheet-item-query-control-ready" : "sheet-item-query-control-failed",

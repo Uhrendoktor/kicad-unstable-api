@@ -17,7 +17,7 @@ The validator parses the public C header with a C grammar and walks all nine
 capability-table declarations. It checks each operation's Doxygen brief,
 parameter names and order, return description, and example/see paths. It then
 compares the extracted operation set with the reference's function index and
-checks the published count of 214 operations.
+checks the published count of 215 operations.
 
 The same structured parse inventories the fixed-layout public C declarations:
 all 22 structs and their 119 data fields; 19 named enums and two anonymous
@@ -32,7 +32,7 @@ export-visibility macro `KUA_EXTENSION_EXPORT` is counted once while both
 Windows (`__declspec(dllexport)`) and non-Windows
 `__attribute__((visibility("default")))` definitions are checked against the
 shared Doxygen brief before the conditional group. This supplements the
-214-operation index audit; it does not claim that declarations are implemented
+215-operation index audit; it does not claim that declarations are implemented
 or validated by live-editor tests.
 
 The C++ borrowed-window SDK has a separate structured inventory check in

@@ -712,7 +712,6 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
 
     wxString path;
 #if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
-    // The primary PCB frame is validated by the runtime's editor-frame registry.
     auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
     BOARD* board = pcb_frame->GetBoard();
     if (board)
@@ -722,6 +721,36 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
     path = schematic_screen->GetFileName();
 #endif
     return detail::write_utf8_with_length(path, buffer, capacity);
+}
+
+int32_t ui_schematic_get_root_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+        return -1;
+#if KUA_EDITOR_KIND == KUA_EDITOR_KIND_PCB
+    (void)editor_frame_handle;
+    return -1;
+#else
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return -1;
+
+    const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
+    if (current_sheet.empty())
+        return -1;
+
+    const SCH_SHEET* root_sheet = current_sheet.at(0);
+    SCH_SCREEN* root_screen = root_sheet ? root_sheet->GetScreen() : nullptr;
+    if (!root_screen)
+        return -1;
+
+    return detail::write_utf8_with_length(root_screen->GetFileName(), buffer, capacity);
+#endif
 }
 
 namespace

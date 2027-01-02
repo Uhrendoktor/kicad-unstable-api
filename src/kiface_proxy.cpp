@@ -2737,6 +2737,7 @@ KUA_HostApi make_host_api_internal()
     static const KUA_EditorApi editor_api = [] {
         KUA_EditorApi api{};
         api.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
+        api.ui_schematic_get_root_path = &kua::proxy_internal::ui_schematic_get_root_path;
         api.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
         api.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
         api.ui_schematic_get_sheet_path_count = &kua::proxy_internal::ui_schematic_get_sheet_path_count;
