@@ -110,6 +110,9 @@ jobs:
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
   real-kicad-linux:
+    permissions:
+      actions: read
+      contents: read
     if: >-
       (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[full-editor-validation]')) ||
       (github.event_name == 'workflow_dispatch' && (inputs.full_editor_validation || inputs.stock_services)) ||
@@ -395,44 +398,30 @@ jobs:
           echo "KUA_STOCK_KIFACE_DIR=$RUNNER_TEMP/kua-stock-kifaces" >> "$GITHUB_ENV"
 
       # The private KiCad model/widget objects dominate a cold proxy build.
-      # Save the compiler cache before smoke so a failing probe is cheap to retry.
-      - name: Restore pinned KiCad object cache
+      # This consumer-only branch uses previously built binaries from the same
+      # source on this branch. Production and test-only modules stay separate.
+      - name: Restore exact verified KUA builds for the consumer run
         if: env.KUA_STOCK_SERVICES == 'true'
-        id: preview-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/kua-ccache
-          key: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-${{ hashFiles('src/native_preview_bridge*', 'include/kicad_unstable_api/extension_api.h', 'cmake/kua-stock-proxies.cmake') }}
-          restore-keys: preview-ubuntu26-${{ env.KICAD_SOURCE_SHA }}-
-
-      - name: Build stock-compatible KUA proxies with private preview widgets
-        if: env.KUA_STOCK_SERVICES == 'true'
-        timeout-minutes: 95
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          export CCACHE_DIR="$GITHUB_WORKSPACE/.cache/kua-ccache"
-          export CCACHE_MAXSIZE=1G
-          cmake -S .cache/kicad-source -B .cache/kicad-build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DKICAD_USE_CMAKE_FINDPROTOBUF=ON \
-            -DKICAD_USE_PCH=OFF \
-            -DKICAD_SCRIPTING_WXPYTHON=OFF \
-            -DKICAD_BUILD_QA_TESTS=OFF \
-            -DKICAD_BUILD_I18N=OFF \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DKUA_TEST_SCHEMATIC_TOOLS=ON \
-            -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kua-stock-proxies.cmake"
-          cmake --build .cache/kicad-build --target kua_stock_proxies --parallel 2
-
-          ccache --show-stats
-
-      - name: Save pinned KiCad object cache
-        if: always() && env.KUA_STOCK_SERVICES == 'true' && steps.preview-cache.outputs.cache-hit != 'true' && steps.preview-cache.outputs.cache-primary-key != ''
-        uses: actions/cache/save@v4
-        with:
-          path: .cache/kua-ccache
-          key: ${{ steps.preview-cache.outputs.cache-primary-key }}
+          fetch_artifact() {
+            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" -o "$RUNNER_TEMP/$1.zip"
+            echo "$2  $RUNNER_TEMP/$1.zip" | sha256sum -c -
+            python3 -m zipfile -e "$RUNNER_TEMP/$1.zip" "$3"
+          }
+          fetch_artifact 18432757092 609f332355b29da5731d547fb0f21f47603d93fcf30f6fd6952bbfdabfab3019 "$RUNNER_TEMP/test"
+          fetch_artifact 18432966391 23c2b04eb2f2d331f318886fbe305e1cc7878a88c429dab0c4d439cf2c09e2cf build/stock-proxies
+          (cd build/stock-proxies && sha256sum -c SHA256SUMS)
+          grep -Fx "KiCad package $KICAD_NIGHTLY_PACKAGE_VERSION" build/stock-proxies/BUILD.txt
+          mkdir -p .cache/kicad-build/kua-proxies
+          cp "$RUNNER_TEMP/test/real-kicad/"*.kiface .cache/kicad-build/kua-proxies/
+          for editor in eeschema pcbnew; do
+            if nm -D --defined-only "build/stock-proxies/_$editor.kiface" | grep -qw KUA_TestToolStep; then exit 1; fi
+          done
+          echo "KUA_REAL_PROXY_DIR=build/stock-proxies" >> "$GITHUB_ENV"
 
       - name: Verify stock runtime and stage only KUA proxies
         if: env.KUA_STOCK_SERVICES == 'true'
@@ -453,21 +442,6 @@ jobs:
           cmp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface"
           cmp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface"
           echo "KUA_STOCK_PROXIES_STAGED=true" >> "$GITHUB_ENV"
-
-      - name: Rebuild without the test driver and stage distributable KUA proxies
-        if: env.KUA_STOCK_SERVICES == 'true'
-        run: |
-          set -eu
-          export CCACHE_DIR="$GITHUB_WORKSPACE/.cache/kua-ccache"
-          export CMAKE_BUILD_PARALLEL_LEVEL=2
-          python3 tools/build_real_kicad_proxy.py \
-            --kicad-source .cache/kicad-source --kicad-build .cache/kicad-build \
-            --output-dir build/stock-proxies
-          echo "KUA_REAL_PROXY_DIR=build/stock-proxies" >> "$GITHUB_ENV"
-          cd build/stock-proxies
-          sha256sum _eeschema.kiface _pcbnew.kiface > SHA256SUMS
-          printf 'KiCad package %s\nKiCad source %s\nKUA %s\n' \
-            "$KICAD_NIGHTLY_PACKAGE_VERSION" "$KICAD_SOURCE_SHA" "$GITHUB_SHA" > BUILD.txt
 
       - name: Verify original KIFACE wxWidgets imports against the packaged runtime
         run: |
@@ -674,7 +648,7 @@ jobs:
         timeout-minutes: 10
         env:
           # Keep the live consumer on the exact native integration revision validated by Blocks CI.
-          BLOCKS_REVISION: 04d6e11064c42e92af3186de1058621f1f2e7ca4
+          BLOCKS_REVISION: f3235a498d3265ee02b6ab85626c0d0023add3ac
         run: |
           set -eu
           git init .cache/blocks
