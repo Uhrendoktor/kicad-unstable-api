@@ -51,9 +51,7 @@ void read_document(KUA_HostApi& host, KUA_EditorApi& api)
     };
     assert(client.root_schematic_path() == "/design/root.kicad_sch");
     assert(!editor_client(&host, editor_frame_handle(1)).root_schematic_path());
-    api.ui_schematic_get_root_path = [](std::uint64_t, char* out, std::uint32_t) {
-        return out ? 23 : 0;
-    };
+    api.ui_schematic_get_root_path = [](std::uint64_t, char* out, std::uint32_t) { return out ? 23 : 6; };
     assert(!client.root_schematic_path());
     api.ui_schematic_get_root_path = [](std::uint64_t, char*, std::uint32_t) { return 0; };
     const auto unsaved_root = client.root_schematic_path();
