@@ -16,6 +16,9 @@
  * asynchronously with the build interpreter or a supplied python= path.
  * The worker receives KUA_APPEARANCE (light or dark) and its own sys.argv.
  * It has no borrowed editor pointers and can safely call the editor over IPC.
+ * WORKER_REQUIREMENTS requirements.txt bundles binary wheels for the IPC
+ * installer. These are private to the worker and never enter the embedded
+ * interpreter. Without an installed runtime the worker uses its normal paths.
  * For the plugin's own dependencies, pass PLUGIN_PROJECT pyproject.toml and
  * optional PLUGIN_EXTRAS names. A sibling uv.lock is required, and [tool.kua]
  * must declare api-version = 1 and python-entry matching ENTRY. The canonical

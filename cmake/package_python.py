@@ -290,6 +290,7 @@ def package(
     entry: str | None = None,
     manifest: Path | None = None,
     native_module: str | None = None,
+    worker_bootstrap: bool = False,
 ) -> None:
     """Build the plugin archive and atomically replace the last known-good output."""
     entries = {}
@@ -343,7 +344,14 @@ def package(
         if worker:
             if worker.suffix != ".py":
                 raise ValueError("WORKER must be a Python script")
-            add(worker, worker.parent, "__main__.py")
+            if worker_bootstrap:
+                if not manifest_metadata:
+                    raise ValueError("Offline workers require a KUA manifest")
+                bootstrap = Path(__file__).with_name("worker_bootstrap.py")
+                add(bootstrap, bootstrap.parent, "__main__.py")
+                add(worker, worker.parent, "__kua_worker__.py")
+            else:
+                add(worker, worker.parent, "__main__.py")
         names = set()
         for source in sources:
             name = source.name if source.is_dir() else source.stem
@@ -402,8 +410,9 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path, help="Canonical kua-plugin.toml shared with the native target")
     parser.add_argument("--native-module", help="CMake target name listed by extension-modules in --manifest")
     parser.add_argument("--worker", type=Path)
+    parser.add_argument("--worker-bootstrap", action="store_true")
     args = parser.parse_args()
     package(
         args.output.resolve(), args.sources, args.project, args.extra, args.worker,
-        args.plugin_project, args.plugin_extra, args.entry, args.manifest, args.native_module,
+        args.plugin_project, args.plugin_extra, args.entry, args.manifest, args.native_module, args.worker_bootstrap,
     )
