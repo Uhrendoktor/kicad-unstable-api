@@ -51,7 +51,23 @@ def api(method: str, path: str):
             return json.loads(payload)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:400]
-        raise CleanupError(f"{method} {path}: HTTP {exc.code}: {detail}") from exc
+        # Do not retry or hide failures: an incomplete inventory must never
+        # authorize cleanup. Include GitHub's rate-limit guidance when present.
+        guidance = []
+        if exc.code in (403, 429):
+            retry_after = exc.headers.get("Retry-After")
+            if retry_after:
+                guidance.append(f"Retry-After: {retry_after}")
+            if exc.headers.get("X-RateLimit-Remaining") == "0":
+                reset = exc.headers.get("X-RateLimit-Reset")
+                try:
+                    reset_time = datetime.fromtimestamp(int(reset), timezone.utc)
+                except (TypeError, ValueError, OverflowError, OSError):
+                    pass
+                else:
+                    guidance.append(f"API rate limit resets at {timestamp_text(reset_time)}")
+        suffix = f" ({'; '.join(guidance)})" if guidance else ""
+        raise CleanupError(f"{method} {path}: HTTP {exc.code}: {detail}{suffix}") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise CleanupError(f"{method} {path}: {exc}") from exc
 
@@ -367,9 +383,6 @@ def main():
     if args.max_run_deletions < 1:
         raise SystemExit("--max-run-deletions must be positive")
 
-    metadata = api("GET", f"repos/{FULL_NAME}")
-    start = timestamp(metadata["created_at"])
-    end = datetime.now(timezone.utc).replace(microsecond=0)
     report = {
         "repository": FULL_NAME,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -383,6 +396,9 @@ def main():
     }
 
     try:
+        metadata = api("GET", f"repos/{FULL_NAME}")
+        start = timestamp(metadata["created_at"])
+        end = datetime.now(timezone.utc).replace(microsecond=0)
         open_prs = paginate(f"repos/{FULL_NAME}/pulls?state=open")
         open_heads, open_bases, open_shas = set(), set(), set()
         for pr in open_prs:
